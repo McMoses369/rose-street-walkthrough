@@ -1,0 +1,40 @@
+{
+  "about": "Channel list for the Big TV. Each channel tries its sources in order and falls to the next one if a source fails or refuses to be shown. Types: builtin (always works, offline), site (a retro-TV website shown on the TV), archive (Internet Archive items played in a normal video player), file (your own videos in channels/my-videos/, never committed), youtube (youtube-nocookie.com embeds). 'verified' says whether embedding was checked in a real browser; unverified sites are still tried and skipped automatically if they fail to load.",
+  "channels": [
+    { "num": 2, "name": "Color Bars", "sources": [{ "type": "builtin", "pattern": "bars" }] },
+    { "num": 3, "name": "Rose Street Classics", "sources": [{ "type": "builtin", "pattern": "oldshow" }] },
+    { "num": 4, "name": "Papa's Andy Griffith", "sources": [
+      { "type": "file", "folder": "channels/my-videos/andy-griffith/", "list": "channels/my-videos/andy-griffith.json", "label": "your own episodes" },
+      { "type": "archive", "query": "title:(\"andy griffith show\") AND mediatype:movies", "label": "public-domain episodes on the Internet Archive" },
+      { "type": "builtin", "pattern": "oldshow" } ] },
+    { "num": 5, "name": "Saturday Cartoons", "sources": [
+      { "type": "file", "folder": "channels/my-videos/cartoons/", "list": "channels/my-videos/cartoons.json", "label": "your own cartoons" },
+      { "type": "archive", "collection": "classic_cartoons", "label": "Internet Archive classic cartoons" },
+      { "type": "builtin", "pattern": "bars" } ] },
+    { "num": 6, "name": "Classic TV", "sources": [
+      { "type": "archive", "collection": "classic_tv", "label": "Internet Archive classic TV" },
+      { "type": "builtin", "pattern": "oldshow" } ] },
+    { "num": 7, "name": "MyRetroTVs", "sources": [
+      { "type": "site", "url": "https://www.myretrotvs.com/", "verified": false, "label": "MyRetroTVs (80s, 90s, 2000s)" },
+      { "type": "archive", "collection": "classic_tv_commercials", "label": "old commercials (Internet Archive)" },
+      { "type": "builtin", "pattern": "oldshow" } ] },
+    { "num": 8, "name": "My 90s TV", "sources": [
+      { "type": "site", "url": "https://www.my90stv.com/", "verified": false, "label": "My90sTV" },
+      { "type": "archive", "collection": "classic_cartoons", "label": "cartoons (Internet Archive)" },
+      { "type": "builtin", "pattern": "bars" } ] },
+    { "num": 9, "name": "Spelunkr TV", "sources": [
+      { "type": "site", "url": "https://spelunkr.tv/", "verified": false, "label": "Spelunkr (24/7 retro cable from the Internet Archive)" },
+      { "type": "archive", "collection": "prelinger", "label": "Prelinger Archives films" },
+      { "type": "builtin", "pattern": "oldshow" } ] },
+    { "num": 10, "name": "Movie Night (public domain)", "sources": [
+      { "type": "archive", "collection": "feature_films", "label": "Internet Archive feature films" },
+      { "type": "builtin", "pattern": "bars" } ] },
+    { "num": 11, "name": "Old Films & Newsreels", "sources": [
+      { "type": "archive", "collection": "prelinger", "label": "Prelinger Archives" },
+      { "type": "builtin", "pattern": "oldshow" } ] },
+    { "num": 12, "name": "YouTube", "sources": [
+      { "type": "youtube", "ids": [], "label": "add video IDs here, or use 'Add a channel' in the guide" },
+      { "type": "builtin", "pattern": "clock" } ] },
+    { "num": 13, "name": "Rose Street Clock", "sources": [{ "type": "builtin", "pattern": "clock" }] }
+  ]
+}

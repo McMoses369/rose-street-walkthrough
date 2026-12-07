@@ -1,0 +1,52 @@
+/* Shared look for the upgrade panels: dark walnut + brass, same as the piano HUD */
+.rs-ui{font:13px system-ui,sans-serif;color:#f3e6cf;-webkit-user-select:none;user-select:none;touch-action:manipulation}
+.rs-panel{position:fixed;z-index:7;background:rgba(24,14,8,.9);border:1px solid rgba(216,182,122,.6);border-radius:12px;padding:10px 12px;box-shadow:0 10px 40px rgba(0,0,0,.6);-webkit-backdrop-filter:blur(5px);backdrop-filter:blur(5px)}
+.rs-panel[hidden]{display:none!important}
+.rs-panel h3{margin:0 0 6px;font:600 14px Georgia,serif;letter-spacing:.06em}
+.rs-ui button,.rs-btn{font:600 13px system-ui,sans-serif;color:#f3e6cf;background:rgba(60,36,18,.9);border:1px solid rgba(216,182,122,.6);border-radius:9px;padding:7px 10px;min-height:36px;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.rs-ui button:active,.rs-ui button.on{background:rgba(150,100,40,.95)}
+.rs-ui button:disabled{opacity:.45}
+.rs-row{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:4px 0}
+.rs-x{position:absolute;right:8px;top:6px;min-height:28px!important;padding:2px 9px!important}
+.rs-note{font-size:12px;opacity:.85;margin:4px 0;max-width:280px}
+.rs-toast{position:fixed;left:50%;top:calc(14px + env(safe-area-inset-top));transform:translateX(-50%);z-index:9;background:rgba(20,12,6,.88);border:1px solid rgba(216,182,122,.6);border-radius:8px;padding:7px 14px;font:13px system-ui,sans-serif;color:#f3e6cf;pointer-events:none;opacity:0;transition:opacity .3s;max-width:86vw;text-align:center}
+.rs-toast.show{opacity:1}
+/* projected screen (iframe/video that sits exactly on the TV or CRT glass) */
+.rs-screen{position:fixed;left:0;top:0;transform-origin:0 0;z-index:2;overflow:hidden;background:#000;pointer-events:none;display:none}
+.rs-screen.live{pointer-events:auto}
+.rs-screen iframe,.rs-screen video{border:0;width:100%;height:100%;display:block;background:#000}
+.rs-screen .osd{position:absolute;right:5%;top:5%;font:bold 44px 'Courier New',monospace;color:#5f5;text-shadow:2px 2px 0 #000;pointer-events:none}
+.rs-screen .msg{position:absolute;left:0;right:0;bottom:6%;text-align:center;font:600 26px system-ui;color:#fff;text-shadow:0 2px 4px #000;pointer-events:none}
+/* the remote */
+#rsRemote{right:calc(10px + env(safe-area-inset-right));bottom:calc(10px + env(safe-area-inset-bottom));width:210px;background:linear-gradient(#2b2b2e,#151517);border-color:#555;border-radius:26px 26px 34px 34px;padding:12px 12px 16px}
+#rsRemote .lcd{background:#9fb48a;color:#1a2414;font:bold 14px 'Courier New',monospace;border-radius:5px;padding:4px 6px;margin:2px 0 8px;min-height:34px;line-height:1.2;overflow:hidden}
+#rsRemote .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:5px}
+#rsRemote button{background:#3a3a3e;border-color:#666;border-radius:14px;padding:5px 0;min-height:34px;font-size:13px}
+#rsRemote button.pw{background:#8a1d1d}
+#rsRemote button.wide{grid-column:span 3}
+#rsRemote input[type=range]{width:100%}
+.mobile #rsRemote{width:180px;transform-origin:100% 100%}
+.mobile.portrait #rsRemote{transform:scale(.9)}
+#rsRemote.mini .body{display:none}
+#rsGuide{left:50%;top:50%;transform:translate(-50%,-50%);width:min(520px,92vw);max-height:80vh;overflow:auto;background:#0b1a44f0;border-color:#c9b25a}
+#rsGuide table{width:100%;border-collapse:collapse;font:14px 'Courier New',monospace}
+#rsGuide td{padding:5px 6px;border-bottom:1px solid #2c3f7a;cursor:pointer}
+#rsGuide tr.cur td{background:#2c4fa0}
+#rsGuide .t{font-size:11px;opacity:.8;text-transform:uppercase}
+#rsGuide input{width:100%;box-sizing:border-box;font:14px system-ui;padding:6px;border-radius:6px;border:1px solid #c9b25a;background:#091233;color:#fff}
+#rsSiteBar{left:50%;top:calc(8px + env(safe-area-inset-top));transform:translateX(-50%);display:flex;gap:8px;align-items:center;padding:6px 10px}
+/* dials (AC, fan) */
+.rs-dial{width:62px;height:62px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#efe8da,#a39a8a);border:2px solid #6f685c;position:relative;cursor:pointer;box-shadow:0 3px 6px rgba(0,0,0,.5)}
+.rs-dial i{position:absolute;left:50%;top:6px;width:4px;height:22px;margin-left:-2px;background:#222;border-radius:2px;transform-origin:50% 25px}
+.rs-dialbox{display:flex;flex-direction:column;align-items:center;gap:3px;font-size:11px;text-transform:uppercase;letter-spacing:.05em}
+.rs-led{font:bold 22px 'Courier New',monospace;color:#ff5a3c;background:#1a0705;border-radius:5px;padding:2px 8px;text-shadow:0 0 6px #f30}
+/* sit-down extras (pedals, electric piano panel, PC) */
+.rs-pedal{width:58px;height:58px;border-radius:8px 8px 18px 18px;background:linear-gradient(#f2d98f,#b58a2e);border:1px solid #6b4a12;color:#3a2408;font:700 11px system-ui;pointer-events:auto}
+.rs-pedal.on{transform:translateY(4px);background:linear-gradient(#c9a650,#8a6418)}
+#rsEP{pointer-events:auto;display:flex;gap:6px;flex-wrap:wrap;justify-content:center;align-items:center;background:#3d3f42;border:1px solid #777;border-radius:10px;padding:6px 8px;margin-bottom:6px}
+#rsEP .lcd{background:#a9c48c;color:#1d2614;font:bold 13px 'Courier New',monospace;border-radius:4px;padding:3px 8px;min-width:170px;text-align:center}
+#rsEP button{background:#55585c;border-color:#888;border-radius:7px;min-height:32px;padding:4px 8px}
+#rsPcHud{left:50%;bottom:calc(8px + env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;gap:6px;flex-wrap:wrap;justify-content:center;max-width:96vw;padding:6px 8px}
+#rsPcKb{left:0;right:0;bottom:0;border-radius:12px 12px 0 0;padding:6px;display:grid;gap:4px}
+#rsPcKb .krow{display:flex;gap:4px;justify-content:center}
+#rsPcKb button{flex:1;max-width:58px;min-height:40px;padding:0;background:linear-gradient(#f6f0e0,#e6dcc4);color:#3a2a18;border-color:#6b5a44}

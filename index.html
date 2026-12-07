@@ -114,6 +114,9 @@ function emit(type, data = {}) {
   try { const msg = { source: 'rose-street', type, ...data }; if (window.parent && window.parent !== window) window.parent.postMessage(msg, '*'); if (window.opener) window.opener.postMessage(msg, '*'); } catch (e) {}
 }
 const things = {};   // id -> {kind,label,node,on,toggle(),...}
+// upgrade hooks: separate files (js/*.js) plug in here without touching the core
+const hooks = { keydown: [], keyup: [], busy: [], voice: [], holdNote: [], seat: [] };
+const busy = () => hooks.busy.some(f => { try { return f(); } catch (e) { return false; } });
 const api = {
   ready: false,
   on(type, fn) { (listeners[type] ||= []).push(fn); return () => api.off(type, fn); },
@@ -221,18 +224,19 @@ const instruments = {};   // id -> {keys, byMidi, wMesh, bMesh, anchor, low, hig
 function noteOn(inst, midi, vel = 0.72, source = 'user') {
   const I = instruments[inst]; if (!I || !I.byMidi.has(midi)) return false; audio();
   const key = inst + ':' + midi, t = AC.currentTime; const old = voices.get(key); if (old) old.stop(t, 0.04);
-  voices.set(key, inst === 'piano' ? (salBuf.size ? sampleVoice(midi, t, vel) : synthPianoVoice(midi, t, vel)) : epVoice(midi, t, vel));
+  let hv = null; for (const h of hooks.voice) { hv = h(inst, midi, t, vel, { sampleVoice, synthPianoVoice, epVoice, hasSamples: salBuf.size > 0 }); if (hv) break; }
+  voices.set(key, hv || (inst === 'piano' ? (salBuf.size ? sampleVoice(midi, t, vel) : synthPianoVoice(midi, t, vel)) : epVoice(midi, t, vel)));
   heldKeys.add(key); sustainedKeys.delete(key); pressKey(inst, midi, true);
   if (inst === 'piano' && !salLoading) loadSalamander();
   emit('note', { instrument: inst, midi, name: noteName(midi), on: true, source }); return true;
 }
 function noteOff(inst, midi) {
   const key = inst + ':' + midi; if (!heldKeys.has(key)) return; heldKeys.delete(key); pressKey(inst, midi, false);
-  if (sustain) { sustainedKeys.add(key); return; }
+  if (sustain || hooks.holdNote.some(h => h(key))) { sustainedKeys.add(key); return; }
   const v = voices.get(key); if (v && AC) { v.stop(AC.currentTime); voices.delete(key); }
 }
 function setSustain(on) { sustain = on; const b = document.getElementById('kbSustain'); if (b) b.classList.toggle('on', on);
-  if (!on && AC) { for (const k of sustainedKeys) { if (!heldKeys.has(k)) { const v = voices.get(k); if (v) { v.stop(AC.currentTime); voices.delete(k); } } } sustainedKeys.clear(); } }
+  if (!on && AC) { for (const k of sustainedKeys) { if (!heldKeys.has(k) && !hooks.holdNote.some(h => h(k))) { const v = voices.get(k); if (v) { v.stop(AC.currentTime); voices.delete(k); } } } sustainedKeys.clear(); } }
 function releaseAll() { for (const k of [...heldKeys]) { const [i, m] = k.split(':'); noteOff(i, +m); } setSustain(false); }
 function tapKey(inst, midi, ms = 450) { if (noteOn(inst, midi, 0.7)) setTimeout(() => noteOff(inst, midi), ms); }
 let songTimers = [];
@@ -252,7 +256,7 @@ function playSong(inst = 'piano') {   // "Amazing Grace" (New Britain), first ve
 function playPiano() { playSong('piano'); }
 function playEPiano() { playSong('epiano'); }
 function click(level = 0.25) { if (!soundOn) return; audio(); const s = AC.createBufferSource(); s.buffer = noiseBuffer(0.03); const g = AC.createGain(); g.gain.value = level; const f = AC.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 2500; s.connect(f).connect(g).connect(master); s.start(); }
-function loopNoise(freq, gain, brown = true, type = 'lowpass') { audio(); const s = AC.createBufferSource(); s.buffer = noiseBuffer(3, brown); s.loop = true; const f = AC.createBiquadFilter(); f.type = type; f.frequency.value = freq; const g = AC.createGain(); g.gain.value = 0; s.connect(f).connect(g).connect(master); s.start(); g.gain.linearRampToValueAtTime(gain, AC.currentTime + 0.6); return { stop() { g.gain.linearRampToValueAtTime(0, AC.currentTime + 0.4); setTimeout(() => s.stop(), 600); }, g }; }
+function loopNoise(freq, gain, brown = true, type = 'lowpass') { audio(); const s = AC.createBufferSource(); s.buffer = noiseBuffer(3, brown); s.loop = true; const f = AC.createBiquadFilter(); f.type = type; f.frequency.value = freq; const g = AC.createGain(); g.gain.value = 0; s.connect(f).connect(g).connect(master); s.start(); g.gain.linearRampToValueAtTime(gain, AC.currentTime + 0.6); return { stop() { g.gain.linearRampToValueAtTime(0, AC.currentTime + 0.4); setTimeout(() => s.stop(), 600); }, g, f }; }
 let tickTimer = null;
 function setSound(on) {
   soundOn = on; if (!AC && !on) return; audio(); master.gain.linearRampToValueAtTime(on ? 0.8 : 0, AC.currentTime + 0.2);
@@ -395,7 +399,7 @@ function makeTV(node) {
     tex.needsUpdate = true;
   }
   let acc = 0; anims.push({ update(dt) { if (on) { t += dt; acc += dt; if (acc > 1 / 30) { acc = 0; draw(); tex.needsUpdate = true; } } return true; } });
-  things.tv = { kind: 'tv', label: 'Big TV', node, isOn: () => on, state: () => on ? 'on' : 'off', verb: () => on ? 'Turn off' : 'Turn on',
+  things.tv = { parts: { screen, led, glow, anchor: an, staticTex: tex }, kind: 'tv', label: 'Big TV', node, isOn: () => on, state: () => on ? 'on' : 'off', verb: () => on ? 'Turn off' : 'Turn on',
     toggle() { on = !on; click(0.3);
       if (on) { t = 0; screen.map = tex; screen.emissiveMap = tex; screen.emissive = new THREE.Color(1, 1, 1); screen.emissiveIntensity = 1.3; screen.color.set(0x000000); screen.needsUpdate = true; if (led) { led.emissive = new THREE.Color(0.2, 1, 0.3); led.emissiveIntensity = 3; } if (soundOn) staticSnd = loopNoise(5000, 0.08, false, 'highpass'); }
       else { screen.map = null; screen.emissiveMap = null; screen.emissiveIntensity = 0; screen.color.set(0x020304); screen.needsUpdate = true; glow.intensity = 0; if (led) led.emissiveIntensity = 0; if (staticSnd) { staticSnd.stop(); staticSnd = null; } } } };
@@ -595,21 +599,22 @@ function start() {
 }
 overlay.addEventListener('click', start);
 if (isMobile) overlay.addEventListener('touchend', e => { e.preventDefault(); start(); }, { passive: false });   // touchend = valid iOS audio-unlock gesture
-if (!isMobile) document.addEventListener('pointerlockchange', () => { locked = document.pointerLockElement === renderer.domElement; if (!locked) closePhoto(); if (!locked && !renderer.xr.isPresenting && !Q.has('capture') && !sitting) overlay.style.display = 'flex'; });
+if (!isMobile) document.addEventListener('pointerlockchange', () => { locked = document.pointerLockElement === renderer.domElement; if (!locked) closePhoto(); if (!locked && !renderer.xr.isPresenting && !Q.has('capture') && !sitting && !busy()) overlay.style.display = 'flex'; });
 document.addEventListener('mousemove', e => { if (!locked) return; yaw -= e.movementX * 0.0022; pitch = Math.max(-1.35, Math.min(1.35, pitch - e.movementY * 0.0022)); applyLook(); });
 addEventListener('keydown', e => {
+  for (const h of hooks.keydown) if (h(e)) return;
   if (photoOpen) { if (performance.now() - photoOpenedAt > 200) closePhoto(); return; }
   if (sitting) { e.preventDefault(); if (e.repeat) return;
     if (e.code === 'KeyE') { stand(true); return; } if (e.code === 'Escape') { stand(false); overlay.style.display = 'flex'; return; }
     if (e.code === 'Space') { setSustain(true); return; } if (e.code === 'ArrowLeft' || e.code === 'ArrowRight') { kbOct = Math.max(-2, Math.min(3, kbOct + (e.code === 'ArrowLeft' ? -1 : 1))); kbStart = kmBase(); buildKb(); return; }
     if (e.code in KMAP) noteOn(sitting, kmBase() + KMAP[e.code], 0.72); return; }
   keys[e.code] = true; if (e.code === 'KeyE') tryInteract(); if (e.code === 'KeyM') setSound(!soundOn); if (e.code === 'KeyQ') setShadows(!shadowsWanted); });
-addEventListener('keyup', e => { if (sitting) { if (e.code === 'Space') setSustain(false); else if (e.code in KMAP) noteOff(sitting, kmBase() + KMAP[e.code]); return; } keys[e.code] = false; });
+addEventListener('keyup', e => { for (const h of hooks.keyup) if (h(e)) return; if (sitting) { if (e.code === 'Space') setSustain(false); else if (e.code in KMAP) noteOff(sitting, kmBase() + KMAP[e.code]); return; } keys[e.code] = false; });
 let mouseKey = null;
 renderer.domElement.addEventListener('mousedown', e => { if (!sitting || isMobile) return; const id = pickAt(e.clientX, e.clientY, true); if (id && id.startsWith('key:')) { const [, i, m] = id.split(':'); if (i === sitting) { mouseKey = +m; noteOn(i, mouseKey, 0.72); } } });
 renderer.domElement.addEventListener('mousemove', e => { if (!sitting || mouseKey === null || !(e.buttons & 1)) return; const id = pickAt(e.clientX, e.clientY, true); if (id && id.startsWith('key:')) { const m = +id.split(':')[2]; if (m !== mouseKey) { noteOff(sitting, mouseKey); mouseKey = m; noteOn(sitting, m, 0.65); } } });
 addEventListener('mouseup', () => { if (sitting && mouseKey !== null) noteOff(sitting, mouseKey); mouseKey = null; });
-renderer.domElement.addEventListener('mousedown', e => { if (photoOpen) { if (performance.now() - photoOpenedAt > 200) closePhoto(); return; } if (locked && e.button === 0 && !sitting) tryInteract(); });
+renderer.domElement.addEventListener('mousedown', e => { if (photoOpen) { if (performance.now() - photoOpenedAt > 200) closePhoto(); return; } if (locked && e.button === 0 && !sitting && !busy()) tryInteract(); else if (!locked && started && !isMobile && !sitting && !busy() && e.button === 0 && overlay.style.display === 'none') renderer.domElement.requestPointerLock?.(); });
 function fitView() {
   const w = innerWidth, h = innerHeight; camera.aspect = w / h;
   // keep a comfortable horizontal FOV in portrait (vertical FOV capped at 98deg)
@@ -629,7 +634,7 @@ function pickAt(cx, cy, keysOnly) { ndc.set(cx / innerWidth * 2 - 1, -(cy / inne
 function tapAt(cx, cy) { const id = pickAt(cx, cy); if (!id) { tapId = null; return; } if (id.startsWith('key:')) { tryInteract(id); return; } tapId = id; tapX = cx; tapY = cy; tapUntil = performance.now() + 2400; api.interact(id, 'touch'); }
 const tmpV = new THREE.Vector3(), tmpD = new THREE.Vector3();
 function updateHover() {
-  if (sitting || photoOpen) { if (hoverId) { hoverId = null; emit('hover', { id: null }); } helper.visible = false; labelEl.style.display = 'none'; return; }
+  if (sitting || photoOpen || busy()) { if (hoverId) { hoverId = null; emit('hover', { id: null }); } helper.visible = false; labelEl.style.display = 'none'; return; }
   camera.getWorldPosition(tmpV); camera.getWorldDirection(tmpD); const centerId = pick(tmpV, tmpD);
   const tapped = isMobile && tapId && performance.now() < tapUntil; const id = tapped ? tapId : centerId;
   if (id !== hoverId) { hoverId = id; emit('hover', { id }); }
@@ -655,7 +660,7 @@ if (isMobile) {
   btn(bUse, () => { audio(); tryInteract(hoverId, 'touch'); });
   btn(bSound, () => { audio(); setSound(!soundOn); syncSoundBtn(); });
   btn(bHelp, () => { overlay.style.display = 'flex'; document.documentElement.classList.remove('playing'); });
-  const inUI = t => t.target && t.target.closest && (t.target.closest('#overlay') || t.target.closest('.tbtn') || t.target.closest('#sitHud') || t.target.closest('#photoView'));
+  const inUI = t => t.target && t.target.closest && (t.target.closest('#overlay') || t.target.closest('.tbtn') || t.target.closest('#sitHud') || t.target.closest('#photoView') || t.target.closest('.rs-ui'));
   document.addEventListener('touchstart', e => {
     if (overlay.style.display !== 'none' || photoOpen) return;
     for (const t of e.changedTouches) {
@@ -705,7 +710,7 @@ function xrInput(dt) {
 const clock = new THREE.Clock(); const fwd = new THREE.Vector3(), right = new THREE.Vector3(); let lastPoseEmit = 0;
 renderer.setAnimationLoop(() => {
   const dt = Math.min(Q.has('capture') ? 1.0 : 0.05, clock.getDelta());
-  if (!renderer.xr.isPresenting && !sitting) {
+  if (!renderer.xr.isPresenting && !sitting && !hooks.seat.some(f => f())) {
     const sp = (keys.ShiftLeft || keys.ShiftRight ? 2.6 : (isMobile ? 1.7 : 1.5)) * dt; let mx = 0, mz = 0;
     if (keys.KeyW || keys.ArrowUp) mz -= 1; if (keys.KeyS || keys.ArrowDown) mz += 1; if (keys.KeyA || keys.ArrowLeft) mx -= 1; if (keys.KeyD || keys.ArrowRight) mx += 1;
     if (isMobile && joy.id !== null) { mx += joy.x; mz += joy.y; }
@@ -718,6 +723,18 @@ renderer.setAnimationLoop(() => {
   renderer.render(scene, camera);
 });
 document.getElementById('hint').textContent = isMobile ? '' : document.getElementById('hint').textContent;
+// ------------------------------------------------------------ upgrades (TV channels, discs, consoles, retro PC, pianos, room details) live in js/
+const ctx = { THREE, Q, isMobile, scene, world, camera, rig, renderer, meta, things, pickables, anims, tween, colliders, instruments, hooks, api, emit, heldKeys,
+  byName, findAnchors, matsIn, shadowRefresh, audio, click, loopNoise, noiseBuffer, NOTE, noteOn, noteOff, setSustain, releaseAll, playSong, sit, stand, pianoBus,
+  get AC() { return AC; }, get master() { return master; }, get soundOn() { return soundOn; }, get sitting() { return sitting; }, get sustain() { return sustain; },
+  get locked() { return locked; }, get started() { return started; }, overlay, sitTip, kbEl, buildKb,
+  getLook: () => ({ yaw, pitch }), setLook(y, p) { yaw = y; pitch = p; applyLook(); }, setEye(h) { camera.position.y = h; }, eye: meta.eye, keys,
+  releaseCursor() { if (!isMobile && document.pointerLockElement) document.exitPointerLock(); },
+  recapture() { if (!isMobile && !Q.has('capture') && !sitting && !busy()) renderer.domElement.requestPointerLock?.(); },
+  registerThing(id, t) { things[id] = t; nodeToId.set(t.node, id); t.node.traverse(o => { if (o.isMesh && !pickables.includes(o)) pickables.push(o); }); return t; },
+  addCollider(id, poly) { const c = { id, poly: poly.map(p => [...p]), active: true }; let a = 0; c.poly.forEach(([x1, z1], i) => { const [x2, z2] = c.poly[(i + 1) % c.poly.length]; a += x1 * z2 - x2 * z1; }); if (a < 0) c.poly.reverse(); colliders.push(c); return c; } };
+window.roseStreetCtx = ctx;
+if (!Q.has('noupgrades')) { try { await (await import('./js/upgrades.js')).default(ctx); } catch (e) { console.error('[rose-street] upgrades failed to load', e); } }
 api.ready = true; emit('ready', { things: api.list(), spawn: meta.spawn });
 console.log('[rose-street] ready', api.list().length, 'interactables');
 })().catch(err => { console.error(err); const g=document.getElementById('go'); if (g) g.textContent = 'Could not load. Try Safari or Chrome, or refresh.'; });

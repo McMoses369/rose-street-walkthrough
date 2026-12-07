@@ -1,0 +1,15 @@
+# Your own files: they stay on your device and are never committed
+channels/my-videos/*
+!channels/my-videos/README.md
+my-discs/*
+!my-discs/README.md
+my-games/**
+!my-games/README.md
+!my-games/*/
+!my-games/*/README.md
+tools/bridge/config.json
+tools/**/__pycache__/
+*.iso
+*.bin
+*.rom
+*.chd
