@@ -41,7 +41,7 @@
 .rs-dialbox{display:flex;flex-direction:column;align-items:center;gap:3px;font-size:11px;text-transform:uppercase;letter-spacing:.05em}
 .rs-led{font:bold 22px 'Courier New',monospace;color:#ff5a3c;background:#1a0705;border-radius:5px;padding:2px 8px;text-shadow:0 0 6px #f30}
 /* sit-down extras (pedals, electric piano panel, PC) */
-.rs-pedal{width:46px;height:58px;border-radius:8px 8px 18px 18px;background:linear-gradient(#f2d98f,#b58a2e);border:1px solid #6b4a12;color:#3a2408;font:700 11px system-ui;pointer-events:auto}
+.rs-pedal{width:58px;height:58px;border-radius:8px 8px 18px 18px;background:linear-gradient(#f2d98f,#b58a2e);border:1px solid #6b4a12;color:#3a2408;font:700 11px system-ui;pointer-events:auto}
 .rs-pedal.on{transform:translateY(4px);background:linear-gradient(#c9a650,#8a6418)}
 #rsEP{pointer-events:auto;display:flex;gap:6px;flex-wrap:wrap;justify-content:center;align-items:center;background:#3d3f42;border:1px solid #777;border-radius:10px;padding:6px 8px;margin-bottom:6px}
 #rsEP .lcd{background:#a9c48c;color:#1d2614;font:bold 13px 'Courier New',monospace;border-radius:4px;padding:3px 8px;min-width:170px;text-align:center}

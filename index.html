@@ -724,7 +724,7 @@ renderer.setAnimationLoop(() => {
 });
 document.getElementById('hint').textContent = isMobile ? '' : document.getElementById('hint').textContent;
 // ------------------------------------------------------------ upgrades (TV channels, discs, consoles, retro PC, pianos, room details) live in js/
-const ctx = { THREE, Q, isMobile, scene, world, camera, rig, renderer, meta, things, pickables, anims, tween, colliders, instruments, hooks, api, emit,
+const ctx = { THREE, Q, isMobile, scene, world, camera, rig, renderer, meta, things, pickables, anims, tween, colliders, instruments, hooks, api, emit, heldKeys,
   byName, findAnchors, matsIn, shadowRefresh, audio, click, loopNoise, noiseBuffer, NOTE, noteOn, noteOff, setSustain, releaseAll, playSong, sit, stand, pianoBus,
   get AC() { return AC; }, get master() { return master; }, get soundOn() { return soundOn; }, get sitting() { return sitting; }, get sustain() { return sustain; },
   get locked() { return locked; }, get started() { return started; }, overlay, sitTip, kbEl, buildKb,

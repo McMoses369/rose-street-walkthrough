@@ -6,6 +6,7 @@ const PARTS = [
   ['discs', './discs.js'],      // Part 1b: disc player
   ['consoles', './consoles.js'],// Part 2: plug-in consoles
   ['retro-pc', './retro-pc.js'],// Part 3: beige PC + CRT
+  ['pianos', './pianos.js'],    // Part 4: piano pedals + electric piano features
 ];
 export default async function loadUpgrades(ctx) {
   if (!document.getElementById('rs-ui-css')) {
