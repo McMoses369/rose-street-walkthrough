@@ -1,0 +1,7 @@
+{
+  "about": "Programs on the retro PC's DOS Games list. Only titles that may be shared freely: freeware, or the shareware episode the publisher allowed anyone to copy. Bundles are loaded from the js-dos CDN (cdn.dos.zone) at play time; nothing is stored in this repo. 'verified' = the bundle URL was opened and tested. Add your own as {name, url, why}.",
+  "games": [
+    { "name": "Digger (1983)", "url": "https://cdn.dos.zone/original/2X/9/9ed7eb9c2c441f56656692ed4dc7ab28f58503ce.jsdos", "why": "Freeware: the original authors (Windmill Software) allow free copying; this is the js-dos project's own example game.", "verified": false },
+    { "name": "DOOM — Knee-Deep in the Dead (shareware)", "url": "https://cdn.dos.zone/custom/dos/doom.jsdos", "why": "Shareware episode 1: id Software let anyone copy and share the shareware version.", "verified": false }
+  ]
+}

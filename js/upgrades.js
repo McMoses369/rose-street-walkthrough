@@ -5,6 +5,7 @@ const PARTS = [
   ['tv', './tv.js'],            // Part 1: channels, remote, guide
   ['discs', './discs.js'],      // Part 1b: disc player
   ['consoles', './consoles.js'],// Part 2: plug-in consoles
+  ['retro-pc', './retro-pc.js'],// Part 3: beige PC + CRT
 ];
 export default async function loadUpgrades(ctx) {
   if (!document.getElementById('rs-ui-css')) {
