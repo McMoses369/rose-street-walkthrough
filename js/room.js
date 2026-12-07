@@ -121,7 +121,7 @@ export default function initRoom(ctx) {
   }
   // AC control panel (one panel, for whichever unit you clicked)
   let cur = null, panelOpen = false;
-  const P = el('div', { class: 'rs-panel rs-ui', id: 'rsAC', hidden: true, style: 'left:calc(10px + env(safe-area-inset-left));top:calc(10px + env(safe-area-inset-top));width:min(318px,92vw)' });
+  const P = el('div', { class: 'rs-panel rs-ui', id: 'rsAC', hidden: true, style: 'left:calc(10px + env(safe-area-inset-left));top:calc(10px + env(safe-area-inset-top));width:min(318px,92vw);max-height:calc(100vh - 20px);overflow:auto' });
   document.body.appendChild(P);
   function openPanel(id) { cur = acs[id]; panelOpen = true; P.hidden = false; ctx.click(0.15); ctx.releaseCursor(); render(); ctx.emit('acpanel', { id, open: true }); }
   function closePanel() { if (!panelOpen) return; panelOpen = false; P.hidden = true; ctx.recapture(); ctx.emit('acpanel', { id: cur && cur.id, open: false }); }
