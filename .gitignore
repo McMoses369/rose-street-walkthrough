@@ -1,0 +1,17 @@
+# Personal media and emulator files stay on this machine.
+channels/my-videos/*
+!channels/my-videos/README.md
+!channels/my-videos/index.json
+my-discs/*
+!my-discs/README.md
+!my-discs/index.json
+consoles/bios/*
+!consoles/bios/README.md
+consoles/games/*
+!consoles/games/README.md
+pc/games/*
+!pc/games/README.md
+pc/windows/*
+!pc/windows/README.md
+tools/console-bridge/cert/
+tools/console-bridge/node_modules/
