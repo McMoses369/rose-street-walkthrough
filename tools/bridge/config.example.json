@@ -1,0 +1,21 @@
+{
+  "port": 8765,
+  "fps": 30,
+  "jpeg_quality": 70,
+  "max_width": 960,
+  "allowed_origins": ["https://mcmoses369.github.io", "http://localhost", "http://127.0.0.1"],
+  "pairing_code": "random",
+  "input": "vgamepad",
+  "keymap": {},
+  "consoles": {
+    "ps2": {
+      "window_title": "PCSX2",
+      "emulator_path": "C:\\Program Files\\PCSX2\\pcsx2-qt.exe",
+      "games_dir": "C:\\Users\\YOU\\rose-street-walkthrough\\my-games\\ps2\\games",
+      "extensions": [".iso", ".chd", ".cso", ".gz"],
+      "launch_args": ["{game}"]
+    },
+    "ps1": { "window_title": "DuckStation", "emulator_path": "", "games_dir": "", "extensions": [".cue", ".chd", ".pbp"], "launch_args": ["{game}"] },
+    "snes": { "window_title": "Snes9x", "emulator_path": "", "games_dir": "", "extensions": [".sfc", ".smc", ".zip"], "launch_args": ["{game}"] }
+  }
+}

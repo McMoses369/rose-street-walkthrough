@@ -1,0 +1,5 @@
+websockets>=12
+mss>=9
+Pillow>=10
+pygetwindow>=0.0.9
+vgamepad>=0.1.0

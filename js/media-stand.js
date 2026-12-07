@@ -8,7 +8,7 @@ export function getStand(ctx) {
   const box = (w, h, d, x, y, z, m = black) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y + h / 2, z); o.castShadow = o.receiveShadow = true; g.add(o); return o; };
   [0.02, 0.21, H - 0.022].forEach(y => box(W, 0.022, D, 0, y, 0));            // three shelves
   for (const sx of [-1, 1]) box(0.022, H, D, sx * (W / 2 - 0.011), 0, 0);      // sides
-  box(W, H - 0.04, 0.012, 0, 0.02, D / 2 - 0.006);                              // back
+  box(W, H - 0.04, 0.012, 0, 0.02, -D / 2 + 0.006);                             // back (against the wall side)
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) { const f = new THREE.Mesh(new THREE.CylinderGeometry(.012, .012, .02, 8), chrome); f.position.set(sx * (W / 2 - .03), .01, sz * (D / 2 - .03)); g.add(f); }
   // centre of the stand, facing the room (+z); x 2.58..3.08, z -2.03..-1.69
   g.position.set(2.83, 0, -1.86); ctx.scene.add(g);
