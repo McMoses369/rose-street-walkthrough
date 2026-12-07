@@ -1,0 +1,45 @@
+# 1013 Clements St, Lake Charles, LA 70601: layout notes
+
+The front yard of the other grandparents' house, first pass. Open `clement/index.html`, or use the link on the Rose Street start screen.
+
+## What the map data says (checked)
+| Fact | Source |
+|---|---|
+| Matches as **1013 CLEMENTS ST** (official name has an *s*), 1001–1199 block | U.S. Census geocoder |
+| 30.228822 N, 93.206893 W | U.S. Census geocoder |
+| Clements St runs straight east–west | OpenStreetMap |
+| Block: Clements St (south), Bank St (west), Louisiana Ave (east), S. Division St (north), about 137 m × 106 m | OpenStreetMap |
+| House is on the north side of the street, so it faces south | Census (left side of the street line) + photos |
+| Inside the Charpentier / Lake Charles Historic District (National Register, 1990) | NPS / Wikipedia |
+
+OpenStreetMap only has interpolated house numbers on this block, with no building outlines. Its tax-lot shape and exact lot position aren't public in what I could reach, so the lot is placed as the **second lot east of Bank St** (estimate).
+
+## From the November 2013 street photos
+- Two-storey house: white lap siding, dark green trim, steep front gable with a green gable face and white trim, dark shingles.
+- Full-width front porch: green floor, green lattice skirt, white posts, fretwork frieze and corner brackets. It wraps around the east side.
+- Upstairs balcony with a white railing on the porch roof, and a wall of tall windows under the gable.
+- Dark green front door with a screen door. "1013" is on the door.
+- White picket fence, a tall red-barked tree in front of the porch, and a utility pole at the fence line.
+- Double wrought-iron gate with an arched top and a band of circles, onto a gravel drive and yard. A wooden privacy fence east of it, with brick at its base.
+- Big oaks over the gravel (one has a white sign on its trunk), a detached white garage, and a picnic table out back.
+- Crape myrtles along the sidewalk, a no-parking sign by the curb, and a two-storey white neighbor with blue trim to the west.
+
+## Estimates (in metres, `x` east, `z` toward the street, fence line at `z = 0`)
+| Item | Value |
+|---|---|
+| Lot | x −11 … 20 (≈31 m wide), back fence at z −34 |
+| House main body | x −6.6 … 2.2 (8.8 m), front wall z −6.2, depth to z −19 |
+| East wing | x 2.2 … 5.6, z −9.45 … −19.4 |
+| Porch | depth 2.6 m, floor 0.62 m up, 3 steps |
+| Eaves / ridge | 6.25 m / 11.3 m |
+| Driveway gate | x 3.35 … 8.75 (5.4 m, two leaves) |
+| Garage | x 2.0 … 8.4, z −21.6 … −28.2 |
+| Sidewalk / curb / street | sidewalk z 1.25 … 2.45, curb z 4.45, street 8 m wide |
+| Bank St | centreline at x −32 |
+
+## Questions for you
+1. Is there a gate in the picket fence and a walk to the steps (I added one), or did you go in through the driveway gate?
+2. What does the sign on the oak say? What kind of tree is the tall one in front: cedar or cypress?
+3. How deep does the yard go, and what's behind the wooden fence on the east side?
+4. Mailbox, porch swing, rocking chairs, flower beds, a dog, a car usually in the drive?
+5. Which year should it look like?
