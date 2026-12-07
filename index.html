@@ -1,0 +1,448 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Rose Street">
+<meta name="theme-color" content="#07090f"><meta name="format-detection" content="telephone=no">
+<link rel="icon" href="icon-192.png"><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-192.png">
+<title>Rose Street — walk-through</title>
+<style>
+  html,body{margin:0;height:100%;background:#07090f;overflow:hidden;font-family:Georgia,'Times New Roman',serif;color:#f3e6cf;overscroll-behavior:none;-webkit-text-size-adjust:100%}
+  body{position:fixed;inset:0;width:100%;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+  canvas{touch-action:none;outline:none}
+  .mob-only{display:none}.mobile .mob-only{display:block}.mobile .pc-only{display:none}
+  #overlay{padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);box-sizing:border-box}
+  .mobile #overlay h1{font-size:30px}.mobile #overlay .keys{font-size:14px;padding:0 18px}
+  .tbtn{position:fixed;z-index:4;display:none;width:54px;height:54px;border-radius:50%;background:rgba(24,14,8,.55);border:1px solid rgba(216,182,122,.65);color:#f3e6cf;font:600 13px system-ui,sans-serif;letter-spacing:.06em;align-items:center;justify-content:center;-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px)}
+  .tbtn svg{width:26px;height:26px;fill:none;stroke:#f3e6cf;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+  .mobile.playing .tbtn{display:flex}
+  #bSound{right:calc(14px + env(safe-area-inset-right));top:calc(12px + env(safe-area-inset-top));width:44px;height:44px}
+  #bHelp{right:calc(68px + env(safe-area-inset-right));top:calc(12px + env(safe-area-inset-top));width:44px;height:44px;font-size:18px}
+  #bUse{right:calc(22px + env(safe-area-inset-right));bottom:calc(26px + env(safe-area-inset-bottom));width:72px;height:72px;font-size:15px;background:rgba(80,50,20,.6)}
+  #bUse.ready{box-shadow:0 0 18px 4px rgba(255,200,120,.65);border-color:#ffd38a}
+  #joy{position:fixed;z-index:3;display:none;width:124px;height:124px;margin:-62px 0 0 -62px;border-radius:50%;border:1.5px solid rgba(255,230,190,.28);background:rgba(255,235,200,.06);pointer-events:none;transition:opacity .2s}
+  #joy i{position:absolute;left:50%;top:50%;width:54px;height:54px;margin:-27px 0 0 -27px;border-radius:50%;background:rgba(255,226,170,.35);border:1px solid rgba(255,230,190,.6)}
+  .mobile.playing #joy{display:block}
+  .mobile #label{font-size:15px;padding:7px 13px;max-width:80vw;white-space:normal;text-align:center}
+  .mobile #hint{display:none}
+  canvas{display:block}
+  #overlay{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:radial-gradient(ellipse at center,rgba(40,24,12,.82),rgba(5,5,8,.96));z-index:5;cursor:pointer;text-align:center}
+  #overlay h1{font-weight:normal;letter-spacing:.18em;font-size:42px;margin:0 0 6px}
+  #overlay .sub{opacity:.75;font-style:italic;margin-bottom:28px}
+  #overlay .keys{font-family:system-ui,sans-serif;font-size:13px;opacity:.8;line-height:1.9}
+  #overlay .go{margin-top:26px;padding:10px 26px;border:1px solid #d8b67a;border-radius:2px;letter-spacing:.2em;font-size:14px}
+  #bar{width:260px;height:3px;background:#2a2118;margin-top:18px}#bar i{display:block;height:100%;width:0;background:#d8b67a;transition:width .2s}
+  #cross{position:fixed;left:50%;top:50%;width:6px;height:6px;margin:-3px 0 0 -3px;border-radius:50%;background:rgba(255,240,215,.55);z-index:3;pointer-events:none}
+  #label{position:fixed;left:50%;top:calc(50% + 22px);transform:translateX(-50%);padding:5px 11px;background:rgba(20,12,6,.72);border:1px solid rgba(216,182,122,.5);border-radius:3px;font:13px system-ui,sans-serif;z-index:3;pointer-events:none;display:none;white-space:nowrap}
+  #hint{position:fixed;left:12px;bottom:10px;font:12px system-ui,sans-serif;opacity:.55;z-index:3;pointer-events:none}
+  #VRButton{z-index:6!important}
+</style>
+<script type="importmap">{"imports":{"three":"./vendor/three/three.module.js","three/addons/":"./vendor/three/addons/"}}</script>
+</head>
+<body>
+<div id="overlay"><h1>ROSE STREET</h1><div class="sub">The front rooms, as remembered — evening</div>
+  <div class="keys mob-only">Left thumb — walk &nbsp;·&nbsp; drag right side — look around<br>Tap a lamp, curtain, door, TV or piano to use it<br>Landscape feels best. For full screen: Share → Add to Home Screen<br>Turn the silent switch off to hear sound</div>
+  <div class="keys pc-only">W A S D / arrows — walk &nbsp;·&nbsp; mouse — look &nbsp;·&nbsp; Shift — walk faster<br>
+  Click or E — use what you're looking at (lamps, curtains, TV, doors, pianos, recliner, fan, AC)<br>M — room sound on/off &nbsp;·&nbsp; Q — shadows on/off &nbsp;·&nbsp; Esc — pause</div>
+  <div id="bar"><i></i></div><div class="go" id="go">LOADING…</div></div>
+<div id="cross"></div><div id="joy"><i></i></div><div id="label"></div>
+<div class="tbtn" id="bUse">USE</div>
+<div class="tbtn" id="bHelp">?</div>
+<div class="tbtn" id="bSound"><svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path id="wave" d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12"/></svg></div>
+<div id="hint">Rose Street · E to interact · M sound</div>
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+import { VRButton } from 'three/addons/webxr/VRButton.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+
+(async function main() {
+const Q = new URLSearchParams(location.search);
+// mobile = touch-first device (iPhone/Android/iPad). ?mobile=1 / ?desktop=1 force a mode for testing.
+const isMobile = Q.has('desktop') ? false : (Q.has('mobile') || /iPhone|iPad|iPod|Android/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1) || (matchMedia('(pointer:coarse)').matches && !matchMedia('(pointer:fine)').matches));
+document.documentElement.classList.toggle('mobile', isMobile);
+const PR_CAP = parseFloat(Q.get('pr') || (isMobile ? '1.5' : '1.5'));
+const WARM = new THREE.Color(1.0, 0.68, 0.40);
+// ------------------------------------------------------------ renderer / scene
+const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance', preserveDrawingBuffer: Q.has('capture') });
+renderer.setPixelRatio(Math.min(devicePixelRatio, PR_CAP)); renderer.setSize(innerWidth, innerHeight);
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = parseFloat(Q.get('exposure') || '0.85');
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.shadowMap.autoUpdate = false;
+renderer.xr.enabled = true; renderer.xr.setReferenceSpaceType('local-floor');
+document.body.appendChild(renderer.domElement);
+const scene = new THREE.Scene(); scene.background = new THREE.Color(0x070b16);
+const pmrem = new THREE.PMREMGenerator(renderer);
+scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture; scene.environmentIntensity = 0.06;
+scene.add(new THREE.HemisphereLight(0x5a6c96, 0x2a1a10, 0.14));            // dusk spill + bounce
+const moon = new THREE.DirectionalLight(0x6f86c0, 0.25); moon.position.set(8, 6, 10); scene.add(moon);
+const camera = new THREE.PerspectiveCamera(70, innerWidth / innerHeight, 0.03, 80);
+const rig = new THREE.Group(); rig.add(camera); scene.add(rig);
+
+// ------------------------------------------------------------ events / API for Jarvis
+const listeners = {};
+function emit(type, data = {}) {
+  (listeners[type] || []).concat(listeners['*'] || []).forEach(fn => { try { fn({ type, ...data }); } catch (e) { console.error(e); } });
+  window.dispatchEvent(new CustomEvent('rosestreet:' + type, { detail: data }));
+  try { const msg = { source: 'rose-street', type, ...data }; if (window.parent && window.parent !== window) window.parent.postMessage(msg, '*'); if (window.opener) window.opener.postMessage(msg, '*'); } catch (e) {}
+}
+const things = {};   // id -> {kind,label,node,on,toggle(),...}
+const api = {
+  ready: false,
+  on(type, fn) { (listeners[type] ||= []).push(fn); return () => api.off(type, fn); },
+  off(type, fn) { listeners[type] = (listeners[type] || []).filter(f => f !== fn); },
+  list() { return Object.entries(things).map(([id, t]) => ({ id, kind: t.kind, label: t.label, state: t.state() })); },
+  state(id) { return things[id]?.state(); },
+  interact(id, source = 'api') { const t = things[id]; if (!t) return false; t.toggle(); emit('interact', { id, kind: t.kind, label: t.label, state: t.state(), source }); return t.state(); },
+  set(id, on, source = 'api') { const t = things[id]; if (!t) return false; if (!!t.isOn() !== !!on) api.interact(id, source); return t.state(); },
+  teleport(x, z, yawDeg = 0, pitchDeg = 0) { rig.position.set(x, 0, z); yaw = THREE.MathUtils.degToRad(yawDeg); pitch = THREE.MathUtils.degToRad(pitchDeg); applyLook(); emit('move', api.pose()); },
+  pose() { return { x: +rig.position.x.toFixed(3), z: +rig.position.z.toFixed(3), yawDeg: +THREE.MathUtils.radToDeg(yaw).toFixed(1) }; },
+  setSound(on) { setSound(on); }, setShadows(on) { setShadows(on); },
+  stats() { return { mobile: isMobile, pixelRatio: renderer.getPixelRatio(), shadows: shadowsWanted, calls: renderer.info.render.calls, triangles: renderer.info.render.triangles, textures: renderer.info.memory.textures, geometries: renderer.info.memory.geometries }; },
+};
+window.roseStreet = api;
+window.addEventListener('message', ev => {
+  const m = ev.data; if (!m || m.target !== 'rose-street') return;
+  let result = null;
+  if (m.cmd === 'interact') result = api.interact(m.id, 'postMessage');
+  else if (m.cmd === 'set') result = api.set(m.id, m.on, 'postMessage');
+  else if (m.cmd === 'list') result = api.list();
+  else if (m.cmd === 'teleport') result = api.teleport(m.x, m.z, m.yawDeg || 0);
+  else if (m.cmd === 'pose') result = api.pose();
+  try { ev.source && ev.source.postMessage({ source: 'rose-street', type: 'reply', cmd: m.cmd, reqId: m.reqId, result }, '*'); } catch (e) {}
+});
+
+// ------------------------------------------------------------ audio (WebAudio, all synthesized)
+let AC = null, master = null, soundOn = true, roomTone = null;
+function audio() {
+  try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {}   // iOS 16.4+: play even with the silent switch on
+  if (!AC) { AC = new (window.AudioContext || window.webkitAudioContext)(); master = AC.createGain(); master.gain.value = 0.8; master.connect(AC.destination); }
+  if (AC.state === 'suspended' || AC.state === 'interrupted') AC.resume();
+  if (!AC._unlocked) { AC._unlocked = true; try { const b = AC.createBuffer(1, 1, 22050), src = AC.createBufferSource(); src.buffer = b; src.connect(AC.destination); src.start(0); } catch (e) {} }   // iOS Safari unlock
+  return AC;
+}
+function noiseBuffer(sec = 2, brown = false) {
+  const b = AC.createBuffer(1, AC.sampleRate * sec, AC.sampleRate), d = b.getChannelData(0); let last = 0;
+  for (let i = 0; i < d.length; i++) { const w = Math.random() * 2 - 1; if (brown) { last = (last + 0.02 * w) / 1.02; d[i] = last * 3.5; } else d[i] = w; }
+  return b;
+}
+const NOTE = n => 440 * Math.pow(2, (n - 69) / 12);
+function pianoNote(midi, t, dur = 2.4, vel = 0.5) {
+  const f = NOTE(midi), out = AC.createGain(), lp = AC.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 2600 + midi * 20;
+  out.gain.setValueAtTime(0, t); out.gain.linearRampToValueAtTime(vel * 0.35, t + 0.006); out.gain.exponentialRampToValueAtTime(vel * 0.12, t + 0.35); out.gain.exponentialRampToValueAtTime(0.0008, t + dur);
+  [[1, 1], [2, 0.45], [3, 0.22], [4, 0.12], [5, 0.06]].forEach(([h, a], k) => { const o = AC.createOscillator(); o.frequency.value = f * h * (1 + k * 0.0007); o.detune.value = (Math.random() - 0.5) * 6; const g = AC.createGain(); g.gain.value = a; o.connect(g).connect(lp); o.start(t); o.stop(t + dur + 0.05); });
+  lp.connect(out).connect(master);
+}
+function epianoNote(midi, t, dur = 1.6, vel = 0.5) {
+  const f = NOTE(midi), car = AC.createOscillator(), mod = AC.createOscillator(), mg = AC.createGain(), out = AC.createGain();
+  car.frequency.value = f; mod.frequency.value = f * 1.0; mg.gain.setValueAtTime(f * 1.6, t); mg.gain.exponentialRampToValueAtTime(f * 0.05, t + 0.5);
+  mod.connect(mg).connect(car.frequency); out.gain.setValueAtTime(0, t); out.gain.linearRampToValueAtTime(vel * 0.3, t + 0.004); out.gain.exponentialRampToValueAtTime(0.001, t + dur);
+  car.connect(out).connect(master); car.start(t); mod.start(t); car.stop(t + dur + 0.05); mod.stop(t + dur + 0.05);
+}
+function playPiano() { // "Amazing Grace", opening phrase, with left-hand chords
+  audio(); const t0 = AC.currentTime + 0.05, b = 0.55;
+  const mel = [[62, 0, 1], [67, 1, 2], [71, 3, .5], [67, 3.5, .5], [71, 4, 2], [69, 6, 1], [67, 7, 2], [64, 9, 1], [62, 10, 2]];
+  mel.forEach(([n, s, d]) => pianoNote(n, t0 + s * b, Math.max(1.6, d * b * 2.2), 0.55));
+  [[[43, 50, 55], 1], [[43, 50, 55], 4], [[48, 52, 55], 7], [[43, 50, 55], 10]].forEach(([ch, s]) => ch.forEach(n => pianoNote(n, t0 + s * b, 2.6, 0.3)));
+}
+function playEPiano() { audio(); const t0 = AC.currentTime + 0.05, b = 0.21;
+  [[60, 0], [63, 1], [64, 2], [67, 3], [69, 4], [67, 5], [64, 6.5], [60, 8]].forEach(([n, s]) => epianoNote(n, t0 + s * b, 1.4, 0.5));
+  [[48, 52, 55, 58], 0].length; [48, 55, 58, 64].forEach(n => epianoNote(n, t0 + 8 * b, 2.2, 0.28)); }
+function click(level = 0.25) { if (!soundOn) return; audio(); const s = AC.createBufferSource(); s.buffer = noiseBuffer(0.03); const g = AC.createGain(); g.gain.value = level; const f = AC.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 2500; s.connect(f).connect(g).connect(master); s.start(); }
+function loopNoise(freq, gain, brown = true, type = 'lowpass') { audio(); const s = AC.createBufferSource(); s.buffer = noiseBuffer(3, brown); s.loop = true; const f = AC.createBiquadFilter(); f.type = type; f.frequency.value = freq; const g = AC.createGain(); g.gain.value = 0; s.connect(f).connect(g).connect(master); s.start(); g.gain.linearRampToValueAtTime(gain, AC.currentTime + 0.6); return { stop() { g.gain.linearRampToValueAtTime(0, AC.currentTime + 0.4); setTimeout(() => s.stop(), 600); }, g }; }
+let tickTimer = null;
+function setSound(on) {
+  soundOn = on; if (!AC && !on) return; audio(); master.gain.linearRampToValueAtTime(on ? 0.8 : 0, AC.currentTime + 0.2);
+  if (on && !roomTone) { roomTone = loopNoise(180, 0.05); tickTimer = setInterval(() => { if (soundOn) click(0.035); }, 1000); }
+}
+
+// ------------------------------------------------------------ load scene
+const meta = await (await fetch('assets/scene_meta.json')).json();
+const loader = new GLTFLoader(); loader.setMeshoptDecoder(MeshoptDecoder);
+const gltf = await new Promise((res, rej) => loader.load(isMobile && !Q.has('hq') ? 'assets/rose_street_mobile.glb' : 'assets/rose_street_web.glb', res, e => { if (e.total) document.querySelector('#bar i').style.width = (100 * e.loaded / e.total) + '%'; }, rej));
+const world = gltf.scene; scene.add(world);
+const pickables = [];
+world.traverse(o => {
+  if (!o.isMesh) return;
+  const m = o.material, n = m.name || '';
+  o.castShadow = !/Glass|Sheer|Doily|Rug|Carpet|Floor|Ceiling|Shade_|Bulb_|Grass|Roof/.test(n) && !/Wall/.test(n);
+  o.receiveShadow = true;
+  if (/Wall|Floor|Carpet|Ceiling/.test(n)) { o.castShadow = /Wall/.test(n); }
+  if (m.transparent) { m.depthWrite = false; if (/Glass/.test(n)) { m.opacity = Math.min(m.opacity, 0.14); m.envMapIntensity = 2.0; } if (/Sheer/.test(n)) { m.side = THREE.DoubleSide; m.opacity = 0.62; } }
+  if (/Velvet|Valance/.test(n)) m.side = THREE.DoubleSide;
+  if (/Leather/.test(n)) m.envMapIntensity = 2.5;
+  if (/PianoWood/.test(n)) m.envMapIntensity = 2.5;
+  pickables.push(o);
+});
+const byName = n => world.getObjectByName(n);
+function findAnchors(root, kind) { const out = []; root.traverse(o => { if (o.userData && o.userData.anchor === kind) out.push(o); }); return out; }
+// clone per owner so identical materials (deduped in the GLB) can be switched independently
+function matsIn(root, prefix) { const s = []; root.traverse(o => { if (o.isMesh && (o.material.name || '').startsWith(prefix)) { o.material = o.material.clone(); s.push(o.material); } }); return s; }
+
+// ------------------------------------------------------------ colliders
+const colliders = meta.colliders.map(c => ({ ...c, active: true }));
+function closestOnPoly(px, pz, poly) {
+  let inside = true, best = Infinity, bx = 0, bz = 0;
+  for (let i = 0; i < poly.length; i++) {
+    const [ax, az] = poly[i], [cx, cz] = poly[(i + 1) % poly.length];
+    const ex = cx - ax, ez = cz - az, cross = ex * (pz - az) - ez * (px - ax);
+    if (cross < 0) inside = false;
+    let t = ((px - ax) * ex + (pz - az) * ez) / (ex * ex + ez * ez); t = Math.max(0, Math.min(1, t));
+    const qx = ax + ex * t, qz = az + ez * t, d = (px - qx) ** 2 + (pz - qz) ** 2; if (d < best) { best = d; bx = qx; bz = qz; }
+  }
+  return { inside, x: bx, z: bz, d: Math.sqrt(best) };
+}
+// normalise polygon winding so the inside test works
+colliders.forEach(c => { let a = 0; c.poly.forEach(([x1, z1], i) => { const [x2, z2] = c.poly[(i + 1) % c.poly.length]; a += x1 * z2 - x2 * z1; }); if (a < 0) c.poly.reverse(); });
+const RADIUS = 0.22;
+function collide(p) {
+  for (let it = 0; it < 3; it++) for (const c of colliders) {
+    if (!c.active) continue; const r = closestOnPoly(p.x, p.z, c.poly);
+    if (r.inside) { const dx = r.x - p.x, dz = r.z - p.z, l = Math.hypot(dx, dz) || 1; p.x = r.x + dx / l * RADIUS; p.z = r.z + dz / l * RADIUS; }
+    else if (r.d < RADIUS) { const dx = p.x - r.x, dz = p.z - r.z, l = r.d || 1; p.x = r.x + dx / l * RADIUS; p.z = r.z + dz / l * RADIUS; }
+  }
+  const b = meta.bounds; p.x = Math.max(b.minX, Math.min(b.maxX, p.x)); p.z = Math.max(b.minZ, Math.min(b.maxZ, p.z));
+}
+
+// ------------------------------------------------------------ interactables
+const anims = [];   // {update(dt) -> bool still running}
+function tween(dur, fn, done) { let t = 0; anims.push({ update(dt) { t = Math.min(1, t + dt / dur); const e = t < .5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2; fn(e); if (t >= 1) { done && done(); return false; } return true; } }); }
+const SHADOWS_DEFAULT = Q.has('shadows') || (!isMobile && !Q.has('noshadow'));
+let shadowsWanted = SHADOWS_DEFAULT;
+function shadowRefresh() { renderer.shadowMap.needsUpdate = true; }
+const lampLights = [];
+function makeLamp(node, id, label, kind) {
+  const anchorKind = kind === 'spot' ? 'spot' : 'lamp'; const an = findAnchors(node, anchorKind)[0] || node;
+  let light;
+  if (anchorKind === 'spot') { light = new THREE.SpotLight(WARM, 6, 0, 1.15, 0.6, 2); const tgt = new THREE.Object3D(); tgt.position.set(0, -1, 0.05); an.add(tgt); light.target = tgt; }
+  else light = new THREE.PointLight(WARM, 6.5, 0, 2);
+  light.castShadow = true; light.shadow.mapSize.set(512, 512); light.shadow.bias = -0.003; light.shadow.normalBias = 0.02; light.shadow.camera.near = 0.06; light.shadow.radius = 3;
+  an.add(light); lampLights.push(light);
+  node.traverse(o => { if (o.isMesh && !/Ceramic/.test(o.material.name)) o.castShadow = false; });
+  const shades = matsIn(node, 'Shade_'), bulbs = matsIn(node, 'Bulb_');
+  shades.forEach(m => { m.emissive = WARM.clone(); }); bulbs.forEach(m => { m.emissive = new THREE.Color(1, .82, .6); });
+  const base = light.intensity; let on = !(Q.get('lamps') === 'off');
+  const apply = () => { light.visible = on; light.intensity = base; shades.forEach(m => m.emissiveIntensity = on ? (anchorKind === 'spot' ? 0 : 2.2) : 0); bulbs.forEach(m => m.emissiveIntensity = on ? 6 : 0); shadowRefresh(); };
+  apply();
+  things[id] = { kind: 'lamp', label, node, isOn: () => on, state: () => (on ? 'on' : 'off'), verb: () => on ? 'Turn off' : 'Turn on', toggle() { on = !on; click(); apply(); } };
+}
+function makeCabinet(node) {
+  const an = findAnchors(node, 'cabinet')[0]; const l = new THREE.PointLight(WARM, 1.6, 2.2, 2); an.add(l); let on = true;
+  things.cabinet = { kind: 'light', label: 'China cabinet light', node, isOn: () => on, state: () => on ? 'on' : 'off', verb: () => on ? 'Turn off' : 'Turn on', toggle() { on = !on; l.visible = on; click(); } };
+}
+function makeDoor(leaf) {
+  const id = leaf.userData.id, base = leaf.quaternion.clone(), ang = leaf.userData.openAngle || -1.45, col = colliders.find(c => c.dyn === 'door:' + id);
+  let open = false, cur = 0; const ax = new THREE.Vector3(0, 1, 0);
+  things[id] = { kind: 'door', label: leaf.userData.label || id, node: leaf, isOn: () => open, state: () => open ? 'open' : 'closed', verb: () => open ? 'Close' : 'Open',
+    toggle() { open = !open; const from = cur, to = open ? 1 : 0; click(0.15); if (col) col.active = true;
+      tween(1.1, e => { cur = from + (to - from) * e; leaf.quaternion.copy(base).multiply(new THREE.Quaternion().setFromAxisAngle(ax, ang * cur)); shadowRefresh(); }, () => { if (col) col.active = !open; }); } };
+}
+function makeCurtains(node) {
+  const id = 'curtains_' + node.userData.id.replace('Window_', ''); const parts = []; node.traverse(o => { if (o.userData && o.userData.role && o !== node) parts.push(o); });
+  const ud = node.userData, states = [{ sheer: ud.sheerDefault, drape: ud.drapeDefault, name: 'sheers drawn' }, { sheer: 1, drape: ud.drapeClosed, name: 'closed' }, { sheer: 0.2, drape: ud.drapeDefault, name: 'open' }];
+  let si = 0; const verbs = ['Close the black curtains', 'Open curtains', 'Draw the sheers'];
+  things[id] = { kind: 'curtains', label: 'Curtains — ' + node.userData.id.replace('_', ' '), node, isOn: () => si === 1, state: () => states[si].name, verb: () => verbs[si],
+    toggle() { si = (si + 1) % 3; const tgt = states[si], from = parts.map(p => p.scale.x);
+      tween(1.6, e => { parts.forEach((p, k) => { const to = p.userData.role === 'sheer' ? tgt.sheer : tgt.drape; p.scale.x = from[k] + (to - from[k]) * e; }); shadowRefresh(); }); } };
+}
+function makeTV(node) {
+  const screen = matsIn(node, 'TVScreen')[0], led = matsIn(node, 'PowerLED')[0];
+  const cv = document.createElement('canvas'); cv.width = 320; cv.height = 240; const cx = cv.getContext('2d');
+  const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.flipY = false; tex.wrapS = THREE.RepeatWrapping; tex.repeat.x = -1;
+  const an = findAnchors(node, 'tv')[0]; const glow = new THREE.PointLight(0x9fb8ff, 0, 6, 2); an.add(glow);
+  let on = false, t = 0, staticSnd = null; const img = cx.createImageData(320, 240);
+  function draw() {
+    if (t < 1.0) { for (let i = 0; i < img.data.length; i += 4) { const v = Math.random() * 255; img.data[i] = img.data[i + 1] = img.data[i + 2] = v; img.data[i + 3] = 255; } cx.putImageData(img, 0, 0); glow.intensity = 1.2; return; }
+    if (staticSnd && t > 1.0) { staticSnd.stop(); staticSnd = null; }
+    const ph = Math.floor((t - 1) / 6) % 2;
+    if (ph === 0) { const bars = ['#c0c0c0', '#c0c000', '#00c0c0', '#00c000', '#c000c0', '#c00000', '#0000c0']; bars.forEach((c, i) => { cx.fillStyle = c; cx.fillRect(i * 320 / 7, 0, 320 / 7 + 1, 165); });
+      ['#0000c0', '#131313', '#c000c0', '#131313', '#00c0c0', '#131313', '#c0c0c0'].forEach((c, i) => { cx.fillStyle = c; cx.fillRect(i * 320 / 7, 165, 320 / 7 + 1, 20); });
+      cx.fillStyle = '#00214c'; cx.fillRect(0, 185, 57, 55); cx.fillStyle = '#fff'; cx.fillRect(57, 185, 57, 55); cx.fillStyle = '#32006a'; cx.fillRect(114, 185, 57, 55); cx.fillStyle = '#131313'; cx.fillRect(171, 185, 149, 55);
+      glow.color.set(0xc8c8ff); glow.intensity = 2.2;
+    } else { // warm "old show": slow drifting color field with a figure silhouette
+      const k = t * 0.4; const g = cx.createLinearGradient(0, 0, 320, 240); g.addColorStop(0, `hsl(${30 + 20 * Math.sin(k)},55%,${38 + 6 * Math.sin(k * 2)}%)`); g.addColorStop(1, `hsl(${200 + 30 * Math.sin(k * .7)},45%,22%)`);
+      cx.fillStyle = g; cx.fillRect(0, 0, 320, 240); cx.fillStyle = 'rgba(20,12,10,.85)'; const x = 160 + 60 * Math.sin(k * .8);
+      cx.beginPath(); cx.arc(x, 95, 26, 0, 7); cx.fill(); cx.fillRect(x - 48, 125, 96, 140); cx.fillStyle = '#fff'; cx.font = 'bold 22px monospace'; if ((t % 6) < 2) cx.fillText('CH 7', 240, 32);
+      glow.color.set(0xffd2a8); glow.intensity = 1.8 + 0.4 * Math.sin(t * 3);
+    }
+    cx.fillStyle = 'rgba(0,0,0,.18)'; for (let y = 0; y < 240; y += 3) cx.fillRect(0, y, 320, 1);
+    const vg = cx.createRadialGradient(160, 120, 80, 160, 120, 210); vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,.55)'); cx.fillStyle = vg; cx.fillRect(0, 0, 320, 240);
+    tex.needsUpdate = true;
+  }
+  let acc = 0; anims.push({ update(dt) { if (on) { t += dt; acc += dt; if (acc > 1 / 30) { acc = 0; draw(); tex.needsUpdate = true; } } return true; } });
+  things.tv = { kind: 'tv', label: 'Big TV', node, isOn: () => on, state: () => on ? 'on' : 'off', verb: () => on ? 'Turn off' : 'Turn on',
+    toggle() { on = !on; click(0.3);
+      if (on) { t = 0; screen.map = tex; screen.emissiveMap = tex; screen.emissive = new THREE.Color(1, 1, 1); screen.emissiveIntensity = 1.3; screen.color.set(0x000000); screen.needsUpdate = true; if (led) { led.emissive = new THREE.Color(0.2, 1, 0.3); led.emissiveIntensity = 3; } if (soundOn) staticSnd = loopNoise(5000, 0.08, false, 'highpass'); }
+      else { screen.map = null; screen.emissiveMap = null; screen.emissiveIntensity = 0; screen.color.set(0x020304); screen.needsUpdate = true; glow.intensity = 0; if (led) led.emissiveIntensity = 0; if (staticSnd) { staticSnd.stop(); staticSnd = null; } } } };
+}
+function makeRecliner(node) {
+  const back = node.getObjectByName('Recliner_Back'), foot = node.getObjectByName('Recliner_Foot'); const bq = back.quaternion.clone(), fq = foot.quaternion.clone(); const ax = new THREE.Vector3(1, 0, 0);
+  let on = false, cur = 0;
+  things.recliner = { kind: 'recliner', label: 'Recliner', node, isOn: () => on, state: () => on ? 'reclined' : 'upright', verb: () => on ? 'Sit it up' : 'Recline',
+    toggle() { on = !on; const from = cur, to = on ? 1 : 0; tween(1.2, e => { cur = from + (to - from) * e;
+      back.quaternion.copy(bq).multiply(new THREE.Quaternion().setFromAxisAngle(ax, back.userData.reclineAngle * cur)); foot.quaternion.copy(fq).multiply(new THREE.Quaternion().setFromAxisAngle(ax, foot.userData.reclineAngle * cur)); shadowRefresh(); }); } };
+}
+function makeFan(node) {
+  const blades = node.getObjectByName('FanBlades'); let on = false, speed = 0;
+  anims.push({ update(dt) { const target = on ? 5.5 : 0; speed += (target - speed) * Math.min(1, dt * 0.8); if (speed > 0.01) blades.rotation.y += speed * dt; return true; } });
+  things.fan = { kind: 'fan', label: 'Ceiling fan', node, isOn: () => on, state: () => on ? 'on' : 'off', verb: () => on ? 'Turn off' : 'Turn on', toggle() { on = !on; click(); } };
+}
+function makeAC(node) {
+  const id = node.userData.id; let on = false, snd = null;
+  things[id] = { kind: 'ac', label: node.userData.label || id, node, isOn: () => on, state: () => on ? 'on' : 'off', verb: () => on ? 'Turn off' : 'Turn on',
+    toggle() { on = !on; click(0.3); if (on && soundOn) snd = loopNoise(420, 0.12); else if (snd) { snd.stop(); snd = null; } } };
+}
+function makeInstrument(node, id, label, play) { things[id] = { kind: 'instrument', label, node, isOn: () => false, state: () => 'idle', verb: () => 'Play', toggle() { play(); } }; }
+
+world.traverse(o => {
+  const u = o.userData || {}; if (!u.interact) return;
+  if (u.interact === 'lamp') makeLamp(o, u.id, u.label || u.id, u.id === 'lamppiano' ? 'spot' : 'lamp');
+  else if (u.interact === 'door') makeDoor(o);
+  else if (u.interact === 'curtains') makeCurtains(o);
+  else if (u.interact === 'tv') makeTV(o);
+  else if (u.interact === 'recliner') makeRecliner(o);
+  else if (u.interact === 'fan') makeFan(o);
+  else if (u.interact === 'ac') makeAC(o);
+  else if (u.interact === 'cabinet') makeCabinet(o);
+  else if (u.interact === 'piano') makeInstrument(o, 'piano', 'Piano', playPiano);
+  else if (u.interact === 'epiano') makeInstrument(o, 'epiano', 'Electric piano', playEPiano);
+});
+const nodeToId = new Map(Object.entries(things).map(([id, t]) => [t.node, id]));
+function idFor(obj) { while (obj) { if (nodeToId.has(obj)) return nodeToId.get(obj); obj = obj.parent; } return null; }
+function setShadows(on) { shadowsWanted = on; lampLights.forEach(l => l.castShadow = on); scene.traverse(o => { if (o.material) o.material.needsUpdate = true; }); shadowRefresh(); }
+setShadows(shadowsWanted);
+
+// ------------------------------------------------------------ controls
+let yaw = THREE.MathUtils.degToRad(meta.spawn.yawDeg || 0), pitch = 0;
+function applyLook() { rig.rotation.set(0, yaw, 0); camera.rotation.set(renderer.xr.isPresenting ? 0 : pitch, 0, 0); }
+rig.position.set(meta.spawn.x, 0, meta.spawn.z); camera.position.y = meta.eye; applyLook();
+const keys = {}; let locked = false, started = false;
+const overlay = document.getElementById('overlay'), go = document.getElementById('go'), labelEl = document.getElementById('label');
+go.textContent = isMobile ? 'TAP TO WALK IN' : 'CLICK TO WALK IN';
+function start() {
+  if (!started) { started = true; setSound(true); emit('enter', api.pose()); }
+  audio();
+  if (!isMobile) renderer.domElement.requestPointerLock?.();
+  overlay.style.display = 'none'; document.documentElement.classList.add('playing'); syncSoundBtn();
+}
+overlay.addEventListener('click', start);
+if (isMobile) overlay.addEventListener('touchend', e => { e.preventDefault(); start(); }, { passive: false });   // touchend = valid iOS audio-unlock gesture
+if (!isMobile) document.addEventListener('pointerlockchange', () => { locked = document.pointerLockElement === renderer.domElement; if (!locked && !renderer.xr.isPresenting && !Q.has('capture')) overlay.style.display = 'flex'; });
+document.addEventListener('mousemove', e => { if (!locked) return; yaw -= e.movementX * 0.0022; pitch = Math.max(-1.35, Math.min(1.35, pitch - e.movementY * 0.0022)); applyLook(); });
+addEventListener('keydown', e => { keys[e.code] = true; if (e.code === 'KeyE') tryInteract(); if (e.code === 'KeyM') setSound(!soundOn); if (e.code === 'KeyQ') setShadows(!shadowsWanted); });
+addEventListener('keyup', e => { keys[e.code] = false; });
+renderer.domElement.addEventListener('mousedown', e => { if (locked && e.button === 0) tryInteract(); });
+function fitView() {
+  const w = innerWidth, h = innerHeight; camera.aspect = w / h;
+  // keep a comfortable horizontal FOV in portrait (vertical FOV capped at 98deg)
+  camera.fov = camera.aspect >= 1 ? 70 : Math.min(98, THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(78) / 2) / camera.aspect)));
+  camera.updateProjectionMatrix(); renderer.setSize(w, h);
+}
+addEventListener('resize', fitView); addEventListener('orientationchange', () => setTimeout(fitView, 250)); fitView();
+if (window.visualViewport) visualViewport.addEventListener('resize', fitView);
+
+const ray = new THREE.Raycaster(); ray.far = 3.6; let hoverId = null; const helper = new THREE.BoxHelper(undefined, 0xffd38a); helper.visible = false; helper.material.transparent = true; helper.material.opacity = 0.55; scene.add(helper);
+function pick(origin, dir) { ray.set(origin, dir); const h = ray.intersectObjects(pickables, false); for (const x of h) { const id = idFor(x.object); if (id) return id; if (!(x.object.material && x.object.material.transparent)) return null; } return null; }
+function tryInteract(id = hoverId, source = 'user') { if (!id) return; api.interact(id, source); }
+const ndc = new THREE.Vector2(); let tapId = null, tapUntil = 0, tapX = 0, tapY = 0;
+function pickAt(cx, cy) { ndc.set(cx / innerWidth * 2 - 1, -(cy / innerHeight) * 2 + 1); ray.setFromCamera(ndc, camera); const f = ray.far; ray.far = 5.5; const h = ray.intersectObjects(pickables, false); ray.far = f;
+  for (const x of h) { const id = idFor(x.object); if (id) return id; if (!(x.object.material && x.object.material.transparent)) return null; } return null; }
+function tapAt(cx, cy) { const id = pickAt(cx, cy); if (!id) { tapId = null; return; } tapId = id; tapX = cx; tapY = cy; tapUntil = performance.now() + 2400; api.interact(id, 'touch'); }
+const tmpV = new THREE.Vector3(), tmpD = new THREE.Vector3();
+function updateHover() {
+  camera.getWorldPosition(tmpV); camera.getWorldDirection(tmpD); const centerId = pick(tmpV, tmpD);
+  const tapped = isMobile && tapId && performance.now() < tapUntil; const id = tapped ? tapId : centerId;
+  if (id !== hoverId) { hoverId = id; emit('hover', { id }); }
+  if (isMobile) bUse.classList.toggle('ready', !!centerId);
+  if (id) { const t = things[id]; helper.setFromObject(t.node); helper.visible = true; labelEl.style.display = 'block';
+    labelEl.textContent = isMobile ? `${t.verb()} · ${t.label}` : `${t.verb()} · ${t.label}  [E]`;
+    if (tapped) { labelEl.style.left = Math.max(80, Math.min(innerWidth - 80, tapX)) + 'px'; labelEl.style.top = Math.max(60, tapY - 54) + 'px'; } else { labelEl.style.left = ''; labelEl.style.top = ''; } }
+  else { helper.visible = false; labelEl.style.display = 'none'; }
+}
+
+
+// ------------------------------------------------------------ touch controls (iPhone / Android)
+const bUse = document.getElementById('bUse'), bSound = document.getElementById('bSound'), bHelp = document.getElementById('bHelp'), joyEl = document.getElementById('joy'), joyKnob = joyEl.firstElementChild;
+const joy = { id: null, cx: 0, cy: 0, x: 0, y: 0, t0: 0, moved: 0 }, look = { id: null, lx: 0, ly: 0, t0: 0, sx: 0, sy: 0, moved: 0 };
+const TAP_MS = parseFloat(Q.get('tapms') || '350'), JOY_R = 52, JOY_HOME = () => ({ x: 28 + 62 + (parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--sal')) || 0), y: innerHeight - 90 });
+function syncSoundBtn() { const w = document.getElementById('wave'); if (w) w.style.display = soundOn ? '' : 'none'; bSound.style.opacity = soundOn ? 1 : .6; }
+function placeJoy(x, y) { joyEl.style.left = x + 'px'; joyEl.style.top = y + 'px'; }
+function homeJoy() { const h = JOY_HOME(); placeJoy(h.x, h.y); joyKnob.style.transform = ''; joyEl.style.opacity = .7; }
+function btn(el, fn) { el.addEventListener('touchend', e => { e.preventDefault(); e.stopPropagation(); fn(); }, { passive: false }); el.addEventListener('touchstart', e => { e.preventDefault(); e.stopPropagation(); }, { passive: false }); el.addEventListener('click', fn); }
+if (isMobile) {
+  homeJoy(); addEventListener('resize', () => { if (joy.id === null) homeJoy(); }); addEventListener('orientationchange', () => setTimeout(homeJoy, 300));
+  btn(bUse, () => { audio(); tryInteract(hoverId, 'touch'); });
+  btn(bSound, () => { audio(); setSound(!soundOn); syncSoundBtn(); });
+  btn(bHelp, () => { overlay.style.display = 'flex'; document.documentElement.classList.remove('playing'); });
+  const inUI = t => t.target && t.target.closest && (t.target.closest('#overlay') || t.target.closest('.tbtn'));
+  document.addEventListener('touchstart', e => {
+    if (overlay.style.display !== 'none') return;
+    for (const t of e.changedTouches) {
+      if (inUI(t)) continue; e.preventDefault();
+      if (joy.id === null && t.clientX < innerWidth * 0.46) { joy.id = t.identifier; joy.cx = t.clientX; joy.cy = t.clientY; joy.x = joy.y = 0; joy.t0 = e.timeStamp; joy.moved = 0; placeJoy(joy.cx, joy.cy); joyEl.style.opacity = 1; }
+      else if (look.id === null) { look.id = t.identifier; look.lx = look.sx = t.clientX; look.ly = look.sy = t.clientY; look.t0 = e.timeStamp; look.moved = 0; }
+    }
+  }, { passive: false });
+  document.addEventListener('touchmove', e => {
+    if (overlay.style.display !== 'none') return; e.preventDefault();
+    for (const t of e.changedTouches) {
+      if (t.identifier === joy.id) { let dx = t.clientX - joy.cx, dy = t.clientY - joy.cy; const l = Math.hypot(dx, dy); joy.moved = Math.max(joy.moved, l);
+        if (l > JOY_R) { dx *= JOY_R / l; dy *= JOY_R / l; } joy.x = dx / JOY_R; joy.y = dy / JOY_R; joyKnob.style.transform = `translate(${dx}px,${dy}px)`; }
+      else if (t.identifier === look.id) { const dx = t.clientX - look.lx, dy = t.clientY - look.ly; look.lx = t.clientX; look.ly = t.clientY; look.moved = Math.max(look.moved, Math.hypot(t.clientX - look.sx, t.clientY - look.sy));
+        yaw -= dx * 0.0052; pitch = Math.max(-1.35, Math.min(1.35, pitch - dy * 0.0046)); applyLook(); }
+    }
+  }, { passive: false });
+  const endTouch = e => {
+    for (const t of e.changedTouches) {
+      if (t.identifier === joy.id) { if (joy.moved < 12 && e.timeStamp - joy.t0 < TAP_MS) { audio(); tapAt(t.clientX, t.clientY); } joy.id = null; joy.x = joy.y = 0; homeJoy(); }
+      else if (t.identifier === look.id) { if (look.moved < 12 && e.timeStamp - look.t0 < TAP_MS) { audio(); tapAt(t.clientX, t.clientY); } look.id = null; }
+    }
+  };
+  document.addEventListener('touchend', endTouch, { passive: false }); document.addEventListener('touchcancel', endTouch, { passive: false });
+  document.addEventListener('gesturestart', e => e.preventDefault()); document.addEventListener('dblclick', e => e.preventDefault());
+  document.addEventListener('contextmenu', e => e.preventDefault());
+}
+
+// ------------------------------------------------------------ WebXR (Quest 3 ready)
+const vrBtn = VRButton.createButton(renderer); if (!isMobile) document.body.appendChild(vrBtn);
+else if (navigator.xr && navigator.xr.isSessionSupported) navigator.xr.isSessionSupported('immersive-vr').then(ok => { if (ok) document.body.appendChild(vrBtn); }).catch(() => {});   // iPhone: no VR button; Android/Quest browser: only if VR works
+const ctrls = [0, 1].map(i => { const c = renderer.xr.getController(i); const g = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, 0, -1)]);
+  const line = new THREE.Line(g, new THREE.LineBasicMaterial({ color: 0xffd38a })); line.scale.z = 3; c.add(line); rig.add(c);
+  c.addEventListener('selectstart', () => { c.getWorldPosition(tmpV); tmpD.set(0, 0, -1).applyQuaternion(c.getWorldQuaternion(new THREE.Quaternion())); const id = pick(tmpV, tmpD); if (id) api.interact(id, 'xr'); }); return c; });
+renderer.xr.addEventListener('sessionstart', () => { overlay.style.display = 'none'; camera.position.y = 0; pitch = 0; applyLook(); setShadows(false); audio(); setSound(true); emit('xr', { presenting: true }); });
+renderer.xr.addEventListener('sessionend', () => { camera.position.y = meta.eye; applyLook(); setShadows(SHADOWS_DEFAULT); emit('xr', { presenting: false }); });
+let snapReady = true;
+function xrInput(dt) {
+  const s = renderer.xr.getSession(); if (!s) return;
+  for (const src of s.inputSources) { const gp = src.gamepad; if (!gp || gp.axes.length < 4) continue; const x = gp.axes[2], y = gp.axes[3];
+    if (src.handedness === 'left') { if (Math.abs(x) + Math.abs(y) > 0.15) { const head = renderer.xr.getCamera(); const q = new THREE.Quaternion(); head.getWorldQuaternion(q); const f = new THREE.Vector3(0, 0, -1).applyQuaternion(q); f.y = 0; f.normalize(); const r = new THREE.Vector3(-f.z, 0, f.x);
+        const mv = f.multiplyScalar(-y * 1.4 * dt).add(r.multiplyScalar(x * 1.4 * dt)); const hp = new THREE.Vector3(); head.getWorldPosition(hp); const p = { x: hp.x + mv.x, z: hp.z + mv.z }; collide(p); rig.position.x += p.x - hp.x; rig.position.z += p.z - hp.z; } }
+    else if (src.handedness === 'right') { if (Math.abs(x) > 0.7 && snapReady) { yaw -= Math.sign(x) * Math.PI / 6; applyLook(); snapReady = false; } if (Math.abs(x) < 0.3) snapReady = true; } }
+}
+
+// ------------------------------------------------------------ loop
+const clock = new THREE.Clock(); const fwd = new THREE.Vector3(), right = new THREE.Vector3(); let lastPoseEmit = 0;
+renderer.setAnimationLoop(() => {
+  const dt = Math.min(Q.has('capture') ? 1.0 : 0.05, clock.getDelta());
+  if (!renderer.xr.isPresenting) {
+    const sp = (keys.ShiftLeft || keys.ShiftRight ? 2.6 : (isMobile ? 1.7 : 1.5)) * dt; let mx = 0, mz = 0;
+    if (keys.KeyW || keys.ArrowUp) mz -= 1; if (keys.KeyS || keys.ArrowDown) mz += 1; if (keys.KeyA || keys.ArrowLeft) mx -= 1; if (keys.KeyD || keys.ArrowRight) mx += 1;
+    if (isMobile && joy.id !== null) { mx += joy.x; mz += joy.y; }
+    if (mx || mz) { const l = Math.max(1, Math.hypot(mx, mz)); fwd.set(-Math.sin(yaw), 0, -Math.cos(yaw)); right.set(Math.cos(yaw), 0, -Math.sin(yaw));
+      const p = { x: rig.position.x + (fwd.x * -mz + right.x * mx) / l * sp, z: rig.position.z + (fwd.z * -mz + right.z * mx) / l * sp }; collide(p); rig.position.x = p.x; rig.position.z = p.z;
+      camera.position.y = meta.eye + Math.sin(clock.elapsedTime * 9) * 0.012; if (clock.elapsedTime - lastPoseEmit > 0.5) { lastPoseEmit = clock.elapsedTime; emit('move', api.pose()); } }
+  } else xrInput(dt);
+  for (let i = anims.length - 1; i >= 0; i--) if (!anims[i].update(dt)) anims.splice(i, 1);
+  updateHover();
+  renderer.render(scene, camera);
+});
+document.getElementById('hint').textContent = isMobile ? '' : document.getElementById('hint').textContent;
+api.ready = true; emit('ready', { things: api.list(), spawn: meta.spawn });
+console.log('[rose-street] ready', api.list().length, 'interactables');
+})().catch(err => { console.error(err); const g=document.getElementById('go'); if (g) g.textContent = 'Could not load. Try Safari or Chrome, or refresh.'; });
+</script>
+</body>
+</html>
