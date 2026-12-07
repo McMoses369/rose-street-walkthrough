@@ -1,0 +1,117 @@
+{
+  "defaultChannel": 7,
+  "channels": [
+    {
+      "number": 2,
+      "name": "Color bars",
+      "sources": [{ "type": "builtin", "id": "bars" }]
+    },
+    {
+      "number": 3,
+      "name": "Snow",
+      "sources": [{ "type": "builtin", "id": "snow" }]
+    },
+    {
+      "number": 5,
+      "name": "Duck and Cover",
+      "sources": [
+        {
+          "type": "archive",
+          "title": "Duck and Cover (1951)",
+          "url": "https://archive.org/download/DuckandC1951/DuckandC1951_512kb.mp4",
+          "page": "https://archive.org/details/DuckandC1951",
+          "note": "U.S. civil-defense film. Public domain (federal government work)."
+        },
+        { "type": "builtin", "id": "note", "text": "The Archive film did not start. The set is showing snow instead." }
+      ]
+    },
+    {
+      "number": 6,
+      "name": "Big Buck Bunny",
+      "sources": [
+        {
+          "type": "youtube",
+          "id": "aqz-KE-bpKQ",
+          "title": "Big Buck Bunny",
+          "note": "Blender Foundation open movie, CC-BY. Played from the privacy embed host, not downloaded."
+        }
+      ]
+    },
+    {
+      "number": 7,
+      "name": "Local",
+      "sources": [{ "type": "builtin", "id": "show" }]
+    },
+    {
+      "number": 8,
+      "name": "Sintel",
+      "sources": [
+        {
+          "type": "youtube",
+          "id": "eRsGyueVLvQ",
+          "title": "Sintel",
+          "note": "Blender Foundation open movie, CC-BY. Played from the privacy embed host, not downloaded."
+        }
+      ]
+    },
+    {
+      "number": 9,
+      "name": "My 80s TV",
+      "sources": [
+        { "type": "site", "url": "https://80s.theretrotvs.com/", "title": "MyRetroTVs — 80s" },
+        { "type": "builtin", "id": "note", "text": "My 80s TV would not play inside the glass. Open it in a new tab, or pick another channel." }
+      ]
+    },
+    {
+      "number": 10,
+      "name": "My 90s TV",
+      "sources": [
+        { "type": "site", "url": "https://90s.myretrotvs.com/", "title": "MyRetroTVs — 90s" },
+        { "type": "builtin", "id": "note", "text": "My 90s TV would not play inside the glass. Open it in a new tab, or pick another channel." }
+      ]
+    },
+    {
+      "number": 11,
+      "name": "MyRetroTVs",
+      "sources": [
+        { "type": "site", "url": "https://www.myretrotvs.com/", "title": "MyRetroTVs" },
+        { "type": "builtin", "id": "note", "text": "MyRetroTVs would not play inside the glass. Open it in a new tab." }
+      ]
+    },
+    {
+      "number": 12,
+      "name": "90sTV",
+      "sources": [
+        {
+          "type": "site",
+          "url": "https://90stv.io/",
+          "title": "90sTV",
+          "embed": false,
+          "note": "90sTV sends X-Frame-Options: SAMEORIGIN, so the browser will not show it inside this page."
+        },
+        { "type": "builtin", "id": "note", "text": "90sTV blocks embedding. Use Open in new tab on the remote. Nothing from that site is stored here." }
+      ]
+    },
+    {
+      "number": 13,
+      "name": "Spelunkr",
+      "sources": [
+        {
+          "type": "site",
+          "url": "https://spelunkr.tv/",
+          "title": "Spelunkr",
+          "embed": false,
+          "note": "Spelunkr sends X-Frame-Options: SAMEORIGIN and frame-ancestors 'self'."
+        },
+        { "type": "builtin", "id": "note", "text": "Spelunkr blocks embedding. Use Open in new tab. The station's tapes stay on their site and on archive.org." }
+      ]
+    },
+    {
+      "number": 14,
+      "name": "My tapes",
+      "sources": [
+        { "type": "file", "dir": "channels/my-videos/", "title": "My tapes" }
+      ]
+    }
+  ]
+}

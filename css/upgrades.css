@@ -1,0 +1,109 @@
+/* Rose Street upgrades. Same gold-on-dark language as the walk HUD. */
+.rose-ui { z-index: 7; color: #f3e6cf; font-family: system-ui, sans-serif; }
+.rose-ui button, .rose-ui input { font-family: inherit; color: inherit; }
+
+#tvOsd {
+  position: fixed; left: 50%; top: calc(14px + env(safe-area-inset-top));
+  transform: translateX(-50%); pointer-events: none; display: none;
+  padding: 6px 12px; background: rgba(12, 8, 4, .72); border: 1px solid rgba(216, 182, 122, .55);
+  border-radius: 3px; font: 600 14px ui-monospace, monospace; letter-spacing: .08em;
+  text-shadow: 0 1px 2px #000;
+}
+#tvOsd small { display: block; font-weight: 500; letter-spacing: 0; opacity: .85; font-family: system-ui, sans-serif; max-width: 70vw; text-align: center; }
+
+#tvRemote {
+  position: fixed; right: calc(14px + env(safe-area-inset-right)); bottom: calc(14px + env(safe-area-inset-bottom));
+  width: 232px; display: none; flex-direction: column; gap: 8px; padding: 12px;
+  background: linear-gradient(#2a241c, #14110e); border: 1px solid #8a7048; border-radius: 18px;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, .45);
+}
+#tvRemote.open { display: flex; }
+#tvRemote .lcd {
+  background: #1c2430; color: #d7efe4; border-radius: 6px; padding: 6px 8px;
+  display: flex; justify-content: space-between; align-items: baseline; gap: 8px;
+  border: 1px solid #3d4c44; font-variant-numeric: tabular-nums;
+}
+#tvRemote .lcd b { font: 700 22px ui-monospace, monospace; letter-spacing: .12em; }
+#tvRemote .lcd span { font-size: 12px; opacity: .9; text-align: right; }
+#tvRemote .row { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; }
+#tvRemote button, #tvGuide button, #tvGlass .bar button, .rose-btn {
+  background: #3a3128; border: 1px solid #a08058; border-radius: 8px; padding: 8px 6px;
+  font-size: 12px; font-weight: 650; letter-spacing: .02em; min-width: 0;
+}
+#tvRemote button.power { background: #6e2a22; border-color: #e0a090; }
+#tvRemote button.on, #tvGuide button.on { background: #8a6230; }
+#tvRemote .pad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; }
+#tvRemote .pad button { padding: 10px 0; font-size: 14px; }
+.mobile #tvRemote {
+  left: 8px; right: 8px; width: auto; max-height: 46vh; overflow: auto;
+  bottom: calc(108px + env(safe-area-inset-bottom));
+}
+
+#tvGuide {
+  position: fixed; left: 50%; top: 8vh; transform: translateX(-50%);
+  width: min(520px, 92vw); max-height: 74vh; overflow: auto; display: none;
+  background: rgba(16, 11, 7, .94); border: 1px solid #d8b67a; border-radius: 8px; padding: 14px;
+}
+#tvGuide.open { display: block; }
+#tvGuide h2 { font: 500 18px Georgia, serif; letter-spacing: .14em; margin: 0 0 8px; font-weight: normal; }
+#tvGuide .ch {
+  width: 100%; text-align: left; display: flex; gap: 10px; align-items: baseline;
+  margin: 4px 0; padding: 8px 10px; background: rgba(40, 28, 16, .65);
+}
+#tvGuide .ch b { font: 700 14px ui-monospace, monospace; min-width: 2.2em; }
+#tvGuide .tag { margin-left: auto; opacity: .7; font-size: 11px; letter-spacing: .06em; text-transform: uppercase; }
+
+#tvGlass {
+  position: fixed; left: 50%; top: 46%; transform: translate(-50%, -50%);
+  width: min(720px, 86vw); display: none; flex-direction: column; gap: 8px;
+}
+#tvGlass.open { display: flex; }
+#tvGlass .bezel {
+  background: #1a120c; border: 10px solid #2c241c; border-radius: 18px;
+  box-shadow: 0 0 0 2px #8a7048, 0 24px 60px rgba(0, 0, 0, .55); overflow: hidden;
+}
+#tvGlass .screen { position: relative; background: #05060a; aspect-ratio: 4 / 3; }
+#tvGlass .screen iframe, #tvGlass .screen video { width: 100%; height: 100%; border: 0; background: #000; display: block; }
+#tvGlass .msg {
+  position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+  text-align: center; padding: 18px; font: italic 16px Georgia, serif; pointer-events: none;
+}
+#tvGlass .bar { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+#tvGlass .bar input[type="range"] { flex: 1; min-width: 120px; }
+#tvGlass.transport { width: min(480px, 92vw); top: auto; bottom: calc(16px + env(safe-area-inset-bottom)); transform: translateX(-50%); }
+#tvGlass.transport .bezel { display: none; }
+.mobile #tvGlass { width: 94vw; top: 18%; transform: translate(-50%, 0); }
+.mobile #tvGlass .screen { aspect-ratio: 16 / 10; }
+
+#discDrawer h2, #acPanel h2 { font: 500 16px Georgia, serif; letter-spacing: .14em; margin: 0 0 6px; }
+#discDrawer .note, .rose-ui .note { font: italic 13px Georgia, serif; margin: 0 0 8px; }
+#discDrawer .row, #acPanel .row { display: flex; flex-wrap: wrap; gap: 6px; }
+#discDrawer button, #acPanel button, #consolePanel button, #pcHud button {
+  background: #3a3128; color: #f3e6cf; border: 1px solid #a08058; border-radius: 8px; padding: 8px 10px; font-weight: 650;
+}
+#acPanel { display: none; position: fixed; right: 16px; top: 16vh; z-index: 7; width: min(280px, 92vw); }
+#acPanel .acbox { background: linear-gradient(#3a342c, #1a1612); border: 3px solid #8a7048; border-radius: 12px; padding: 12px; box-shadow: inset 0 0 0 2px #2a241c; }
+#acPanel .acread { display: flex; justify-content: space-between; align-items: baseline; background: #10160f; color: #d6f5c8; border-radius: 6px; padding: 8px 10px; margin-bottom: 8px; }
+#acPanel .acread b { font: 700 28px ui-monospace, monospace; }
+#acPanel .row button { display: flex; flex-direction: column; min-width: 72px; }
+#acPanel .row button small { font-weight: 500; opacity: .7; letter-spacing: .06em; text-transform: uppercase; font-size: 10px; }
+#acPanel p { font-size: 13px; line-height: 1.35; }
+
+#pcHud { display: none; position: fixed; z-index: 7; left: 50%; top: 10vh; transform: translateX(-50%); width: min(760px, 94vw); flex-direction: column; gap: 8px; }
+.sitting-pc #pcHud { display: flex; }
+.sitting-pc #kb, .sitting-pc #sitBar { display: none !important; }
+#pcHud .pcbar, #pcGameList, #pcHud .pcrow { display: flex; flex-wrap: wrap; gap: 6px; }
+#pcHud #pcHint, #pcWebMsg { margin: 0; font: 13px system-ui, sans-serif; text-shadow: 0 1px 2px #000; }
+#pcDos, #pcWeb { background: #1a120c; border: 8px solid #c8bfae; border-radius: 16px; min-height: 200px; overflow: hidden; }
+#pcWeb { display: none; flex-direction: column; }
+#pcWeb form { display: flex; gap: 6px; padding: 8px; background: #2a241c; flex-wrap: wrap; }
+#pcWeb input { flex: 1; min-width: 140px; background: #f3e6cf; color: #1a120c; border: 0; border-radius: 4px; padding: 8px; }
+#pcWeb iframe { width: 100%; height: 280px; border: 0; background: #fff; }
+#pcKb { display: none; background: #140c07; border-top: 4px solid #3a1c0e; padding: 6px; }
+#pcKb.open { display: block; }
+#pcKb .pckey { background: linear-gradient(#f6f0e0, #e6dcc4); color: #3a2a18; border: 1px solid #6b5a44; border-radius: 0 0 6px 6px; min-width: 28px; }
+.mobile #pcHud { top: 4vh; width: 96vw; }
+.mobile #pcWeb iframe, .mobile #pcDos { height: 34vh; }
+
+#epExtra { display: none; gap: 7px; flex-wrap: wrap; }
+#epExtra button.on { background: rgba(150, 100, 40, .85); }
