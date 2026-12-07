@@ -42,7 +42,26 @@ The first Esc frees the mouse; the second stands you up. On a phone, drag or tap
 ### Room details
 - **Table lamps:** pull cords that swing and click.
 - **Both window ACs:** click a unit for its control panel. It has power, temperature, fan low/med/high, mode cool/fan/auto, swing and a sleep timer. The hum follows the fan speed, and the room temperature on the panel really changes.
-- **Windows 1, 3 and 4:** they open. You get night air, crickets, moonlight, and the sheers move. Open windows also warm the room. Window 2 holds an AC.
+- **Window 1:** it opens. You get outside air and sound, and the sheers move. Open windows also warm the room. Window 2 holds an AC, and the two front windows (3 and 4) have window units from outside, so they stay shut.
 - **Two ceiling fans:** the living-room fan and one over the domino table. The fan chain cycles off/low/med/high, and a separate chain switches the four-bulb light kit.
 
-Settings are saved per device in the browser and never sent anywhere. Add `?off=tv,room` (any of tv, discs, consoles, retro-pc, pianos, room) to the address to switch a part off, or `?noupgrades` to get the original house.
+## Outside: 2207 Rose Street
+Walk out the front door and you're under the carport. It's all one place, with no loading screen and no separate scene. Built from the June 2014 street photo:
+- **The house:** weathered red brick, an old shingle roof, two white front windows with window units, and the white metal carport on three brick columns. "2207" runs down the middle column.
+- **The carport:** stained, cracked concrete, three chairs and a little table, a Cowboys sign in the window, a wall lantern and the screen door. Click the screen door to open or close it. It swings shut on its own unless you're standing in it. Click a chair to sit, then press any move key or **Stand up** to get up.
+- **The yard and street:** patchy grass, the green hose cart and blue bucket, the cracked driveway, the sidewalk, the grass strip, the storm drain, the street, the curb on the far side, both neighbors, more houses, big trees and the wooden utility pole.
+
+**The ☀ button (or the O key)** opens the outside panel:
+- **Time:** Day (Louisiana June), Sunset, Night (the original look) or Rain.
+- **Memory Mode:** warm, faded color, a soft vignette and quiet music. You can **add a memory**, which is a marker with a title, a note and an optional photo, right where you stand. Memories stay in this browser only. They are never uploaded.
+- **June 2014 camera:** stands where the street photo was taken, with the same wide framing. Move to leave it.
+- **Walk-up approach:** a slow walk from across the street to the front door. Tap or press a key to stop it.
+- **Go to the carport** and **Back inside**.
+
+You'll hear birds, cicadas, wind, rain and the odd car. All of it is quieter when you're inside.
+
+Address options: `?time=day|sunset|night|rain`, `?memory=1`, `?view=june2014`, `?noexterior`.
+
+**What's best guess:** the photo is a mirror of how the rooms are laid out inside, so the outside follows the inside. The carport is over the front door, and the two front windows with units are on the other end. Other things are guesses too and are easy to change in `EXT` at the top of `js/exterior.js`: the back of the house and the side windows, the siding in the gables, the houses across the street and further down, and the tree positions.
+
+Settings are saved per device in the browser and never sent anywhere. Add `?off=tv,room` (any of tv, discs, consoles, retro-pc, pianos, room, exterior) to the address to switch a part off, or `?noupgrades` to get the original house.

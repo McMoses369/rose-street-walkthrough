@@ -8,6 +8,7 @@ const PARTS = [
   ['retro-pc', './retro-pc.js'],// Part 3: beige PC + CRT
   ['pianos', './pianos.js'],    // Part 4: piano pedals + electric piano features
   ['room', './room.js'],        // Part 5: lamp cords, ACs, windows, fans
+  ['exterior', './exterior.js'],// Part 6: the outside of 2207 Rose Street (yard, carport, street, neighbors)
 ];
 export default async function loadUpgrades(ctx) {
   if (!document.getElementById('rs-ui-css')) {
