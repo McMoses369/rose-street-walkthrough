@@ -7,6 +7,7 @@ const PARTS = [
   ['consoles', './consoles.js'],// Part 2: plug-in consoles
   ['retro-pc', './retro-pc.js'],// Part 3: beige PC + CRT
   ['pianos', './pianos.js'],    // Part 4: piano pedals + electric piano features
+  ['room', './room.js'],        // Part 5: lamp cords, ACs, windows, fans
 ];
 export default async function loadUpgrades(ctx) {
   if (!document.getElementById('rs-ui-css')) {

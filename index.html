@@ -256,7 +256,7 @@ function playSong(inst = 'piano') {   // "Amazing Grace" (New Britain), first ve
 function playPiano() { playSong('piano'); }
 function playEPiano() { playSong('epiano'); }
 function click(level = 0.25) { if (!soundOn) return; audio(); const s = AC.createBufferSource(); s.buffer = noiseBuffer(0.03); const g = AC.createGain(); g.gain.value = level; const f = AC.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 2500; s.connect(f).connect(g).connect(master); s.start(); }
-function loopNoise(freq, gain, brown = true, type = 'lowpass') { audio(); const s = AC.createBufferSource(); s.buffer = noiseBuffer(3, brown); s.loop = true; const f = AC.createBiquadFilter(); f.type = type; f.frequency.value = freq; const g = AC.createGain(); g.gain.value = 0; s.connect(f).connect(g).connect(master); s.start(); g.gain.linearRampToValueAtTime(gain, AC.currentTime + 0.6); return { stop() { g.gain.linearRampToValueAtTime(0, AC.currentTime + 0.4); setTimeout(() => s.stop(), 600); }, g }; }
+function loopNoise(freq, gain, brown = true, type = 'lowpass') { audio(); const s = AC.createBufferSource(); s.buffer = noiseBuffer(3, brown); s.loop = true; const f = AC.createBiquadFilter(); f.type = type; f.frequency.value = freq; const g = AC.createGain(); g.gain.value = 0; s.connect(f).connect(g).connect(master); s.start(); g.gain.linearRampToValueAtTime(gain, AC.currentTime + 0.6); return { stop() { g.gain.linearRampToValueAtTime(0, AC.currentTime + 0.4); setTimeout(() => s.stop(), 600); }, g, f }; }
 let tickTimer = null;
 function setSound(on) {
   soundOn = on; if (!AC && !on) return; audio(); master.gain.linearRampToValueAtTime(on ? 0.8 : 0, AC.currentTime + 0.2);
