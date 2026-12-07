@@ -86,6 +86,7 @@ import { Reflector } from 'three/addons/objects/Reflector.js';
 import { bootTV } from './js/tv.js';
 import { bootDiscs } from './js/discs.js';
 import { bootConsoles } from './js/consoles.js';
+import { bootRetroPc } from './js/retro-pc.js';
 
 (async function main() {
 const Q = new URLSearchParams(location.search);
@@ -748,7 +749,7 @@ function fillCtx() {
 fillCtx();
 api.lookAt = (x, y, z) => ctx.lookAt(x, y, z);
 api.where = (id) => { const t = things[id]; if (!t || !t.node) return null; const p = new THREE.Vector3(); t.node.getWorldPosition(p); return { x: +p.x.toFixed(3), y: +p.y.toFixed(3), z: +p.z.toFixed(3) }; };
-for (const boot of [bootTV, bootDiscs, bootConsoles]) {
+for (const boot of [bootTV, bootDiscs, bootConsoles, bootRetroPc]) {
   try { await boot(ctx); } catch (e) { console.error('[rose-street]', boot.name, e); }
 }
 
