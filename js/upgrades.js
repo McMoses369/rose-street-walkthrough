@@ -3,6 +3,7 @@
 // Room-by-room: everything here is the front room + living room. Later rooms get their own files.
 const PARTS = [
   ['tv', './tv.js'],            // Part 1: channels, remote, guide
+  ['discs', './discs.js'],      // Part 1b: disc player
 ];
 export default async function loadUpgrades(ctx) {
   if (!document.getElementById('rs-ui-css')) {
