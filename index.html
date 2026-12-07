@@ -39,7 +39,7 @@
   #hint{position:fixed;left:12px;bottom:10px;font:12px system-ui,sans-serif;opacity:.55;z-index:3;pointer-events:none}
   #VRButton{z-index:6!important}
 </style>
-<script type="importmap">{"imports":{"three":"./vendor/three/three.module.js","three/addons/":"./vendor/three/addons/"}}</script>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
 </head>
 <body>
 <div id="overlay"><h1>ROSE STREET</h1><div class="sub">The front rooms, as remembered — evening</div>
@@ -162,7 +162,26 @@ function setSound(on) {
 // ------------------------------------------------------------ load scene
 const meta = await (await fetch('assets/scene_meta.json')).json();
 const loader = new GLTFLoader(); loader.setMeshoptDecoder(MeshoptDecoder);
-const gltf = await new Promise((res, rej) => loader.load(isMobile && !Q.has('hq') ? 'assets/rose_street_mobile.glb' : 'assets/rose_street_web.glb', res, e => { if (e.total) document.querySelector('#bar i').style.width = (100 * e.loaded / e.total) + '%'; }, rej));
+function b64ToU8(b64) {
+  const bin = atob(b64); const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+async function resolveModel(path) {
+  const man = path.replace(/\.glb$/, '.parts.json');
+  try {
+    const r = await fetch(man);
+    if (r.ok) {
+      const { parts } = await r.json();
+      const n = parts.length; let done = 0;
+      const texts = await Promise.all(parts.map(p => fetch(new URL(p, r.url).href).then(x => { if (!x.ok) throw new Error('part ' + p); done++; const bar=document.querySelector('#bar i'); if (bar) bar.style.width = (100 * done / n) + '%'; return x.text(); })));
+      return URL.createObjectURL(new Blob([b64ToU8(texts.join('').replace(/\s/g, ''))], { type: 'model/gltf-binary' }));
+    }
+  } catch (e) { console.warn('split model fallback', e); }
+  return path;
+}
+const modelPath = await resolveModel(isMobile && !Q.has('hq') ? 'assets/rose_street_mobile.glb' : 'assets/rose_street_web.glb');
+const gltf = await new Promise((res, rej) => loader.load(modelPath, res, e => { if (e.total) document.querySelector('#bar i').style.width = (100 * e.loaded / e.total) + '%'; }, rej));
 const world = gltf.scene; scene.add(world);
 const pickables = [];
 world.traverse(o => {
