@@ -23,6 +23,17 @@
       box-shadow:inset 0 0 40px rgba(0,0,0,.9),0 0 0 4px #050505}
   .screen video,.screen canvas.pat{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000}
   .screen video{z-index:1}
+  .screen iframe.ytf{position:absolute;inset:0;width:100%;height:100%;border:0;background:#000;z-index:1}
+  .screen iframe.ytf[hidden]{display:none}
+  .screen.full{position:fixed;inset:0;width:100vw;height:100vh;height:100dvh;aspect-ratio:auto;border-radius:0;z-index:100;box-shadow:none}
+  .screen.full .crt,.screen.full .glass{display:none}
+  #fsX{display:none;position:absolute;right:12px;top:12px;z-index:9;background:rgba(0,0,0,.65);color:#fff;border:1px solid rgba(255,255,255,.5);border-radius:10px;padding:10px 14px;font:600 15px system-ui;cursor:pointer}
+  .screen.full #fsX{display:block}
+  .credit{margin:8px 4px 0;font:12px system-ui;color:#e8d3ad;line-height:1.4;min-height:1.4em}
+  .credit a{color:#ffd86b}
+  .remote .extras{display:flex;gap:8px}
+  .remote .extras button{flex:1;min-height:40px;font-size:13px}
+  .remote .cast{font-size:11px;color:#cdb998;text-align:center;line-height:1.35}
   .loading{position:absolute;z-index:2;left:0;right:0;top:46%;text-align:center;font:600 clamp(12px,2.2vw,18px) monospace;color:#fff;text-shadow:1px 1px 0 #000;display:none}
   .crt{position:absolute;inset:0;pointer-events:none;z-index:5;
       background:repeating-linear-gradient(0deg,rgba(0,0,0,.22) 0 1px,transparent 1px 3px),radial-gradient(ellipse at center,transparent 55%,rgba(0,0,0,.55) 100%)}
@@ -88,7 +99,7 @@
     .remote{width:min(420px,100%);display:grid;grid-template-columns:1fr 1.4fr;gap:8px;padding:10px}
     .remote button{min-height:40px;font-size:15px}
     .remote .lcd{grid-column:1/-1}
-    .remote .hint{grid-column:1/-1}
+    .remote .hint,.remote .extras,.remote .cast{grid-column:1/-1}
     .remote .col{display:flex;flex-direction:column;gap:8px}
   }
 </style>
@@ -104,6 +115,8 @@
       <div class="screen" id="screen">
         <canvas class="pat" id="pat" width="640" height="480"></canvas>
         <video id="vid" playsinline webkit-playsinline preload="auto" hidden></video>
+        <iframe id="ytf" class="ytf" hidden allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen title="Rose Street TV picture"></iframe>
+        <button id="fsX" type="button">✕ Exit full screen</button>
         <div class="card" id="card">
           <div class="svc" id="cardSvc"></div>
           <h2 id="cardTitle"></h2>
@@ -118,6 +131,7 @@
         <div class="crt"></div><div class="glass"></div>
         <div class="off" id="off"></div>
       </div>
+      <div class="credit" id="credit"></div>
     </div>
     <div class="side">
       <div class="brand">ROSE<br>STREET</div>
@@ -147,6 +161,8 @@
       <button data-d="7">7</button><button data-d="8">8</button><button data-d="9">9</button>
       <button data-d="0" style="grid-column:2">0</button>
     </div>
+    <div class="extras"><button data-a="full" id="fullBtn">⛶ Full screen</button><button data-a="alt" id="altBtn" disabled>Free ↗</button></div>
+    <div class="cast">📺 Big screen: press ⛶ Full screen. On iPhone the YouTube player has its own AirPlay button (in its controls) to send the show to an Apple TV or smart TV. Pluto TV can be cast from its own app.</div>
     <div class="hint" id="hint">Tap the buttons. On a computer: 0–9 channel · [ ] channel up/down · − = volume · G guide · P power</div>
   </aside>
 </main>
@@ -156,7 +172,7 @@
     <button class="x" id="guideX">✕</button>
     <h3>ROSE STREET CABLE — GUIDE</h3>
     <table id="guideTbl"></table>
-    <div class="gnote">Pluto TV and Tubi channels show a title card with a button that opens the free official page in a new tab. Public-domain shows from the Internet Archive play right here.</div>
+    <div class="gnote">Most channels play right here from the rights holders' own verified YouTube channels (shown under each name). Where there is no official video to embed, the channel shows a title card with a button that opens the free official Pluto TV or Tubi page in a new tab. Public-domain shows from the Internet Archive play right here.</div>
   </div>
 </div>
 <input type="file" id="filePick" accept="video/*,.mp4,.m4v,.mov,.webm,.ogv" multiple hidden>
@@ -165,7 +181,7 @@
 (() => {
   const $ = id => document.getElementById(id);
   const BUILTIN = [{ num: 2, name: 'Color Bars', sources: [{ type: 'builtin', pattern: 'bars' }] }];
-  const TYPE = { builtin: 'built-in', archive: 'Internet Archive', link: 'free official link', myvideos: 'my videos' };
+  const TYPE = { youtube: 'official YouTube', builtin: 'built-in', archive: 'Internet Archive', link: 'free official link', myvideos: 'my videos' };
   let chList = [], idx = 0, lastIdx = 0, on = false, vol = 60, muted = false, srcIdx = 0, itemIdx = -1, digits = '', digitT = 0, osdT = 0, msgT = 0, token = 0;
   const vid = $('vid'), pat = $('pat'), pc = pat.getContext('2d');
 
@@ -202,9 +218,51 @@
   function osd(show = true) { clearTimeout(osdT); const c = ch(); $('osd').textContent = digits ? digits + '-' : String(c.num).padStart(2, '0'); $('osdname').textContent = c.name;
     $('osd').classList.toggle('on', show); $('osdname').classList.toggle('on', show); if (show) osdT = setTimeout(() => { if (!digits) { $('osd').classList.remove('on'); $('osdname').classList.remove('on'); } }, 3500); }
   function msg(text, sec = 4) { const m = $('msg'); clearTimeout(msgT); m.textContent = text || ''; m.style.display = text ? 'block' : 'none'; if (text) msgT = setTimeout(() => { m.style.display = 'none'; }, sec * 1000); }
-  function lcd() { const c = ch(), s = c && c.sources[srcIdx]; $('lcd').textContent = !on ? 'TV OFF' : (digits ? `CH ${digits}-` : `CH ${String(c.num).padStart(2, '0')} ${c.name}`) + `\n${muted ? 'MUTE' : 'VOL ' + vol}${s ? ' · ' + (TYPE[s.type] || s.type) : ''}`; }
-  function clearPicture() { try { vid.pause(); } catch (e) {} vid.hidden = true; $('card').classList.remove('on'); $('loading').style.display = 'none'; msg(''); }
-  function applyVolume() { vid.volume = (muted ? 0 : vol / 100); vid.muted = muted || vol === 0; }
+  function lcd() { try { altBtn(); credit(); } catch (e) {}
+    const c = ch(), s = c && c.sources[srcIdx]; $('lcd').textContent = !on ? 'TV OFF' : (digits ? `CH ${digits}-` : `CH ${String(c.num).padStart(2, '0')} ${c.name}`) + `\n${muted ? 'MUTE' : 'VOL ' + vol}${s ? ' · ' + (TYPE[s.type] || s.type) : ''}`; }
+  // ---------- official YouTube (youtube-nocookie iframe: playlist of verified official videos, loops, next at the end)
+  const ytf = $('ytf'); let yt = null;
+  function ytCmd(func, args = []) { try { yt && ytf.contentWindow.postMessage(JSON.stringify({ event: 'command', func, args }), '*'); } catch (e) {} }
+  function ytStop() { if (yt) { clearTimeout(yt.kickT); } yt = null; if (ytf.getAttribute('src')) ytf.removeAttribute('src'); ytf.hidden = true; credit(); }
+  function credit() { const c = ch(), s = c && c.sources[srcIdx], el = $('credit'); if (!on || !c) { el.textContent = ''; return; }
+    if (s && s.type === 'youtube') { const o = c.official || ''; el.innerHTML = `Playing from the official YouTube channel: <b></b>` + (c.alt ? ` · <a target="_blank" rel="noopener"></a>` : ''); el.querySelector('b').textContent = o; if (c.alt) { const a = el.querySelector('a'); a.href = c.alt.url; a.textContent = `Free on ${c.alt.service} ↗`; } }
+    else el.textContent = ''; }
+  function ytPlay(s, c, t) {
+    const all = (s.ids || []).filter(Boolean); if (!all.length || !navigator.onLine) return sourceFailed('no YouTube ids');
+    const k = Math.floor(Math.random() * all.length), ids = all.slice(k).concat(all.slice(0, k)), id = ids[0];
+    const list = ids.length > 1 ? '&playlist=' + ids.slice(1).join(',') + '&loop=1' : '&playlist=' + id + '&loop=1';
+    yt = { state: -2, time: 0, id, title: '', author: '', errors: 0, n: ids.length, played: false, last: '' }; const me = yt;
+    patMode = 'yt'; pat.hidden = true; ytf.hidden = false;
+    ytf.onload = () => { try { ytf.contentWindow.postMessage(JSON.stringify({ event: 'listening', id: 1 }), '*'); } catch (e) {} };
+    ytf.src = `https://www.youtube-nocookie.com/embed/${id}?autoplay=1&enablejsapi=1&playsinline=1&rel=0&modestbranding=1&origin=${encodeURIComponent(location.origin)}${list}`;
+    $('loading').style.display = 'block'; credit();
+    me.failT = setTimeout(() => { if (yt === me && t === token && !me.ready) sourceFailed('YouTube timeout'); }, 20000);
+    me.kick = () => { me.kickT = setTimeout(() => { if (yt !== me || me.state === 1) return; ytCmd('mute'); ytCmd('playVideo'); setTimeout(() => { if (yt !== me) return; msg(me.state === 1 ? 'Started muted — press VOL + for sound' : 'Tap the picture to start the show', 6); }, 2500); }, 3500); };
+  }
+  addEventListener('message', ev => {
+    if (!yt || ev.source !== ytf.contentWindow) return; let d = ev.data; try { d = typeof d === 'string' ? JSON.parse(d) : d; } catch (e) { return; } const me = yt;
+    if (d.event === 'onReady' || d.event === 'initialDelivery' || d.event === 'infoDelivery') {
+      if (!me.ready) { me.ready = true; clearTimeout(me.failT); applyVolume(); me.kick(); }
+      const i = d.info || {}; if (typeof i.playerState === 'number') { me.state = i.playerState; if (i.playerState === 1) { me.played = true; $('loading').style.display = 'none'; } } if (typeof i.currentTime === 'number') me.time = i.currentTime;
+      const vd = i.videoData; if (vd && vd.video_id && vd.video_id !== me.last) { me.last = vd.video_id; me.id = vd.video_id; me.title = vd.title || ''; me.author = vd.author || ''; if (vd.title) msg(`${vd.author ? vd.author + ' · ' : ''}${vd.title}`.slice(0, 120), 5); } }
+    if (d.event === 'onError') { me.errors++; if (me.errors <= 3 && me.n > me.errors) ytCmd('nextVideo'); else sourceFailed('YouTube error ' + d.info); }
+  });
+  // ---------- full screen (fills a phone or a big screen; iPhone Safari only allows full screen for plain video, so it falls back to filling the page)
+  let fsOn = false;
+  function fullscreen(v = !fsOn, quiet) {
+    if (v === fsOn) return; if (v && !on) { if (!quiet) msg('Turn the TV on and pick a channel first', 3); return; }
+    fsOn = v; const sc = $('screen'); sc.classList.toggle('full', v); document.body.style.overflow = v ? 'hidden' : '';
+    if (v) { try { const r = sc.requestFullscreen || sc.webkitRequestFullscreen; if (r) { const pr = r.call(sc); pr && pr.catch && pr.catch(() => {}); } } catch (e) {} }
+    else { try { if (document.fullscreenElement || document.webkitFullscreenElement) (document.exitFullscreen || document.webkitExitFullscreen).call(document); } catch (e) {} }
+  }
+  const fsSync = () => { const real = document.fullscreenElement || document.webkitFullscreenElement; if (fsOn && !real && $('screen').dataset.realfs) fullscreen(false, true); if (real) $('screen').dataset.realfs = '1'; else delete $('screen').dataset.realfs; };
+  document.addEventListener('fullscreenchange', fsSync); document.addEventListener('webkitfullscreenchange', fsSync);
+  $('fsX').addEventListener('click', () => fullscreen(false));
+  function openAlt() { const a = ch().alt; if (a && a.url) window.open(a.url, '_blank', 'noopener'); else msg('No Pluto TV / Tubi link for this channel', 3); }
+  function altBtn() { const b = $('altBtn'), a = ch() && ch().alt; b.disabled = !a; b.textContent = a ? `Free on ${a.service} ↗` : 'No free link'; }
+
+  function clearPicture() { try { vid.pause(); } catch (e) {} ytStop(); vid.hidden = true; $('card').classList.remove('on'); $('loading').style.display = 'none'; msg(''); }
+  function applyVolume() { vid.volume = (muted ? 0 : vol / 100); vid.muted = muted || vol === 0; if (yt) { ytCmd('setVolume', [muted ? 0 : vol]); ytCmd(muted || vol === 0 ? 'mute' : 'unMute'); } }
 
   // ---------- sources
   const myFiles = []; let mineIdx = 0, mineUrl = null;
@@ -247,6 +305,7 @@
       playVideo(`https://archive.org/download/${it.identifier}/${encodeURIComponent(it.file)}`, `${it.title} · public domain (archive.org)`, { randomStart: true });
       setTimeout(() => { if (t === token && vid.readyState < 2) sourceFailed('archive timeout'); }, 20000); return;
     }
+    if (s.type === 'youtube') { ytPlay(s, c, t); return; }
     if (s.type === 'link') { showCardLink(s, c); return; }
     if (s.type === 'myvideos') {
       if (!myFiles.length) { showCardMine(); return; }
@@ -266,21 +325,22 @@
   function power(v = !on) {
     if (v === on) return; on = v; $('led').classList.toggle('on', on); $('off').classList.toggle('on', !on);
     if (on) { token++; patMode = 'static'; osd(true); const t = token; setTimeout(() => { if (t === token && on) playSource(); }, 900); }
-    else { token++; clearPicture(); }
+    else { token++; fullscreen(false, true); clearPicture(); }
     lcd();
   }
   function digit(d) { if (!on) power(true); digits = (digits + d).slice(-2); osd(true); lcd(); clearTimeout(digitT); digitT = setTimeout(enterDigits, 1500); }
   function enterDigits() { clearTimeout(digitT); if (!digits) return; const n = +digits; digits = ''; const i = chList.findIndex(c => c.num === n); if (i >= 0) tune(i, 'number'); else { msg(`No channel ${n}`, 2); osd(true); lcd(); } }
   function action(a) {
     if (a === 'power') return power(!on);
-    if (!on && a !== 'guide') power(true);
+    if (!on && a !== 'guide' && a !== 'alt') power(true);
     if (a === 'chup') tune(idx + 1, 'up'); else if (a === 'chdn') tune(idx - 1, 'down');
     else if (a === 'last') tune(lastIdx, 'last');
     else if (a === 'volup') { vol = Math.min(100, vol + 5); muted = false; applyVolume(); lcd(); }
     else if (a === 'voldn') { vol = Math.max(0, vol - 5); muted = false; applyVolume(); lcd(); }
     else if (a === 'mute') { muted = !muted; applyVolume(); lcd(); }
-    else if (a === 'next') { const s = ch().sources[srcIdx]; if (s && s.type === 'myvideos' && myFiles.length) { mineIdx++; playSource(true); } else nextItem(); }
+    else if (a === 'next') { const s = ch().sources[srcIdx]; if (s && s.type === 'youtube') { ytCmd('nextVideo'); return; } if (s && s.type === 'myvideos' && myFiles.length) { mineIdx++; playSource(true); } else nextItem(); }
     else if (a === 'guide') guide(!$('guide').classList.contains('on'));
+    else if (a === 'full') fullscreen(); else if (a === 'alt') openAlt();
   }
   document.querySelectorAll('.remote button').forEach(b => b.addEventListener('click', () => { if (b.dataset.d != null) digit(b.dataset.d); else action(b.dataset.a); }));
   addEventListener('keydown', e => {
@@ -288,14 +348,17 @@
     if (/^Digit\d$/.test(e.code)) { digit(e.code.slice(5)); return; }
     const map = { BracketRight: 'chup', BracketLeft: 'chdn', Equal: 'volup', Minus: 'voldn', KeyN: 'mute', KeyP: 'power', KeyG: 'guide', ArrowUp: 'chup', ArrowDown: 'chdn' };
     if (e.code === 'Enter') { enterDigits(); return; }
-    if (e.code === 'Escape') { guide(false); return; }
+    if (e.code === 'Escape') { fullscreen(false, true); guide(false); return; }
+    if (e.code === 'KeyF') { fullscreen(); return; }
     if (map[e.code]) { e.preventDefault(); action(map[e.code]); }
   });
   // tapping the glass: start a paused video, or power on
   $('screen').addEventListener('click', e => { if (e.target.closest('a,button')) return; if (!on) { power(true); return; } if (!vid.hidden && vid.paused) vid.play().catch(() => {}); });
+  // test hook
+
 
   // ---------- guide
-  function renderGuide() { const tb = $('guideTbl'); tb.innerHTML = chList.map((c, i) => `<tr data-i="${i}" class="${i === idx ? 'cur' : ''}"><td class="n">${String(c.num).padStart(2, '0')}</td><td>${c.name}</td><td class="t">${[...new Set(c.sources.map(s => TYPE[s.type] || s.type))].join(' → ')}</td></tr>`).join('');
+  function renderGuide() { const tb = $('guideTbl'); tb.innerHTML = chList.map((c, i) => `<tr data-i="${i}" class="${i === idx ? 'cur' : ''}"><td class="n">${String(c.num).padStart(2, '0')}</td><td>${c.name}${c.official ? '<br><small style="opacity:.75;font-weight:400">' + c.official + '</small>' : ''}</td><td class="t">${[...new Set(c.sources.map(s => TYPE[s.type] || s.type))].join(' → ')}</td></tr>`).join('');
     tb.querySelectorAll('tr[data-i]').forEach(r => r.addEventListener('click', () => { if (!on) power(true); tune(+r.dataset.i, 'guide'); guide(false); })); }
   function guide(v) { $('guide').classList.toggle('on', v); if (v) renderGuide(); }
   $('guideX').addEventListener('click', () => guide(false));
@@ -307,7 +370,7 @@
     const i = chList.findIndex(c => c.sources.some(s => s.type === 'myvideos')); if (!on) power(true); if (i >= 0) { if (i !== idx) tune(i, 'pick'); else { srcIdx = 0; playSource(); } } });
 
   // ---------- start (TV off, like a real set)
-  loadChannels().then(() => { $('off').classList.add('on'); lcd(); window.roseTV = { channels: () => chList.map(c => ({ num: c.num, name: c.name, types: c.sources.map(s => s.type) })), state: () => ({ on, num: ch().num, name: ch().name, srcIdx, itemIdx }), tune: n => { const i = chList.findIndex(c => c.num === +n); if (i >= 0) { if (!on) power(true); tune(i); } return i >= 0; }, power, video: vid }; });
+  loadChannels().then(() => { $('off').classList.add('on'); lcd(); window.roseTV = { channels: () => chList.map(c => ({ num: c.num, name: c.name, types: c.sources.map(s => s.type) })), state: () => ({ on, num: ch().num, name: ch().name, srcIdx, itemIdx }), tune: n => { const i = chList.findIndex(c => c.num === +n); if (i >= 0) { if (!on) power(true); tune(i); } return i >= 0; }, power, video: vid, yt: () => yt && ({ state: yt.state, time: yt.time, id: yt.id, title: yt.title, author: yt.author, n: yt.n, errors: yt.errors, played: yt.played }), fullscreen: v => { fullscreen(v === undefined ? !fsOn : !!v); return fsOn; } }; });
 })();
 </script>
 </body>
