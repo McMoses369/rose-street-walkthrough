@@ -11,7 +11,7 @@ const BUILTIN = [   // always available, even offline or if channels.json fails 
 // Set to false to bring the console inputs back. The DVD input is unchanged.
 const SHOWS_ONLY_TV = true;
 const isGameInput = name => SHOWS_ONLY_TV && /^game_/.test(name);
-const TYPE_LABEL = { builtin: 'built-in', site: 'retro TV site', archive: 'Internet Archive', file: 'my videos', youtube: 'YouTube', dvd: 'DVD', game: 'game', link: 'free official link', myvideos: 'my videos' };
+const TYPE_LABEL = { builtin: 'built-in', site: 'retro TV site', archive: 'Internet Archive', file: 'my videos', youtube: 'official YouTube', dvd: 'DVD', game: 'game', link: 'free official link', myvideos: 'my videos' };
 
 export default async function initTV(ctx) {
   const { THREE, things, anims, isMobile, hooks } = ctx;
@@ -66,7 +66,7 @@ export default async function initTV(ctx) {
   function clearPic() {
     clearTimeout(failTimer); setTone(false);
     if (pic) { try { pic.stop && pic.stop(); } catch (e) {} }
-    hideCard(); pic = null; if (proj) { proj.set(null); proj.show(false); proj.el.classList.remove('live'); } siteMode(false);
+    fullscreen(false, true); hideCard(); pic = null; if (proj) { proj.set(null); proj.show(false); proj.el.classList.remove('live'); } siteMode(false);
   }
   function videoEl(src, cors) {
     const v = el('video', { playsinline: true, 'webkit-playsinline': true, preload: 'auto' }); if (cors) v.crossOrigin = 'anonymous';
@@ -136,7 +136,9 @@ export default async function initTV(ctx) {
   }
   const ytOrigin = encodeURIComponent(location.origin);
   function ytIdFrom(str) { const m = String(str).match(/(?:youtu\.be\/|v=|embed\/|shorts\/)([\w-]{11})/) || String(str).match(/^([\w-]{11})$/); return m && m[1]; }
-  let ytFrame = null;
+  let ytFrame = null, ytInfo = null;
+  // browsers may block autoplay-with-sound inside an iframe: if it hasn't started after a few seconds, start it muted (volume/mute buttons turn the sound on)
+  function ytKick(token) { setTimeout(() => { if (token !== tuneToken || !ytInfo || ytInfo.state === 1) return; ytCmd('mute'); ytCmd('playVideo'); setTimeout(() => { if (token === tuneToken && ytInfo && ytInfo.state !== 1) msgOn('Tap the picture (or ⏯ on the remote) to start the show', 6); else if (token === tuneToken && ytInfo) msgOn('Started muted — press VOL + on the remote for sound', 6); }, 2500); }, 3500); }
   function ytCmd(func, args = []) { try { ytFrame && ytFrame.contentWindow.postMessage(JSON.stringify({ event: 'command', func, args }), '*'); } catch (e) {} }
 
   async function playSource() {
@@ -166,16 +168,20 @@ export default async function initTV(ctx) {
       showDom(f, { title: item.title, siteAudio: true }); return;
     }
     if (s.type === 'youtube') {
-      const ids = (s.ids || []).map(ytIdFrom).filter(Boolean); if (!ids.length || !navigator.onLine) return sourceFailed('no YouTube ids');
-      const id = ids[Math.floor(Math.random() * ids.length)], list = ids.length > 1 ? '&playlist=' + ids.join(',') + '&loop=1' : '';
-      const f = el('iframe', { src: `https://www.youtube-nocookie.com/embed/${id}?autoplay=1&enablejsapi=1&playsinline=1&rel=0&modestbranding=1&origin=${ytOrigin}${list}`, allow: 'autoplay; encrypted-media; picture-in-picture' });
-      ytFrame = f; let ready = false;
+      const all = (s.ids || []).map(ytIdFrom).filter(Boolean); if (!all.length || !navigator.onLine) return sourceFailed('no YouTube ids');
+      const k = Math.floor(Math.random() * all.length), ids = all.slice(k).concat(all.slice(0, k)), id = ids[0];   // start somewhere different each time
+      const list = ids.length > 1 ? '&playlist=' + ids.slice(1).join(',') + '&loop=1' : '&playlist=' + id + '&loop=1';
+      const f = el('iframe', { src: `https://www.youtube-nocookie.com/embed/${id}?autoplay=1&enablejsapi=1&playsinline=1&rel=0&modestbranding=1&origin=${ytOrigin}${list}`, allow: 'autoplay; encrypted-media; picture-in-picture; fullscreen', allowfullscreen: true, referrerpolicy: 'strict-origin-when-cross-origin', title: c.name });
+      ytFrame = f; ytInfo = { state: -2, time: 0, id, title: '', author: '', n: ids.length, errors: 0, played: false }; let ready = false, lastVid = '';
       const onMsg = ev => { if (ev.source !== f.contentWindow) return; let d = ev.data; try { d = typeof d === 'string' ? JSON.parse(d) : d; } catch (e) { return; }
-        if (d.event === 'onReady' || d.event === 'initialDelivery' || d.event === 'infoDelivery') { if (!ready) { ready = true; clearTimeout(failTimer); applyVolume(); } }
-        if (d.event === 'onError' && token === tuneToken) sourceFailed('YouTube error ' + d.info); };
+        if (d.event === 'onReady' || d.event === 'initialDelivery' || d.event === 'infoDelivery') { if (!ready) { ready = true; clearTimeout(failTimer); applyVolume(); ytKick(token); }
+          const i = d.info || {}; if (typeof i.playerState === 'number') { ytInfo.state = i.playerState; if (i.playerState === 1) ytInfo.played = true; } if (typeof i.currentTime === 'number') ytInfo.time = i.currentTime;
+          const vd = i.videoData; if (vd && vd.video_id && vd.video_id !== lastVid) { lastVid = vd.video_id; ytInfo.id = vd.video_id; ytInfo.title = vd.title || ''; ytInfo.author = vd.author || '';
+            if (vd.title) msgOn(`${vd.author ? vd.author + ' · ' : ''}${vd.title}`.slice(0, 120), 5); } }
+        if (d.event === 'onError' && token === tuneToken) { ytInfo.errors++; if (ytInfo.errors <= 3 && ids.length > ytInfo.errors) { ytCmd('nextVideo'); } else sourceFailed('YouTube error ' + d.info); } };
       addEventListener('message', onMsg); f.addEventListener('load', () => { try { f.contentWindow.postMessage(JSON.stringify({ event: 'listening', id: 1 }), '*'); } catch (e) {} });
-      showDom(f, { yt: true }); pic.stop = () => { removeEventListener('message', onMsg); f.remove(); ytFrame = null; };
-      failAfter(14000, token, 'YouTube timeout'); return;
+      showDom(f, { yt: true, transport: true, official: s.owners }); pic.stop = () => { removeEventListener('message', onMsg); f.remove(); ytFrame = null; ytInfo = null; };
+      failAfter(20000, token, 'YouTube timeout'); return;
     }
     if (s.type === 'site') {
       if (s.embed === false) return sourceFailed('site blocks embedding');
@@ -218,7 +224,7 @@ export default async function initTV(ctx) {
   }
   const CARD = el('div', { id: 'rsTvCard', class: 'rs-panel rs-ui', hidden: true }); document.body.appendChild(CARD); let cardOn = false;
   // card placement lives here (not in ui.css) so the change stays inside js/tv.js
-  if (!document.getElementById('rsTvCardCss')) { const st = el('style', { id: 'rsTvCardCss' }); st.textContent = '#rsTvCard{left:50%;bottom:calc(92px + env(safe-area-inset-bottom));transform:translateX(-50%);width:min(380px,90vw);z-index:8}#rsTvCard .rs-note{max-width:none}#rsTvCard .rs-btn{cursor:pointer}'; document.head.appendChild(st); }
+  if (!document.getElementById('rsTvCardCss')) { const st = el('style', { id: 'rsTvCardCss' }); st.textContent = '#rsTvCard{left:50%;bottom:calc(92px + env(safe-area-inset-bottom));transform:translateX(-50%);width:min(380px,90vw);z-index:8}#rsTvCard .rs-note{max-width:none}#rsTvCard .rs-btn{cursor:pointer}.rs-screen.rs-full{left:0!important;top:0!important;width:100vw!important;height:100vh!important;height:100dvh!important;transform:none!important;z-index:9999!important;display:block!important;pointer-events:auto!important}#rsFsX{position:absolute;right:10px;top:10px;z-index:3;background:rgba(0,0,0,.65);color:#fff;border:1px solid rgba(255,255,255,.5);border-radius:10px;padding:10px 14px;font:600 15px system-ui;cursor:pointer;opacity:.9}#rsRemote{max-height:calc(100vh - 20px);max-height:calc(100dvh - 20px - env(safe-area-inset-bottom));overflow-y:auto}#rsRemote .rs-cast{margin-top:6px;font-size:11px;line-height:1.3}'; document.head.appendChild(st); }
   function showCard(o) {
     CARD.innerHTML = `<button class="rs-x" data-x aria-label="Close">✕</button><h3>${o.title}</h3><div class="rs-note">${o.blurb}</div><div class="rs-row" id="rsTvCardBtns"></div><div class="rs-note">${o.note || ''}</div>`;
     const row = CARD.querySelector('#rsTvCardBtns');
@@ -227,6 +233,21 @@ export default async function initTV(ctx) {
     tap(CARD.querySelector('[data-x]'), hideCard); CARD.hidden = false; if (!cardOn) { cardOn = true; ctx.releaseCursor(); }
   }
   function hideCard() { if (!cardOn && CARD.hidden) return; CARD.hidden = true; if (cardOn) { cardOn = false; if (!siteOn && !remote.cursor && !guideOpen) ctx.recapture(); } }
+
+  // ---------------------------------------------------------------- full screen (fills a phone or a big screen) + "free on Pluto/Tubi" link
+  let fsOn = false;
+  function fullscreen(v = !fsOn, quiet) {
+    if (v === fsOn) return; if (v && !(pic && pic.kind === 'dom' && proj)) { if (!quiet) toast('Tune to a channel that plays a show first, then press Full screen'); return; }
+    fsOn = v; if (!proj) return; proj.el.classList.toggle('rs-full', v);
+    const old = proj.el.querySelector('#rsFsX'); if (old) old.remove();
+    if (v) { const b = el('button', { id: 'rsFsX', type: 'button' }, '✕ Exit full screen'); b.addEventListener('click', () => fullscreen(false)); b.addEventListener('touchstart', e => e.stopPropagation(), { passive: true }); proj.el.append(b);
+      ctx.releaseCursor(); try { const r = proj.el.requestFullscreen || proj.el.webkitRequestFullscreen; if (r) { const pr = r.call(proj.el); pr && pr.catch && pr.catch(() => {}); } } catch (e) {} }
+    else { try { if (document.fullscreenElement || document.webkitFullscreenElement) (document.exitFullscreen || document.webkitExitFullscreen).call(document); } catch (e) {}
+      if (!siteOn && !remote.cursor && !guideOpen && !cardOn) ctx.recapture(); }
+  }
+  const fsSync = () => { if (fsOn && !document.fullscreenElement && !document.webkitFullscreenElement && proj && proj.el.dataset.realfs) { fullscreen(false, true); } if (fsOn && (document.fullscreenElement || document.webkitFullscreenElement) && proj) proj.el.dataset.realfs = '1'; else if (proj) delete proj.el.dataset.realfs; };
+  document.addEventListener('fullscreenchange', fsSync); document.addEventListener('webkitfullscreenchange', fsSync);
+  function openAlt() { const a = ch().alt; if (a && a.url) window.open(a.url, '_blank', 'noopener'); else toast('No Pluto TV / Tubi link for this channel'); }
 
   // ---------------------------------------------------------------- tuning
   function tune(idx, how = 'set') {
@@ -272,7 +293,8 @@ export default async function initTV(ctx) {
   function transport(cmd, val) {
     if (input !== 'tv' && inputs[input].transport) return inputs[input].transport(cmd, val);
     const v = pic && (pic.kind === 'video' ? pic.video : (pic.node && pic.node.tagName === 'VIDEO' ? pic.node : null));
-    if (pic && pic.info && pic.info.yt) { if (cmd === 'play') ytCmd('playVideo'); if (cmd === 'pause' || cmd === 'stop') ytCmd('pauseVideo'); if (cmd === 'toggle') ytCmd('pauseVideo'); return; }
+    if (pic && pic.info && pic.info.yt) { const yt = ytInfo || {}; if (cmd === 'play') ytCmd('playVideo'); else if (cmd === 'pause' || cmd === 'stop') ytCmd('pauseVideo'); else if (cmd === 'toggle') ytCmd(yt.state === 1 ? 'pauseVideo' : 'playVideo');
+      else if (cmd === 'next') ytCmd('nextVideo'); else if (cmd === 'prev') ytCmd(yt.time > 4 ? 'seekTo' : 'previousVideo', yt.time > 4 ? [0, true] : []); else if (cmd === 'ff') ytCmd('seekTo', [(yt.time || 0) + 15, true]); else if (cmd === 'rew') ytCmd('seekTo', [Math.max(0, (yt.time || 0) - 15), true]); return; }
     if (!v) { msgOn('Nothing to play or pause on this channel', 2); return; }
     if (cmd === 'toggle') v.paused ? v.play().catch(() => {}) : v.pause(); else if (cmd === 'play') v.play().catch(() => {}); else if (cmd === 'pause') v.pause();
     else if (cmd === 'stop') { v.pause(); v.currentTime = 0; } else if (cmd === 'ff') v.currentTime += 15; else if (cmd === 'rew') v.currentTime = Math.max(0, v.currentTime - 15);
@@ -332,7 +354,9 @@ export default async function initTV(ctx) {
    <div class="grid" style="margin-top:6px"><button data-t="rew">⏪</button><button data-t="toggle">⏯</button><button data-t="ff">⏩</button><button data-t="prev">⏮</button><button data-t="stop">⏹</button><button data-t="next">⏭</button></div>
    <input type="range" id="rsSeek" min="0" max="1000" value="0" aria-label="Seek">
    <div class="rs-row"><button data-a="site" style="flex:1">Use site ▸</button><button data-a="tab">↗ tab</button></div>
+   <div class="rs-row"><button data-a="full" style="flex:1">⛶ Full screen</button><button data-a="alt" id="rsRAlt">Free on Pluto/Tubi ↗</button></div>
    <div class="rs-row"><button data-a="pick" style="flex:1">📁 My videos…</button></div>
+   <div class="rs-note rs-cast">📺 Big screen: ⛶ Full screen fills the display. iPhone: the YouTube player has its own AirPlay button to send the show to an Apple TV or smart TV. Pluto TV can be cast from its own app.</div>
    <div class="rs-note" id="rsRHint"></div></div>
    <div class="rs-row"><button data-a="mini" style="flex:1">▾ Hide</button><button data-a="down" style="flex:1">Put down</button></div>`;
   document.body.appendChild(P);
@@ -347,13 +371,14 @@ export default async function initTV(ctx) {
     else if (a === 'last') tune(lastIdx, 'last'); else if (a === 'enter') enterDigits(); else if (a === 'chup') { if (!on) power(true); tune(chIdx + 1, 'up'); } else if (a === 'chdn') { if (!on) power(true); tune(chIdx - 1, 'down'); }
     else if (a === 'volup') volume(5); else if (a === 'voldn') volume(-5); else if (a === 'mute') mute(); else if (a === 'next') nextSource();
     else if (a === 'site') siteMode(true); else if (a === 'tab') { const s = pic && pic.info && pic.info.site; const u = s ? s.url : (pic && pic.node && pic.node.src); if (u) window.open(u, '_blank', 'noopener'); else toast('Nothing to open in a tab on this channel'); }
-    else if (a === 'pick') pickMine(); else if (a === 'mini') P.classList.toggle('mini'); else if (a === 'down') holdRemote(false);
+    else if (a === 'full') fullscreen(); else if (a === 'alt') openAlt(); else if (a === 'pick') pickMine(); else if (a === 'mini') P.classList.toggle('mini'); else if (a === 'down') holdRemote(false);
   }
   function syncSeek() { const v = pic && (pic.kind === 'video' ? pic.video : (pic.node && pic.node.tagName === 'VIDEO' ? pic.node : null)) || (input !== 'tv' && inputs[input].media && inputs[input].media());
     if (v && v.duration && isFinite(v.duration)) { seek.disabled = false; if (document.activeElement !== seek) seek.value = Math.round(v.currentTime / v.duration * 1000); } else seek.disabled = true; }
   function updateRemote(quick) {
     const c = ch(); const s = c && c.sources[srcIdx];
     lcd.innerHTML = !on ? 'TV OFF' : (digits ? `CH ${digits}-` : (input === 'tv' ? `CH ${String(c.num).padStart(2, '0')} ${c.name}` : inputs[input].label)) + `<br>${muted ? 'MUTE' : 'VOL ' + vol}${input === 'tv' && s ? ' · ' + (TYPE_LABEL[s.type] || s.type) : ''}`;
+    const altB = P.querySelector('#rsRAlt'); if (altB) { const a = c && c.alt; altB.disabled = !a; altB.textContent = a ? `Free on ${a.service} ↗` : 'No free link'; }
     if (!quick) { const siteBtn = P.querySelector('[data-a=site]'); siteBtn.disabled = !(pic && pic.kind === 'dom'); }
     if (guideOpen) renderGuide();
   }
@@ -362,7 +387,7 @@ export default async function initTV(ctx) {
     ctx.click(0.15); updateRemote(); if (v) toast(isMobile ? 'Remote in hand — tap its buttons' : 'Remote in hand — Tab to use the mouse on it, R to put it down');
   }
   // free the mouse to click the remote (PC); clicking the room grabs it again
-  hooks.busy.push(() => remote.cursor || siteOn || guideOpen || cardOn);
+  hooks.busy.push(() => remote.cursor || siteOn || guideOpen || cardOn || fsOn);
   hooks.seat.push(() => siteOn);
   ctx.renderer.domElement.addEventListener('mousedown', () => { if (remote.cursor && !siteOn) { remote.cursor = false; guide(false); ctx.recapture(); } });
   function freeCursor() { remote.cursor = true; ctx.releaseCursor(); }
@@ -381,7 +406,7 @@ export default async function initTV(ctx) {
   // ---------------------------------------------------------------- channel guide
   let guideOpen = false; const G = el('div', { id: 'rsGuide', class: 'rs-panel rs-ui', hidden: true }); document.body.appendChild(G);
   function renderGuide() {
-    G.innerHTML = `<button class="rs-x" data-x>✕</button><h3>ROSE STREET CABLE — GUIDE</h3><table>${chList.map((c, i) => `<tr data-i="${i}" class="${i === chIdx && input === 'tv' ? 'cur' : ''}"><td>${String(c.num).padStart(2, '0')}</td><td>${c.name}${c.custom ? ' <button data-del="' + c.num + '">remove</button>' : ''}</td><td class="t">${[...new Set(c.sources.map(s => TYPE_LABEL[s.type] || s.type))].join(' → ')}</td></tr>`).join('')}
+    G.innerHTML = `<button class="rs-x" data-x>✕</button><h3>ROSE STREET CABLE — GUIDE</h3><table>${chList.map((c, i) => `<tr data-i="${i}" class="${i === chIdx && input === 'tv' ? 'cur' : ''}"><td>${String(c.num).padStart(2, '0')}</td><td>${c.name}${c.official ? '<br><small>' + c.official + '</small>' : ''}${c.custom ? ' <button data-del="' + c.num + '">remove</button>' : ''}</td><td class="t">${[...new Set(c.sources.map(s => TYPE_LABEL[s.type] || s.type))].join(' → ')}</td></tr>`).join('')}
       ${Object.entries(inputs).filter(([k, v]) => k !== 'tv').map(([k, v]) => `<tr data-in="${k}" class="${input === k ? 'cur' : ''}"><td>IN</td><td>${v.label}${v.available() ? '' : ' (nothing plugged in)'}</td><td class="t">input</td></tr>`).join('')}</table>
       <p class="rs-note" style="max-width:none">Add a channel on this device only — paste a YouTube link or a website address:</p>
       <div class="rs-row"><input id="rsAddCh" placeholder="https://www.youtube.com/watch?v=… or https://…"><button data-add>Add</button></div>`;
@@ -408,19 +433,19 @@ export default async function initTV(ctx) {
     if (/^Digit\d$/.test(c)) { if (!on) power(true); digit(c.slice(5)); return true; }
     const map = { BracketRight: () => action('chup'), BracketLeft: () => action('chdn'), Equal: () => volume(5), Minus: () => volume(-5), KeyN: mute, KeyP: () => power(!on), KeyG: () => guide(!guideOpen), Enter: enterDigits, KeyR: () => holdRemote(false), Tab: () => (remote.cursor ? (remote.cursor = false, ctx.recapture()) : freeCursor()) };
     if (map[c]) { e.preventDefault(); if (!e.repeat) map[c](); return true; }
-    if (c === 'Escape' && (guideOpen || siteOn || cardOn)) { guide(false); siteMode(false); hideCard(); return true; }
+    if (c === 'Escape' && (fsOn || guideOpen || siteOn || cardOn)) { fullscreen(false, true); guide(false); siteMode(false); hideCard(); return true; }
     return false;
   });
 
   // ---------------------------------------------------------------- API for other parts (discs, consoles)
   const api = {
     get on() { return on; }, power, tune, setInput, cycleInput, msg: msgOn, showVideo, showDom, showCanvas, clearPic, drawStatic,
-    get input() { return input; }, get volume() { return effVol(); }, applyVolume,
+    get input() { return input; }, get yt() { return ytInfo; }, get fullscreen() { return fsOn; }, setFullscreen: fullscreen, get volume() { return effVol(); }, applyVolume,
     registerInput(name, def) { if (isGameInput(name)) return; inputs[name] = { available: () => true, ...def }; updateRemote(); },
     channels: () => chList.map(c => ({ num: c.num, name: c.name, types: c.sources.map(s => s.type) })),
   };
   ctx.tvApi = api;
-  Object.assign(ctx.api, { tvChannel(n) { const i = chList.findIndex(c => c.num === +n); if (i < 0) return false; if (!on) power(true); tune(i, 'api'); return true; }, tvChannels: api.channels, tvPower(v) { power(!!v, 'api'); return on; } });
+  Object.assign(ctx.api, { tvChannel(n) { const i = chList.findIndex(c => c.num === +n); if (i < 0) return false; if (!on) power(true); tune(i, 'api'); return true; }, tvChannels: api.channels, tvYT: () => ytInfo, tvFullscreen: v => { fullscreen(v === undefined ? !fsOn : !!v); return fsOn; }, tvPower(v) { power(!!v, 'api'); return on; } });
   updateRemote();
   return api;
 }

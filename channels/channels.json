@@ -1,36 +1,1200 @@
 {
-  "about": "Channel list for the Big TV in the Rose Street house and for the standalone retro TV page at tv/. Shows only, picked to be nostalgic for a kid growing up in the late '90s to 2000s. Channels 2-10 are free official link channels: a title card with a button that opens the official free service (Pluto TV or Tubi) in a new tab, because those shows are under copyright and are never hosted or streamed here. Channel 11 is 'My videos' (a file picker: videos you choose play on this device only, nothing is uploaded). Channels 12-13 are a little public-domain filler from the Internet Archive (items marked public domain there, checked for site watermarks) and come last. Types: builtin (offline), archive, link, myvideos. No copyrighted episodes, rips, pirated streams or ROMs belong in this file.",
-  "defaultChannel": 2,
-  "channels": [
-    { "num": 2, "name": "The Andy Griffith Show (Pluto TV)", "sources": [
-      { "type": "link", "url": "https://pluto.tv/us/watch/live-tv/18210/", "service": "Pluto TV", "title": "The Andy Griffith Show", "blurb": "Pluto TV's free 24/7 Andy Griffith channel: Andy, Opie, Barney and Aunt Bee in Mayberry. It plays on Pluto TV in a new tab.", "button": "Watch free on Pluto TV ↗", "label": "Pluto TV (free, official)" } ] },
-    { "num": 3, "name": "90's Kids: Rugrats & Hey Arnold (Pluto TV)", "sources": [
-      { "type": "link", "url": "https://pluto.tv/us/watch/live-tv/30685/", "service": "Pluto TV", "title": "90's Kids", "blurb": "Nickelodeon on Pluto TV takes you back to the 90s with Rugrats, Hey Arnold!, Kenan & Kel and more.", "button": "Watch free on Pluto TV ↗", "label": "Pluto TV (free, official)" } ] },
-    { "num": 4, "name": "Nickelodeon Pluto TV", "sources": [
-      { "type": "link", "url": "https://pluto.tv/us/watch/live-tv/31617/", "service": "Pluto TV", "title": "Nickelodeon Pluto TV", "blurb": "Classic Nick shows like SpongeBob SquarePants, The Fairly OddParents and Henry Danger, free on Pluto TV.", "button": "Watch free on Pluto TV ↗", "label": "Pluto TV (free, official)" } ] },
-    { "num": 5, "name": "90s Kids TV 2 (Pluto TV)", "sources": [
-      { "type": "link", "url": "https://pluto.tv/us/watch/live-tv/29798/", "service": "Pluto TV", "title": "90s Kids TV 2", "blurb": "Double Dare, Clarissa Explains It All, Kenan & Kel, All Grown Up and more, free on Pluto TV.", "button": "Watch free on Pluto TV ↗", "label": "Pluto TV (free, official)" } ] },
-    { "num": 6, "name": "Cartoon Network Classics (Tubi)", "sources": [
-      { "type": "link", "url": "https://tubitv.com/category/cartoon_nostalgia", "service": "Tubi", "title": "Cartoon Network Classics", "blurb": "Tubi's free Cartoon Nostalgia collection: Dexter's Laboratory, Ed, Edd n Eddy, The Powerpuff Girls, Courage the Cowardly Dog, Codename: Kids Next Door, Scooby-Doo, Animaniacs and Looney Tunes. Pluto TV has no Cartoon Network channel.", "button": "Watch free on Tubi ↗", "label": "Tubi (free, official)" } ] },
-    { "num": 7, "name": "Y2Kids TV: Sonic & Inspector Gadget (Pluto TV)", "sources": [
-      { "type": "link", "url": "https://pluto.tv/us/watch/live-tv/29216/", "service": "Pluto TV", "title": "Y2Kids TV", "blurb": "Late-'90s and early-2000s cartoons: Adventures of Sonic the Hedgehog, Inspector Gadget, Archie's Weird Mysteries and more, free on Pluto TV.", "button": "Watch free on Pluto TV ↗", "label": "Pluto TV (free, official)" } ] },
-    { "num": 8, "name": "Go Go Gadget! (Pluto TV)", "sources": [
-      { "type": "link", "url": "https://pluto.tv/us/watch/live-tv/18251/", "service": "Pluto TV", "title": "Go Go Gadget!", "blurb": "Inspector Gadget and Gadget Boy, free on Pluto TV.", "button": "Watch free on Pluto TV ↗", "label": "Pluto TV (free, official)" } ] },
-    { "num": 9, "name": "Kartoon Channel!: Saturday-Morning Heroes (Pluto TV)", "sources": [
-      { "type": "link", "url": "https://pluto.tv/us/watch/live-tv/29661/", "service": "Pluto TV", "title": "Kartoon Channel!", "blurb": "Saturday-morning-style cartoons such as He-Man and the Masters of the Universe, The Adventures of Super Mario Bros. 3 and Pac-Man, free on Pluto TV.", "button": "Watch free on Pluto TV ↗", "label": "Pluto TV (free, official)" } ] },
-    { "num": 10, "name": "Garfield and Friends (Pluto TV)", "sources": [
-      { "type": "link", "url": "https://pluto.tv/us/watch/live-tv/29585/", "service": "Pluto TV", "title": "Garfield and Friends", "blurb": "Garfield, Odie and Jon in the classic cartoon, free on its own Pluto TV channel.", "button": "Watch free on Pluto TV ↗", "label": "Pluto TV (free, official)" } ] },
-    { "num": 11, "name": "My videos (from my device)", "sources": [
-      { "type": "myvideos", "label": "videos on this device" } ] },
-    { "num": 12, "name": "Public-Domain Cartoons (Internet Archive)", "sources": [
-      { "type": "archive", "label": "public-domain cartoons (Internet Archive)", "items": [
-        { "identifier": "Popeye_meetsSinbadtheSailor", "file": "Popeye_meetsSinbadtheSailor_512kb.mp4", "title": "Popeye the Sailor Meets Sinbad the Sailor (1936)" },
-        { "identifier": "bb_and_grampy", "file": "bb_and_grampy_512kb.mp4", "title": "Betty Boop and Grampy (1935)" },
-        { "identifier": "bb_old_man_of_the_mountain", "file": "bb_old_man_of_the_mountain_512kb.mp4", "title": "Betty Boop: The Old Man of the Mountain (1933)" } ] },
-      { "type": "builtin", "pattern": "oldshow" } ] },
-    { "num": 13, "name": "Public-Domain Comedy: Chaplin (Internet Archive)", "sources": [
-      { "type": "archive", "label": "public-domain comedy shorts (Internet Archive)", "items": [
-        { "identifier": "CC_1916_10_02_ThePawnshop", "file": "CC_1916_10_02_ThePawnshop_512kb.mp4", "title": "Charlie Chaplin: The Pawnshop (1916)" } ] },
-      { "type": "builtin", "pattern": "oldshow" } ] }
-  ]
+ "about": "Channel list for the Big TV in the Rose Street house and for the standalone retro TV page at tv/. Shows only, picked to be nostalgic for a kid growing up in the late '90s to 2000s. Channels 2-22 PLAY INSIDE THE TV from the rights holders' own verified YouTube channels (youtube-nocookie embeds of curated video ids; every id was checked with YouTube oEmbed and the embed page, and its uploader checked against the official channel). Each also has a secondary 'watch free' link to Pluto TV or Tubi where one exists. Channels 24-25 are link-only (Pluto TV, new tab) because no official embeddable source exists. Channel 23 is 'My videos' (a file picker: videos you choose play on this device only, nothing is uploaded). Channels 26-27 are a little public-domain filler from the Internet Archive and come last. Types: builtin (offline), archive, youtube, link, myvideos. No fan reuploads, rips, pirated streams or ROMs belong in this file.",
+ "defaultChannel": 2,
+ "channels": [
+  {
+   "num": 2,
+   "name": "The Andy Griffith Show",
+   "official": "Paramount+ (official, verified)",
+   "sources": [
+    {
+     "type": "youtube",
+     "ids": [
+      "-A5MQGBgPdY",
+      "ls3MBSw8Iz4",
+      "5X5TBkYDam0",
+      "oQL1HNEnIh4",
+      "cp7zDW90FGo",
+      "odi_NFi1tmI",
+      "8l_P5X0IEDQ",
+      "j7-8xR3CkPE"
+     ],
+     "label": "YouTube (official)",
+     "blurb": "Official Paramount+ clips from Mayberry: Andy, Barney, Opie and Aunt Bee, playing right here on the TV.",
+     "owners": [
+      {
+       "name": "Paramount+ (official, verified)",
+       "url": "https://www.youtube.com/@paramountplus"
+      }
+     ]
+    },
+    {
+     "type": "link",
+     "service": "Pluto TV",
+     "title": "The Andy Griffith Show",
+     "blurb": "Pluto TV's free 24/7 Andy Griffith Show channel (opens in a new tab).",
+     "button": "Full episodes free on Pluto TV ↗",
+     "url": "https://pluto.tv/us/watch/live-tv/18210/"
+    }
+   ],
+   "alt": {
+    "url": "https://pluto.tv/us/watch/live-tv/18210/",
+    "service": "Pluto TV",
+    "button": "Full episodes free on Pluto TV ↗",
+    "blurb": "Pluto TV's free 24/7 Andy Griffith Show channel (opens in a new tab)."
+   }
+  },
+  {
+   "num": 3,
+   "name": "Rugrats",
+   "official": "Nicktoons (official, verified)",
+   "sources": [
+    {
+     "type": "youtube",
+     "ids": [
+      "VxVGRFq93Po",
+      "HI4gif1OT2E",
+      "vk6zHmeC7rQ",
+      "KbnD_RQDJRU",
+      "PmQSBOdomao",
+      "337QOZmZz_8",
+      "bpnfFYTHKkI",
+      "v9ZjPXrdhnE",
+      "zum9l5HhlHk",
+      "-xlo-qTzC7s",
+      "xf34TmXXH-4",
+      "cigqrzhTSnc",
+      "48acStNWbXU",
+      "vbEW9Hb3O9c",
+      "EeiIHfpu9bw",
+      "BqHOEuLaSyo",
+      "8G9Ye2Lj1EQ",
+      "fpT3EB4Pwjw",
+      "DYQvPTnM4ZE",
+      "FsYIIin8khg",
+      "iN8zyX1Dut0",
+      "_gwd7xmob-c"
+     ],
+     "label": "YouTube (official)",
+     "blurb": "Classic Rugrats scenes and episodes from the official Nicktoons YouTube channel.",
+     "owners": [
+      {
+       "name": "Nicktoons (official, verified)",
+       "url": "https://www.youtube.com/@Nicktoons"
+      }
+     ]
+    },
+    {
+     "type": "link",
+     "service": "Pluto TV",
+     "title": "Rugrats",
+     "blurb": "Pluto TV's free '90s Kids channel (Rugrats, Hey Arnold!, Kenan & Kel).",
+     "button": "More '90s Kids on Pluto TV ↗",
+     "url": "https://pluto.tv/us/watch/live-tv/30685/"
+    }
+   ],
+   "alt": {
+    "url": "https://pluto.tv/us/watch/live-tv/30685/",
+    "service": "Pluto TV",
+    "button": "More '90s Kids on Pluto TV ↗",
+    "blurb": "Pluto TV's free '90s Kids channel (Rugrats, Hey Arnold!, Kenan & Kel)."
+   }
+  },
+  {
+   "num": 4,
+   "name": "Hey Arnold!",
+   "official": "Nicktoons (official, verified)",
+   "sources": [
+    {
+     "type": "youtube",
+     "ids": [
+      "VWkbcbl1nPM",
+      "DuAh6bRqo4U",
+      "GyESemsEoAE",
+      "iCRY34cYF2w",
+      "HYoVQev8-RI",
+      "rWY-PHGWwCg",
+      "lViDYXKHgGM",
+      "tPOhMQwGzlc",
+      "5ygscSo8wbI",
+      "ctMFNv4qeBY",
+      "WWsQ-03owSM",
+      "H67hGgfT_iw",
+      "VetsV9u9THM",
+      "-9ePojgNqhg",
+      "RYbrbjXt9VQ",
+      "UtmoADcW2X0",
+      "zjd1gIdDoZY"
+     ],
+     "label": "YouTube (official)",
+     "blurb": "Hey Arnold! scenes and episodes from the official Nicktoons YouTube channel.",
+     "owners": [
+      {
+       "name": "Nicktoons (official, verified)",
+       "url": "https://www.youtube.com/@Nicktoons"
+      }
+     ]
+    },
+    {
+     "type": "link",
+     "service": "Pluto TV",
+     "title": "Hey Arnold!",
+     "blurb": "Pluto TV's free '90s Kids channel.",
+     "button": "More '90s Kids on Pluto TV ↗",
+     "url": "https://pluto.tv/us/watch/live-tv/30685/"
+    }
+   ],
+   "alt": {
+    "url": "https://pluto.tv/us/watch/live-tv/30685/",
+    "service": "Pluto TV",
+    "button": "More '90s Kids on Pluto TV ↗",
+    "blurb": "Pluto TV's free '90s Kids channel."
+   }
+  },
+  {
+   "num": 5,
+   "name": "Nick Classics: Rocko, CatDog, Fairly OddParents & more",
+   "official": "Nicktoons (official, verified)",
+   "sources": [
+    {
+     "type": "youtube",
+     "ids": [
+      "1N1FO2Nsdx0",
+      "0qVYjj6HaX0",
+      "6BAZ1PE1FBI",
+      "hLylM--7ymc",
+      "oRpUqPAA10o",
+      "9WpZttQzlZU",
+      "4hW1uKekuV4",
+      "mXCYSuCyoEk",
+      "Oeok3KDgIZM",
+      "f3dxTVsGSyE",
+      "HzfOk0Dsba0",
+      "p0SfGyfUHLE",
+      "ruMc9nQD1bo",
+      "X_adu4i2SCQ",
+      "2LcNvbTTcxA",
+      "zyPLFKiZL-o",
+      "vFfeYR8s7I0",
+      "lSsx3bxkbns",
+      "OC6WA9VN904",
+      "pt3kIfEN-zE",
+      "UVUatYPScjw",
+      "_JUTgOX-leo",
+      "zJfga88LgR4",
+      "IEr5GFpAbLo"
+     ],
+     "label": "YouTube (official)",
+     "blurb": "Classic Nicktoons from the official Nicktoons channel: The Fairly OddParents, Rocko, CatDog, Wild Thornberrys, Rocket Power, Doug, Angry Beavers, Aaahh!!! Real Monsters, Invader Zim.",
+     "owners": [
+      {
+       "name": "Nicktoons (official, verified)",
+       "url": "https://www.youtube.com/@Nicktoons"
+      }
+     ]
+    },
+    {
+     "type": "link",
+     "service": "Pluto TV",
+     "title": "Nick Classics: Rocko, CatDog, Fairly OddParents & more",
+     "blurb": "Pluto TV's free Nickelodeon channel.",
+     "button": "Nickelodeon on Pluto TV ↗",
+     "url": "https://pluto.tv/us/watch/live-tv/31617/"
+    }
+   ],
+   "alt": {
+    "url": "https://pluto.tv/us/watch/live-tv/31617/",
+    "service": "Pluto TV",
+    "button": "Nickelodeon on Pluto TV ↗",
+    "blurb": "Pluto TV's free Nickelodeon channel."
+   }
+  },
+  {
+   "num": 6,
+   "name": "All That & Kenan & Kel",
+   "official": "All That Official (verified) + Paramount+ (verified)",
+   "sources": [
+    {
+     "type": "youtube",
+     "ids": [
+      "uuHL9vgqxT8",
+      "tsnzAi7dbao",
+      "aA2UD1o8_lM",
+      "v8bNjgFPyBo",
+      "lpcUurANrY4",
+      "MwoqeTlDe_I",
+      "CxoID-kN7xs",
+      "VIqk8G7JK1M",
+      "g-wqQyqBsOk",
+      "GARqgJaqOkI",
+      "IIzxpLxRW-s",
+      "gpKm7aQ0s6o",
+      "6HLZZRxGacU",
+      "nyhxCV7PCfU",
+      "yIYdqJpRwaA",
+      "XfpmoqmURiA",
+      "9g6eBaW22cI",
+      "h5iwXGE6Rq4",
+      "2ZPbCSDwAb0",
+      "PVn9fNJ3sHg",
+      "ONjMCQtPUQs",
+      "-WtDw2qTSK4",
+      "iCVJGvvNqa8",
+      "j1r5GFj97nU",
+      "Y5Oj9Kyt0ps",
+      "UHhEGE6nV60"
+     ],
+     "label": "YouTube (official)",
+     "blurb": "Nick's sketch-comedy classics: Good Burger, Ask Ashley, Vital Information, Superdude, plus Kenan & Kel clips, from official channels.",
+     "owners": [
+      {
+       "name": "All That Official (verified)",
+       "url": "https://www.youtube.com/@AllThatOfficial"
+      },
+      {
+       "name": "Paramount+ (verified)",
+       "url": "https://www.youtube.com/@paramountplus"
+      }
+     ]
+    },
+    {
+     "type": "link",
+     "service": "Pluto TV",
+     "title": "All That & Kenan & Kel",
+     "blurb": "Pluto TV's free 90s Kids TV 2 channel (Kenan & Kel, Clarissa, All Grown Up).",
+     "button": "Kenan & Kel episodes on Pluto TV ↗",
+     "url": "https://pluto.tv/us/watch/live-tv/29798/"
+    }
+   ],
+   "alt": {
+    "url": "https://pluto.tv/us/watch/live-tv/29798/",
+    "service": "Pluto TV",
+    "button": "Kenan & Kel episodes on Pluto TV ↗",
+    "blurb": "Pluto TV's free 90s Kids TV 2 channel (Kenan & Kel, Clarissa, All Grown Up)."
+   }
+  },
+  {
+   "num": 7,
+   "name": "SpongeBob SquarePants",
+   "official": "SpongeBob SquarePants Official (verified)",
+   "sources": [
+    {
+     "type": "youtube",
+     "ids": [
+      "b2yWMOQfTL4",
+      "HUKvnfwz5F4",
+      "BulFmIsSO3Q",
+      "v-YmtoS4SBY",
+      "yfbChR6BxUQ",
+      "wIepT9xLLgc",
+      "5AN6JCeF3a8",
+      "kn66DAnWsqk",
+      "NFa7lvgQApY",
+      "3-NJmh5XmjY",
+      "eVT54YQqGd8",
+      "Lq_Dj0KQObM",
+      "b2roOhoBjcc",
+      "T_d8DwaBl1g"
+     ],
+     "label": "YouTube (official)",
+     "blurb": "Classic SpongeBob from the official SpongeBob YouTube channel.",
+     "owners": [
+      {
+       "name": "SpongeBob SquarePants Official (verified)",
+       "url": "https://www.youtube.com/@SpongeBobOfficial"
+      }
+     ]
+    },
+    {
+     "type": "link",
+     "service": "Pluto TV",
+     "title": "SpongeBob SquarePants",
+     "blurb": "Pluto TV's free Nickelodeon channel.",
+     "button": "Nickelodeon on Pluto TV ↗",
+     "url": "https://pluto.tv/us/watch/live-tv/31617/"
+    }
+   ],
+   "alt": {
+    "url": "https://pluto.tv/us/watch/live-tv/31617/",
+    "service": "Pluto TV",
+    "button": "Nickelodeon on Pluto TV ↗",
+    "blurb": "Pluto TV's free Nickelodeon channel."
+   }
+  },
+  {
+   "num": 8,
+   "name": "Cartoon Cartoons (Cartoon Network classics)",
+   "official": "Cartoon Cartoons (official Warner Bros. Discovery, verified) + Cartoon Network (verified)",
+   "sources": [
+    {
+     "type": "youtube",
+     "ids": [
+      "JjlKlc8cGsQ",
+      "znNB46laMkU",
+      "Wxwh2-FW1po",
+      "ubBn-UTpWxw",
+      "7v0BkWec5CE",
+      "X-HRLChOTOA",
+      "WrSzd14kdo0",
+      "T4Amb65-F3A",
+      "PcD_9i7sfFE",
+      "52AESdNWtSY",
+      "2pg4UJfRVFE",
+      "zhylMHRPg5M",
+      "ngXD6y3oRo8",
+      "Ap9kZA8QZfs",
+      "JxafIDoDXkc",
+      "EnAQ9gNglEQ",
+      "HohyX8lc80U",
+      "D2a7CvpdI58",
+      "yz1G9KC66xA",
+      "ddB0-XvdcA4",
+      "R3TV8gUPC5k",
+      "HhzKvb9zVJY",
+      "OUOc2qxLAoI",
+      "Luem5CLZBYM",
+      "Ul7Sn0Ryuqw",
+      "y99IeSZU1b8"
+     ],
+     "label": "YouTube (official)",
+     "blurb": "Classic Cartoon Network: Cow and Chicken, Camp Lazlo, Chowder, Flapjack, Billy & Mandy, Kids Next Door, Ed Edd n Eddy.",
+     "owners": [
+      {
+       "name": "Cartoon Cartoons (official Warner Bros. Discovery, verified)",
+       "url": "https://www.youtube.com/@CartoonCartoons_Official"
+      },
+      {
+       "name": "Cartoon Network (verified)",
+       "url": "https://www.youtube.com/@cartoonnetwork"
+      }
+     ]
+    },
+    {
+     "type": "link",
+     "service": "Tubi",
+     "title": "Cartoon Cartoons (Cartoon Network classics)",
+     "blurb": "Tubi's free Cartoon Nostalgia collection (Powerpuff Girls, Dexter's Laboratory, Courage, Scooby-Doo).",
+     "button": "Free on Tubi ↗",
+     "url": "https://tubitv.com/category/cartoon_nostalgia"
+    }
+   ],
+   "alt": {
+    "url": "https://tubitv.com/category/cartoon_nostalgia",
+    "service": "Tubi",
+    "button": "Free on Tubi ↗",
+    "blurb": "Tubi's free Cartoon Nostalgia collection (Powerpuff Girls, Dexter's Laboratory, Courage, Scooby-Doo)."
+   }
+  },
+  {
+   "num": 9,
+   "name": "Dexter's Laboratory",
+   "official": "Dexter's Laboratory (official, verified) + Cartoon Cartoons (verified) + Cartoon Network (verified)",
+   "sources": [
+    {
+     "type": "youtube",
+     "ids": [
+      "oLYVwpeyrTQ",
+      "ysAKY3rIj-k",
+      "XsQ632ZrF30",
+      "GlZQFuBJaKY",
+      "JgJBzUTTOXQ",
+      "yxzXvtPBIbs",
+      "RKzH42UqKZg",
+      "BlKcd9rqYDE",
+      "0W9lLXa0ifE",
+      "OKqUixdwHhQ",
+      "RUHramGSklM",
+      "iYWoTjaYt-s",
+      "3bLNQgRn-Wg",
+      "lLI75agf2Hs",
+      "yzIeCPJlOT4",
+      "POL-Ap4Mg3g",
+      "R5XFur8IRdA",
+      "aa7YdWW200M",
+      "pkbFS_HJjjE",
+      "wLCZceDupgg"
+     ],
+     "label": "YouTube (official)",
+     "blurb": "Dexter's Laboratory from the official Cartoon Network YouTube channels.",
+     "owners": [
+      {
+       "name": "Dexter's Laboratory (official, verified)",
+       "url": "https://www.youtube.com/@Official_DextersLaboratory"
+      },
+      {
+       "name": "Cartoon Cartoons (verified)",
+       "url": "https://www.youtube.com/@CartoonCartoons_Official"
+      },
+      {
+       "name": "Cartoon Network (verified)",
+       "url": "https://www.youtube.com/@cartoonnetwork"
+      }
+     ]
+    },
+    {
+     "type": "link",
+     "service": "Tubi",
+     "title": "Dexter's Laboratory",
+     "blurb": "Tubi's free Cartoon Nostalgia collection.",
+     "button": "Free on Tubi ↗",
+     "url": "https://tubitv.com/category/cartoon_nostalgia"
+    }
+   ],
+   "alt": {
+    "url": "https://tubitv.com/category/cartoon_nostalgia",
+    "service": "Tubi",
+    "button": "Free on Tubi ↗",
+    "blurb": "Tubi's free Cartoon Nostalgia collection."
+   }
+  },
+  {
+   "num": 10,
+   "name": "The Powerpuff Girls (classic)",
+   "official": "The Powerpuff Girls (official, verified) + Cartoon Network (verified)",
+   "sources": [
+    {
+     "type": "youtube",
+     "ids": [
+      "up9RsTsBXug",
+      "0Ec6t2aSJtk",
+      "zdZfA7gFNV4",
+      "M75GSfsmdcM",
+      "4ZZBU5PkwKA",
+      "UGisWdZTutY",
+      "-8OTQcxIaXI",
+      "c0KlvkCKpE4",
+      "uLav4yylMQs",
+      "Cw2_z8Mhpi0",
+      "W30MlOI-Dm0",
+      "dge7Y1ZBDWo",
+      "sbLS_v7DNlc",
+      "D76X485JTbg",
+      "1XsFNqFKq4Y",
+      "69MU0tLNoRQ",
+      "R2juIUQ2SBw",
+      "5p0rZTnIRPk",
+      "zz9GHJTEtmo",
+      "YNvFQPxldL0",
+      "npdiICOOoSA",
+      "AidaVgElZuw"
+     ],
+     "label": "YouTube (official)",
+     "blurb": "Classic Powerpuff Girls from the official Powerpuff Girls and Cartoon Network YouTube channels.",
+     "owners": [
+      {
+       "name": "The Powerpuff Girls (official, verified)",
+       "url": "https://www.youtube.com/@ThePowerpuffGirls"
+      },
+      {
+       "name": "Cartoon Network (verified)",
+       "url": "https://www.youtube.com/@cartoonnetwork"
+      }
+     ]
+    },
+    {
+     "type": "link",
+     "service": "Tubi",
+     "title": "The Powerpuff Girls (classic)",
+     "blurb": "Tubi's free Cartoon Nostalgia collection.",
+     "button": "Free on Tubi ↗",
+     "url": "https://tubitv.com/category/cartoon_nostalgia"
+    }
+   ],
+   "alt": {
+    "url": "https://tubitv.com/category/cartoon_nostalgia",
+    "service": "Tubi",
+    "button": "Free on Tubi ↗",
+    "blurb": "Tubi's free Cartoon Nostalgia collection."
+   }
+  },
+  {
+   "num": 11,
+   "name": "Courage the Cowardly Dog",
+   "official": "Courage the Cowardly Dog (official, verified) + Cartoon Cartoons (verified) + Cartoon Network (verified)",
+   "sources": [
+    {
+     "type": "youtube",
+     "ids": [
+      "DLct1oqOv2I",
+      "fGTKw1l6L_o",
+      "x5KtraCl8Ck",
+      "rvtXLlFJWgM",
+      "33sfG8PE8c8",
+      "SfpXZwcrOak",
+      "iM1oTX-DuoE",
+      "QSm-lO03D6Q",
+      "UCImdP7JxNU",
+      "3OhqzX_m6BE",
+      "0G61GqTmllM",
+      "ggVRmlxNeE0",
+      "kND7DJOXfds",
+      "pyEKOY1TIbU",
+      "lFjkb0xLN1w",
+      "9K2CwRTM_mU",
+      "MdHJbkZ3cnQ",
+      "ONABzxDXFGo",
+      "pKnxjSTkOsI",
+      "NhHbzUO6VbQ",
+      "8WDKcTVqMQY",
+      "PCTBVJHKLTw"
+     ],
+     "label": "YouTube (official)",
+     "blurb": "Courage the Cowardly Dog from the official Cartoon Network YouTube channels.",
+     "owners": [
+      {
+       "name": "Courage the Cowardly Dog (official, verified)",
+       "url": "https://www.youtube.com/@Official_CourageTheCowardlyDog"
+      },
+      {
+       "name": "Cartoon Cartoons (verified)",
+       "url": "https://www.youtube.com/@CartoonCartoons_Official"
+      },
+      {
+       "name": "Cartoon Network (verified)",
+       "url": "https://www.youtube.com/@cartoonnetwork"
+      }
+     ]
+    },
+    {
+     "type": "link",
+     "service": "Tubi",
+     "title": "Courage the Cowardly Dog",
+     "blurb": "Tubi's free Cartoon Nostalgia collection.",
+     "button": "Free on Tubi ↗",
+     "url": "https://tubitv.com/category/cartoon_nostalgia"
+    }
+   ],
+   "alt": {
+    "url": "https://tubitv.com/category/cartoon_nostalgia",
+    "service": "Tubi",
+    "button": "Free on Tubi ↗",
+    "blurb": "Tubi's free Cartoon Nostalgia collection."
+   }
+  },
+  {
+   "num": 12,
+   "name": "Ed, Edd n Eddy",
+   "official": "Ed Edd n Eddy (official, verified) + Cartoon Cartoons (verified) + Cartoon Network (verified)",
+   "sources": [
+    {
+     "type": "youtube",
+     "ids": [
+      "T4Amb65-F3A",
+      "pe4Dm3fdAdI",
+      "OUOc2qxLAoI",
+      "y99IeSZU1b8",
+      "52AESdNWtSY",
+      "G0ghAnjizWI",
+      "EnAQ9gNglEQ",
+      "fESdclNWyAE",
+      "X-HRLChOTOA",
+      "zhylMHRPg5M",
+      "krQHqeA36ZY",
+      "i-ckAUxxX1k",
+      "TL34Vppt2qg",
+      "excMy3e-8fc",
+      "9qjs9ZBhsD4",
+      "hBcHzXXuUvY",
+      "sZGo1Eo8kuQ"
+     ],
+     "label": "YouTube (official)",
+     "blurb": "Ed, Edd n Eddy from the official Cartoon Network YouTube channels.",
+     "owners": [
+      {
+       "name": "Ed Edd n Eddy (official, verified)",
+       "url": "https://www.youtube.com/@Official_Ed_Edd_n_Eddy"
+      },
+      {
+       "name": "Cartoon Cartoons (verified)",
+       "url": "https://www.youtube.com/@CartoonCartoons_Official"
+      },
+      {
+       "name": "Cartoon Network (verified)",
+       "url": "https://www.youtube.com/@cartoonnetwork"
+      }
+     ]
+    },
+    {
+     "type": "link",
+     "service": "Tubi",
+     "title": "Ed, Edd n Eddy",
+     "blurb": "Tubi's free Cartoon Nostalgia collection.",
+     "button": "Free on Tubi ↗",
+     "url": "https://tubitv.com/category/cartoon_nostalgia"
+    }
+   ],
+   "alt": {
+    "url": "https://tubitv.com/category/cartoon_nostalgia",
+    "service": "Tubi",
+    "button": "Free on Tubi ↗",
+    "blurb": "Tubi's free Cartoon Nostalgia collection."
+   }
+  },
+  {
+   "num": 13,
+   "name": "Inspector Gadget",
+   "official": "Inspector Gadget – WildBrain (official, verified)",
+   "sources": [
+    {
+     "type": "youtube",
+     "ids": [
+      "W_EYngUTAyM",
+      "ztOBsi2xAGk",
+      "Al3-aocGtvk",
+      "IshX5uW5T3I",
+      "jcyAd9dphE4",
+      "nkqQy09Mi7Y",
+      "g-MjCPiidqc",
+      "QX63ypBatoY",
+      "0oPHIUXEUoc",
+      "i0pEPUjizCc",
+      "ZfPnFcwHViM",
+      "rceNxnAoaQ8",
+      "GY8sz2BLyuM",
+      "SI48sdbVDNs",
+      "UqTzJpTwFFc",
+      "GrLnnLQExbg",
+      "euWrpl2y3Mo",
+      "LSnNfnSYls8",
+      "RLEvrJIxiIc",
+      "Q4Pp_UKD_IM"
+     ],
+     "label": "YouTube (official)",
+     "blurb": "Go go Gadget! Classic 1980s Inspector Gadget episodes from the official WildBrain channel.",
+     "owners": [
+      {
+       "name": "Inspector Gadget – WildBrain (official, verified)",
+       "url": "https://www.youtube.com/@InspectorGadget"
+      }
+     ]
+    },
+    {
+     "type": "link",
+     "service": "Pluto TV",
+     "title": "Inspector Gadget",
+     "blurb": "Pluto TV's free Inspector Gadget channel.",
+     "button": "Go Go Gadget! on Pluto TV ↗",
+     "url": "https://pluto.tv/us/watch/live-tv/18251/"
+    }
+   ],
+   "alt": {
+    "url": "https://pluto.tv/us/watch/live-tv/18251/",
+    "service": "Pluto TV",
+    "button": "Go Go Gadget! on Pluto TV ↗",
+    "blurb": "Pluto TV's free Inspector Gadget channel."
+   }
+  },
+  {
+   "num": 14,
+   "name": "Adventures of Sonic the Hedgehog",
+   "official": "Sonic The Hedgehog – WildBrain (official, verified) + WildBrain Hero Tower (verified)",
+   "sources": [
+    {
+     "type": "youtube",
+     "ids": [
+      "ABIDs6qBtcY",
+      "f1W6XzbsIW4",
+      "SUjtZ3nQoEg",
+      "fumXm9jcazo",
+      "SBl9pxmrPB0",
+      "mS_S9EE78BI",
+      "fIKuqfmF8zE",
+      "WZ0BuEcxdmk",
+      "qXDKkbbdfN8",
+      "8IitAAlElX4",
+      "Khhsme2fRFY",
+      "MXw-JND9IDY",
+      "x-Z_q-yZ7Ko",
+      "1BablWejwbU",
+      "mgi860VNx6A",
+      "vKk85FrWVWk",
+      "vA-YgCXTkyA",
+      "0cAghIJEKfI",
+      "QDSUwhfuCsA",
+      "qJ1ZPjg7kDo"
+     ],
+     "label": "YouTube (official)",
+     "blurb": "The 1993 Saturday-morning Sonic cartoon, from the official WildBrain channels.",
+     "owners": [
+      {
+       "name": "Sonic The Hedgehog – WildBrain (official, verified)",
+       "url": "https://www.youtube.com/@SonicTheHedgehogWildBrain"
+      },
+      {
+       "name": "WildBrain Hero Tower (verified)",
+       "url": "https://www.youtube.com/@WildBrainHeroTower"
+      }
+     ]
+    },
+    {
+     "type": "link",
+     "service": "Pluto TV",
+     "title": "Adventures of Sonic the Hedgehog",
+     "blurb": "Pluto TV's free Y2Kids TV channel (Sonic, Inspector Gadget).",
+     "button": "Y2Kids TV on Pluto TV ↗",
+     "url": "https://pluto.tv/us/watch/live-tv/29216/"
+    }
+   ],
+   "alt": {
+    "url": "https://pluto.tv/us/watch/live-tv/29216/",
+    "service": "Pluto TV",
+    "button": "Y2Kids TV on Pluto TV ↗",
+    "blurb": "Pluto TV's free Y2Kids TV channel (Sonic, Inspector Gadget)."
+   }
+  },
+  {
+   "num": 15,
+   "name": "Sonic X",
+   "official": "Anime! on TMS Official Channel (the studio, verified)",
+   "sources": [
+    {
+     "type": "youtube",
+     "ids": [
+      "lBH6JASM4dk",
+      "30b-BHrYDms",
+      "rU_nFxK4iek",
+      "hq9LlgTLmP0",
+      "2M9mpXbnK30",
+      "kEOn7Y6wE5c",
+      "gbn7h1VqKIU",
+      "qBsRxGQhDKs",
+      "8ykblfGXgcI",
+      "fQXfRxizraE",
+      "PzifMBqaEvU",
+      "yCAwN9HPSlY",
+      "OwYJkhG6xNc",
+      "NqrXRFdb684",
+      "-b2KKXXHJPs",
+      "PnDHLNS58FY",
+      "CoDKAOsd7Uc",
+      "aBgPO32-ka0",
+      "uv3Jdfkymc8",
+      "w0uuhC6LlFM",
+      "S6TgUS3H7M8",
+      "GxZnyfL9xFw"
+     ],
+     "label": "YouTube (official)",
+     "blurb": "Sonic X (2003), English dub, from TMS Entertainment's official YouTube channel.",
+     "owners": [
+      {
+       "name": "Anime! on TMS Official Channel (the studio, verified)",
+       "url": "https://www.youtube.com/@AnimeonTMSOfficialChannel"
+      }
+     ]
+    },
+    {
+     "type": "link",
+     "service": "Pluto TV",
+     "title": "Sonic X",
+     "blurb": "Pluto TV's free Y2Kids TV channel (Sonic, Inspector Gadget).",
+     "button": "Y2Kids TV on Pluto TV ↗",
+     "url": "https://pluto.tv/us/watch/live-tv/29216/"
+    }
+   ],
+   "alt": {
+    "url": "https://pluto.tv/us/watch/live-tv/29216/",
+    "service": "Pluto TV",
+    "button": "Y2Kids TV on Pluto TV ↗",
+    "blurb": "Pluto TV's free Y2Kids TV channel (Sonic, Inspector Gadget)."
+   }
+  },
+  {
+   "num": 16,
+   "name": "The Garfield Show",
+   "official": "THE GARFIELD SHOW OFFICIAL (verified)",
+   "sources": [
+    {
+     "type": "youtube",
+     "ids": [
+      "vlmOfUjIunM",
+      "HJhfqEe1VWM",
+      "hwsdupDpCAU",
+      "A2DJdMJPbI4",
+      "XUIoLgJQh4E",
+      "_HigF6auRas",
+      "NyiNT7wSrz8",
+      "QQcviPeTVQA",
+      "KWXWxt0gZ6I",
+      "9wWfkHqz7zk",
+      "MQolgwRTs60"
+     ],
+     "label": "YouTube (official)",
+     "blurb": "Garfield, Odie and Jon from the official Garfield Show channel.",
+     "owners": [
+      {
+       "name": "THE GARFIELD SHOW OFFICIAL (verified)",
+       "url": "https://www.youtube.com/@thegarfieldshowofficial"
+      }
+     ]
+    },
+    {
+     "type": "link",
+     "service": "Pluto TV",
+     "title": "The Garfield Show",
+     "blurb": "Pluto TV's free Garfield and Friends channel (the 1988 show).",
+     "button": "Garfield and Friends on Pluto TV ↗",
+     "url": "https://pluto.tv/us/watch/live-tv/29585/"
+    }
+   ],
+   "alt": {
+    "url": "https://pluto.tv/us/watch/live-tv/29585/",
+    "service": "Pluto TV",
+    "button": "Garfield and Friends on Pluto TV ↗",
+    "blurb": "Pluto TV's free Garfield and Friends channel (the 1988 show)."
+   }
+  },
+  {
+   "num": 17,
+   "name": "Scooby-Doo, Where Are You!",
+   "official": "WB Kids (official, verified)",
+   "sources": [
+    {
+     "type": "youtube",
+     "ids": [
+      "X7ouyUlwsss",
+      "tfLJKfGZatM",
+      "C-upU-cb8CY",
+      "4ZmeUj7cFu4",
+      "rewtCsdnyzk",
+      "H7U7qOseNeI",
+      "NUyFE_1VMIw",
+      "TQW22nGm9Ew",
+      "gKUNSo7yNv0",
+      "CV-hAQxtP-o",
+      "Edr6_-L3bi4"
+     ],
+     "label": "YouTube (official)",
+     "blurb": "Classic Scooby-Doo, Where Are You! from the official WB Kids channel.",
+     "owners": [
+      {
+       "name": "WB Kids (official, verified)",
+       "url": "https://www.youtube.com/@wbkids"
+      }
+     ]
+    },
+    {
+     "type": "link",
+     "service": "Tubi",
+     "title": "Scooby-Doo, Where Are You!",
+     "blurb": "Tubi's free Cartoon Nostalgia collection (Scooby-Doo, Where Are You!).",
+     "button": "Free on Tubi ↗",
+     "url": "https://tubitv.com/category/cartoon_nostalgia"
+    }
+   ],
+   "alt": {
+    "url": "https://tubitv.com/category/cartoon_nostalgia",
+    "service": "Tubi",
+    "button": "Free on Tubi ↗",
+    "blurb": "Tubi's free Cartoon Nostalgia collection (Scooby-Doo, Where Are You!)."
+   }
+  },
+  {
+   "num": 18,
+   "name": "Looney Tunes",
+   "official": "Warner Bros. Classics (official, verified)",
+   "sources": [
+    {
+     "type": "youtube",
+     "ids": [
+      "yqw8NxtMOyE",
+      "06tEl6aackM",
+      "U-noH_hzCQ0",
+      "UZN8baxCgrg",
+      "NYCzCADT3yM",
+      "rCqTPilUnEc",
+      "equDXjlJZd0",
+      "iYHrd97CM8E",
+      "7gZQcEM_uQc",
+      "JE4xmxXAfyY",
+      "Rb3gDFLguUI",
+      "axn1X-Kbs5g",
+      "heMJpbCXFbA",
+      "8JuVMoGj6fE"
+     ],
+     "label": "YouTube (official)",
+     "blurb": "Bugs, Daffy, Porky and the gang from Warner Bros. Classics.",
+     "owners": [
+      {
+       "name": "Warner Bros. Classics (official, verified)",
+       "url": "https://www.youtube.com/@warnerbrosclassics"
+      }
+     ]
+    },
+    {
+     "type": "link",
+     "service": "Tubi",
+     "title": "Looney Tunes",
+     "blurb": "Tubi's free Cartoon Nostalgia collection.",
+     "button": "Looney Tunes free on Tubi ↗",
+     "url": "https://tubitv.com/category/cartoon_nostalgia"
+    }
+   ],
+   "alt": {
+    "url": "https://tubitv.com/category/cartoon_nostalgia",
+    "service": "Tubi",
+    "button": "Looney Tunes free on Tubi ↗",
+    "blurb": "Tubi's free Cartoon Nostalgia collection."
+   }
+  },
+  {
+   "num": 19,
+   "name": "Tom and Jerry",
+   "official": "Warner Bros. Classics (official, verified) + Boomerang UK (official, verified)",
+   "sources": [
+    {
+     "type": "youtube",
+     "ids": [
+      "KA7NKtLMuVc",
+      "_GE6zf_hH48",
+      "PGbHceB9KV8",
+      "G1nPAY7FQb8",
+      "Gkysb_8N9os",
+      "dCFGntdhfdc",
+      "bURNHCymIvQ",
+      "pEl3-0GHyoQ",
+      "qsKqoYM7uk8",
+      "SfAqDL7H3SY",
+      "CGJdWxSbPe0",
+      "YgDH-GhhqWU",
+      "hr8MJxHN4LE",
+      "wurbT0lbQ8E"
+     ],
+     "label": "YouTube (official)",
+     "blurb": "Classic Tom and Jerry from Warner Bros. Classics.",
+     "owners": [
+      {
+       "name": "Warner Bros. Classics (official, verified)",
+       "url": "https://www.youtube.com/@warnerbrosclassics"
+      },
+      {
+       "name": "Boomerang UK (official, verified)",
+       "url": "https://www.youtube.com/@BoomerangUK"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "num": 20,
+   "name": "He-Man and the Masters of the Universe",
+   "official": "Masters of the Universe: He-Man & She-Ra (official, verified)",
+   "sources": [
+    {
+     "type": "youtube",
+     "ids": [
+      "KOjyAHP15Nc",
+      "VPrCxBXFyUc",
+      "QNTEkMz8DpY",
+      "tk3mTnx70D4",
+      "u9b6DzeMTYc",
+      "-dFMY3dD7JU",
+      "1TNqSQ1yz5o",
+      "eQ_8sLxHZGw",
+      "K6w-BzY2V7k",
+      "U_b0Clb2ICY",
+      "ez9Py2gNR0o",
+      "DSiP4YLLfzo",
+      "uGollEk8NYw",
+      "heO2grlSDvU",
+      "0armyWpAbd0",
+      "kjMkcOnZIOQ",
+      "YuJKhaTXFfY",
+      "pJgeO2wL8zE",
+      "gVKmMe90PvY",
+      "rsYiRW_NOzk"
+     ],
+     "label": "YouTube (official)",
+     "blurb": "He-Man full episodes from the official Masters of the Universe channel.",
+     "owners": [
+      {
+       "name": "Masters of the Universe: He-Man & She-Ra (official, verified)",
+       "url": "https://www.youtube.com/@MastersOfTheUniverse"
+      }
+     ]
+    },
+    {
+     "type": "link",
+     "service": "Pluto TV",
+     "title": "He-Man and the Masters of the Universe",
+     "blurb": "Pluto TV's free Kartoon Channel! (He-Man and more Saturday-morning cartoons).",
+     "button": "Kartoon Channel! on Pluto TV ↗",
+     "url": "https://pluto.tv/us/watch/live-tv/29661/"
+    }
+   ],
+   "alt": {
+    "url": "https://pluto.tv/us/watch/live-tv/29661/",
+    "service": "Pluto TV",
+    "button": "Kartoon Channel! on Pluto TV ↗",
+    "blurb": "Pluto TV's free Kartoon Channel! (He-Man and more Saturday-morning cartoons)."
+   }
+  },
+  {
+   "num": 21,
+   "name": "Pokémon: Indigo League",
+   "official": "Pokémon TV (official, verified)",
+   "sources": [
+    {
+     "type": "youtube",
+     "ids": [
+      "ObtS79k2NM4",
+      "iaxkOJZxzQM",
+      "9wAKxOavTnw",
+      "JhhupHQlal8",
+      "dJgDmrra3kM",
+      "T23nJU-KwZo",
+      "Cd-3_QOIjgU",
+      "1ylzdTlGv9M",
+      "rwhth8fUqik",
+      "1TlOcjJodHw",
+      "6ipxURw5U9w",
+      "tuTr_cRGKds",
+      "aaTc2FM8e14",
+      "dJE9gpEkmd8",
+      "xTmgJ8-HCtI",
+      "h6LFdBPjbf4",
+      "z3hMX65Khtg",
+      "hrANeOomxRw",
+      "9IymXcXl4fk",
+      "tP54jD_EWW0",
+      "vr0-v-JBXHg",
+      "rcA8dMGOMCw"
+     ],
+     "label": "YouTube (official)",
+     "blurb": "Ash and Pikachu's original season, full episodes from the official Pokémon TV channel.",
+     "owners": [
+      {
+       "name": "Pokémon TV (official, verified)",
+       "url": "https://www.youtube.com/@OfficialPokémonTV"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "num": 22,
+   "name": "The Pink Panther Show",
+   "official": "Official Pink Panther (verified)",
+   "sources": [
+    {
+     "type": "youtube",
+     "ids": [
+      "bYCBkMPosOE",
+      "SUwV2Ns-k-I",
+      "mBZLTRNcHy4",
+      "4lgbNPDvkKA",
+      "-omJNfeg2og",
+      "uLo4v7ID2UY",
+      "Yz2x548eXF4",
+      "AvE2QXrVVow",
+      "CvujOsmBiJo",
+      "W76b7VyowM0",
+      "OlbKvImeMqE",
+      "pTclv2CtQ7o",
+      "ZA_e1Gp1Awc",
+      "Im04AqRtzNk"
+     ],
+     "label": "YouTube (official)",
+     "blurb": "Classic Pink Panther cartoons from the Official Pink Panther channel.",
+     "owners": [
+      {
+       "name": "Official Pink Panther (verified)",
+       "url": "https://www.youtube.com/@PinkPanther"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "num": 24,
+   "name": "Clarissa, All Grown Up & Kenan & Kel full episodes (Pluto TV)",
+   "sources": [
+    {
+     "type": "link",
+     "url": "https://pluto.tv/us/watch/live-tv/29798/",
+     "service": "Pluto TV",
+     "title": "90s Kids TV 2",
+     "blurb": "Double Dare, Clarissa Explains It All, Kenan & Kel, All Grown Up and more, free on Pluto TV. No official embeddable YouTube source exists for these, so this one opens the free official page in a new tab.",
+     "button": "Watch free on Pluto TV ↗",
+     "label": "Pluto TV (free, official)"
+    }
+   ]
+  },
+  {
+   "num": 25,
+   "name": "Garfield and Friends (Pluto TV)",
+   "sources": [
+    {
+     "type": "link",
+     "url": "https://pluto.tv/us/watch/live-tv/29585/",
+     "service": "Pluto TV",
+     "title": "Garfield and Friends",
+     "blurb": "Garfield, Odie and Jon in the classic cartoon, free on its own Pluto TV channel. No official embeddable YouTube source exists for these, so this one opens the free official page in a new tab.",
+     "button": "Watch free on Pluto TV ↗",
+     "label": "Pluto TV (free, official)"
+    }
+   ]
+  },
+  {
+   "num": 23,
+   "name": "My videos (from my device)",
+   "sources": [
+    {
+     "type": "myvideos",
+     "label": "videos on this device"
+    }
+   ]
+  },
+  {
+   "num": 26,
+   "name": "Public-Domain Cartoons (Internet Archive)",
+   "sources": [
+    {
+     "type": "archive",
+     "label": "public-domain cartoons (Internet Archive)",
+     "items": [
+      {
+       "identifier": "Popeye_meetsSinbadtheSailor",
+       "file": "Popeye_meetsSinbadtheSailor_512kb.mp4",
+       "title": "Popeye the Sailor Meets Sinbad the Sailor (1936)"
+      },
+      {
+       "identifier": "bb_and_grampy",
+       "file": "bb_and_grampy_512kb.mp4",
+       "title": "Betty Boop and Grampy (1935)"
+      },
+      {
+       "identifier": "bb_old_man_of_the_mountain",
+       "file": "bb_old_man_of_the_mountain_512kb.mp4",
+       "title": "Betty Boop: The Old Man of the Mountain (1933)"
+      }
+     ]
+    },
+    {
+     "type": "builtin",
+     "pattern": "oldshow"
+    }
+   ]
+  },
+  {
+   "num": 27,
+   "name": "Public-Domain Comedy: Chaplin (Internet Archive)",
+   "sources": [
+    {
+     "type": "archive",
+     "label": "public-domain comedy shorts (Internet Archive)",
+     "items": [
+      {
+       "identifier": "CC_1916_10_02_ThePawnshop",
+       "file": "CC_1916_10_02_ThePawnshop_512kb.mp4",
+       "title": "Charlie Chaplin: The Pawnshop (1916)"
+      }
+     ]
+    },
+    {
+     "type": "builtin",
+     "pattern": "oldshow"
+    }
+   ]
+  }
+ ]
 }
