@@ -1,0 +1,135 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><link rel="icon" href="data:,">
+<title>FreeDOS PC (v86)</title><link rel="stylesheet" href="style.css">
+<!-- Real x86 emulator: v86 (BSD-2-Clause) running FreeDOS (GPL) from the copy.sh FreeDOS boot floppy,
+     plus a games hard disk C: with Commander Keen 1 and Wolfenstein 3D shareware (unmodified).
+     "Load my own disk image" reads a file from this device only - it is never uploaded or stored. -->
+<style>
+html,body{height:100%;overflow:hidden}
+body{background:#2b2b2b;display:flex;flex-direction:column}
+#tools{display:flex;gap:5px;flex-wrap:wrap;align-items:center;padding:4px 6px;background:#c0c0c0;border-bottom:2px solid #fff;font-size:13px}
+#tools .btn{padding:4px 8px;font-size:13px;min-height:30px}
+#tools select{font:inherit;padding:2px}
+#crt{flex:1;position:relative;display:flex;align-items:center;justify-content:center;background:radial-gradient(ellipse at center,#2a2a2a,#050505);overflow:hidden;min-height:0}
+#bezel{background:#1b1b1b;border-radius:18px;padding:10px;box-shadow:inset 0 0 0 3px #3a3a3a,0 0 30px #000;max-width:100%;max-height:100%}
+#screen_container{position:relative;background:#000;overflow:hidden;border-radius:8px;box-shadow:inset 0 0 40px rgba(0,0,0,.9)}
+#screen_container>div{white-space:pre;font-family:"Courier New",monospace;color:#c8c8c8}
+#screen_container canvas{display:none;image-rendering:pixelated}
+#screen_container:after{content:"";position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(rgba(0,0,0,0) 0 2px,rgba(0,0,0,.18) 2px 3px)}
+#status{position:absolute;left:8px;top:6px;color:#7f7;font:12px monospace;pointer-events:none;text-shadow:1px 1px 0 #000}
+#help{background:#c0c0c0;border-top:2px solid #fff;font-size:12px;padding:3px 8px;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+#kb{display:none;background:#c0c0c0;padding:4px;border-top:2px solid #fff}
+#kb.on{display:block}
+#kb .row{display:flex;gap:3px;justify-content:center;margin:2px 0}
+#kb button{flex:1;max-width:64px;min-height:36px;font:bold 13px Tahoma,sans-serif;background:#c0c0c0;border:2px solid;border-color:#fff #404040 #404040 #fff;padding:0}
+#kb button:active{border-color:#404040 #fff #fff #404040}
+#own{position:absolute;inset:0;background:rgba(0,0,0,.55);display:none;align-items:center;justify-content:center;z-index:5;padding:10px}
+#own.on{display:flex}
+#own .win{max-width:440px;width:100%}
+</style></head><body>
+<div id="tools">
+ <button class="btn" id="reset" title="Reboot (Ctrl+Alt+Del)">⟳ Reset</button>
+ <label>Boot: <select id="boot"><option value="freedos">FreeDOS floppy + games disk C:</option><option value="own">My own disk image</option></select></label>
+ <button class="btn" id="ownbtn">📂 Load my own disk image…</button>
+ <button class="btn" id="kbbtn">⌨ Keyboard</button>
+ <button class="btn" id="keen">🚀 Keen</button>
+ <button class="btn" id="wolf">🔫 Wolf3D</button>
+ <span id="src" style="font-size:12px"></span>
+</div>
+<div id="crt"><div id="bezel"><div id="screen_container"><div style="white-space:pre;font:14px monospace;line-height:14px"></div><canvas style="display:none"></canvas></div></div><div id="status">Starting emulator…</div>
+ <div id="own"><div class="win"><div class="title"><span>📂 Load my own disk image</span><a href="#" id="ownx">✕</a></div><div class="body" style="align-items:stretch">
+  <p class="help" style="text-align:left">Pick a disk image from <b>this device</b> (for example a Windows 98 image you legally own). It stays in your browser — it is <b>never uploaded</b>, saved or added to this website.</p>
+  <p class="help" style="text-align:left">Insert as: <select id="drive" style="font:inherit"><option value="auto">Auto (floppy if ≤ 2.88 MB)</option><option value="fda">Floppy A:</option><option value="hda">Hard disk C:</option><option value="cdrom">CD-ROM</option></select></p>
+  <p class="help" style="text-align:left"><input type="file" id="file" accept=".img,.ima,.iso,.bin,.vfd,.flp,.hdd"></p>
+  <p class="help" style="text-align:left" id="ownmsg"></p>
+ </div></div></div>
+</div>
+<div id="kb"></div>
+<div id="help"><span>Tap/click the screen first so keys go to the PC. Type <b>C:</b> then <b>CD KEEN</b> / <b>KEEN1</b>, or <b>CD WOLF</b> / <b>WOLF3D</b>.</span><a href="v86/NOTICE.txt">licenses</a></div>
+<script src="https://cdn.jsdelivr.net/npm/v86@0.5.494/build/libv86.js"></script>
+<script src="v86/games-disk-builder.js"></script>
+<script>
+(function(){
+var emu=null,status=document.getElementById('status'),cont=document.getElementById('screen_container');
+var own=null; // {buffer, drive, name}
+function setStatus(t){status.textContent=t||'';status.style.display=t?'block':'none'}
+function fit(){
+ var crt=document.getElementById('crt'),aw=crt.clientWidth-28,ah=crt.clientHeight-28;
+ var canv=[].slice.call(cont.querySelectorAll('canvas')).filter(function(c){return getComputedStyle(c).display!=='none'})[0];
+ var aspect=4/3; if(canv&&canv.width&&canv.height)aspect=canv.width/canv.height;
+ var w=Math.min(aw,ah*aspect),h=w/aspect;
+ cont.style.width=Math.floor(w)+'px';cont.style.height=Math.floor(h)+'px';
+ var txt=cont.querySelector('div');
+ if(txt){var fs=Math.max(4,w/80);txt.style.fontSize=fs+'px';txt.style.lineHeight=fs+'px'}
+ if(canv){canv.style.width=Math.floor(w)+'px';canv.style.height=Math.floor(h)+'px'}
+}
+window.addEventListener('resize',fit);
+// Pinned upstream builds served by jsDelivr (CORS ok): v86 0.5.494 from npm; SeaBIOS/VGABIOS and the FreeDOS
+// boot floppy from the copy/v86 and copy/images GitHub repos. The games disk C: is assembled in the browser from the Keen/Wolf bundles in retro-pc/dos/.
+var CDN={lib:'https://cdn.jsdelivr.net/npm/v86@0.5.494/build/',bios:'https://cdn.jsdelivr.net/gh/copy/v86@master/bios/',fd:'https://cdn.jsdelivr.net/gh/copy/images/freedos722.img'};
+var gamesHD=null;
+function loadGamesHD(){
+ if(gamesHD)return Promise.resolve(gamesHD);
+ // The games disk C: is assembled here from the Keen/Wolf shareware bundles already in retro-pc/dos/ (no separate disk image in the repo).
+ return window.RPGamesDisk.build(new URL('./',location.href).href).then(function(b){gamesHD=b;return b});
+}
+function boot(){
+ setStatus('Starting emulator…');
+ var start=function(){
+  loadGamesHD().then(function(hd){
+  var o={wasm_path:CDN.lib+'v86.wasm',memory_size:64*1024*1024,vga_memory_size:8*1024*1024,screen_container:cont,
+   bios:{url:CDN.bios+'seabios.bin'},vga_bios:{url:CDN.bios+'vgabios.bin'},autostart:true};
+  var mode=document.getElementById('boot').value;
+  if(mode==='own'&&own){
+   if(own.drive==='fda')o.fda={buffer:own.buffer};else if(own.drive==='cdrom')o.cdrom={buffer:own.buffer};else o.hda={buffer:own.buffer};
+   document.getElementById('src').textContent='Booting your image: '+own.name+' ('+own.drive+')';
+  }else{
+   o.fda={url:CDN.fd};o.hda={buffer:hd};
+   document.getElementById('src').textContent='FreeDOS (GPL) · games on C:';
+  }
+  emu=window.emulator=new V86(o);
+  emu.add_listener('emulator-ready',function(){setStatus('');fit()});
+  emu.add_listener('screen-set-mode',function(){setTimeout(fit,50)});
+  setTimeout(fit,500);
+  }).catch(function(e){setStatus('Could not load the games disk: '+e.message)});
+ };
+ if(emu){var old=emu;emu=null;Promise.resolve().then(function(){return old.destroy()}).catch(function(){}).then(start)}else start();
+}
+function typeCmd(s){if(!emu)return;emu.keyboard_send_text(s).then(function(){return emu.keyboard_send_scancodes([0x1C,0x9C])})}
+document.getElementById('reset').onclick=function(){boot()};
+document.getElementById('boot').onchange=function(){if(this.value==='own'&&!own){showOwn();return}boot()};
+document.getElementById('keen').onclick=function(){typeCmd('C:');setTimeout(function(){typeCmd('CD \\KEEN')},400);setTimeout(function(){typeCmd('KEEN1')},900)};
+document.getElementById('wolf').onclick=function(){typeCmd('C:');setTimeout(function(){typeCmd('CD \\WOLF')},400);setTimeout(function(){typeCmd('WOLF3D')},900)};
+// own image dialog
+function showOwn(){document.getElementById('own').classList.add('on')}
+document.getElementById('ownbtn').onclick=showOwn;
+document.getElementById('ownx').onclick=function(e){e.preventDefault();document.getElementById('own').classList.remove('on');if(!own)document.getElementById('boot').value='freedos'};
+document.getElementById('file').onchange=function(){
+ var f=this.files[0];if(!f)return;var msg=document.getElementById('ownmsg');msg.textContent='Reading '+f.name+'…';
+ var r=new FileReader();r.onload=function(){
+  var d=document.getElementById('drive').value;if(d==='auto')d=f.size<=2949120?'fda':'hda';
+  own={buffer:r.result,drive:d,name:f.name};msg.textContent='Loaded '+f.name+' ('+Math.round(f.size/1024)+' KB) as '+d+'. Rebooting…';
+  document.getElementById('boot').value='own';setTimeout(function(){document.getElementById('own').classList.remove('on');boot()},600)};
+ r.onerror=function(){msg.textContent='Could not read that file.'};r.readAsArrayBuffer(f)};
+// on-screen keyboard (phones / touch)
+var SC={Esc:[0x01,0x81],'1':[2,0x82],'2':[3,0x83],'3':[4,0x84],'4':[5,0x85],'5':[6,0x86],'6':[7,0x87],'7':[8,0x88],'8':[9,0x89],'9':[0x0A,0x8A],'0':[0x0B,0x8B],
+ Tab:[0x0F,0x8F],Enter:[0x1C,0x9C],Bksp:[0x0E,0x8E],Space:[0x39,0xB9],Ctrl:[0x1D,0x9D],Alt:[0x38,0xB8],Shift:[0x2A,0xAA],
+ '↑':[0xE0,0x48,0xE0,0xC8],'↓':[0xE0,0x50,0xE0,0xD0],'←':[0xE0,0x4B,0xE0,0xCB],'→':[0xE0,0x4D,0xE0,0xD1],
+ ':':null,'\\':[0x2B,0xAB],'-':[0x0C,0x8C],'.':[0x34,0xB4],'Y':null,'N':null};
+'QWERTYUIOPASDFGHJKLZXCVBNM'.split('').forEach(function(ch,i){});
+var LET={Q:0x10,W:0x11,E:0x12,R:0x13,T:0x14,Y:0x15,U:0x16,I:0x17,O:0x18,P:0x19,A:0x1E,S:0x1F,D:0x20,F:0x21,G:0x22,H:0x23,J:0x24,K:0x25,L:0x26,Z:0x2C,X:0x2D,C:0x2E,V:0x2F,B:0x30,N:0x31,M:0x32};
+Object.keys(LET).forEach(function(k){SC[k]=[LET[k],LET[k]|0x80]});
+var rows=[['Esc','1','2','3','4','5','6','7','8','9','0','Bksp'],['Q','W','E','R','T','Y','U','I','O','P'],['A','S','D','F','G','H','J','K','L','Enter'],['Shift','Z','X','C','V','B','N','M',':','\\'],['Ctrl','Alt','Space','←','↑','↓','→','Tab']];
+var kb=document.getElementById('kb'),shift=false;
+rows.forEach(function(r){var row=document.createElement('div');row.className='row';r.forEach(function(k){var b=document.createElement('button');b.textContent=k;b.dataset.k=k;
+ b.addEventListener('pointerdown',function(e){e.preventDefault();if(!emu)return;
+  if(k==='Shift'){shift=!shift;b.style.outline=shift?'2px solid #000080':'';return}
+  if(k===':'){emu.keyboard_send_text(':');return}
+  var c=SC[k];if(!c)return;var down=c.filter(function(v,i){return c.length===2?i===0:(i<2)}),up=c.slice(down.length);
+  if(shift&&LET[k]){emu.keyboard_send_scancodes([0x2A].concat(down).concat(up).concat([0xAA]))}else emu.keyboard_send_scancodes(down.concat(up));
+  if(shift){shift=false;kb.querySelector('[data-k=Shift]').style.outline=''}});
+ row.appendChild(b)});kb.appendChild(row)});
+document.getElementById('kbbtn').onclick=function(){kb.classList.toggle('on');setTimeout(fit,50)};
+if(matchMedia('(pointer:coarse)').matches)kb.classList.add('on');
+boot();
+})();
+</script></body></html>

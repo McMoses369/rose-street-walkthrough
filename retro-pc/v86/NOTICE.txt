@@ -1,0 +1,42 @@
+FreeDOS PC (v86) - third-party components and licenses
+=====================================================
+
+v86 - x86 PC emulator in JavaScript/WebAssembly
+  Files: not stored in this repo - loaded at run time from the pinned jsDelivr build
+         https://cdn.jsdelivr.net/npm/v86@0.5.494/build/libv86.js and .../build/v86.wasm
+  Source: https://github.com/copy/v86 (npm package "v86" 0.5.494)
+  License: BSD-2-Clause - full text in v86/LICENSE-v86.txt
+
+SeaBIOS and VGA BIOS (used by v86 as the PC BIOS)
+  Files: not stored in this repo - loaded at run time from
+         https://cdn.jsdelivr.net/gh/copy/v86@master/bios/seabios.bin and .../vgabios.bin
+  Source: https://github.com/copy/v86/tree/master/bios (SeaBIOS: https://www.seabios.org/)
+  License: GNU Lesser General Public License v3 - full text in v86/bios/COPYING.LESSER
+
+FreeDOS boot floppy
+  File: not stored in this repo - loaded at run time from
+        https://cdn.jsdelivr.net/gh/copy/images/freedos722.img (the FreeDOS "Ripcord" boot disk distributed by the
+        v86 project, unmodified; SHA-256 8ecc7604d4c17c16e136d219a92e64747196d9ae044690e90be9ca0468b1ff12)
+  FreeDOS is free software under the GNU General Public License. FreeDOS source code is published at
+  https://www.freedos.org/download/ . The floppy's own README says a source archive is provided with
+  the disk; the complete corresponding source for the FreeDOS programs on it can be obtained from the
+  FreeDOS project download page above.
+  It also contains small demo games from the v86 project (GAMES\TETRIS.COM, SNAKE.EXE, INVADERS.COM,
+  MINESWEEPER, ROGUE) - see the v86 project repository for their origin.
+
+Games hard disk C:
+  Not stored as an image: v86/games-disk-builder.js (original code, MIT) assembles a FAT12 hard-disk image in the browser
+  from retro-pc/dos/keen.js, retro-pc/dos/wolf.js and the vendor texts. It contains ONLY:
+   C:\KEEN\  Commander Keen 1 "Marooned on Mars" shareware (Episode 1), unmodified, from
+             retro-pc/dos/keen.js; license/vendor text: retro-pc/dos/KEEN1-VENDOR.DOC.txt
+   C:\WOLF\  Wolfenstein 3D shareware (Episode 1, v1.4), unmodified, from retro-pc/dos/wolf.js;
+             license/vendor text: retro-pc/dos/WOLF3D-VENDOR.DOC.txt
+  No Microsoft files, disk images or operating systems are included anywhere in this repository.
+
+"Load my own disk image"
+  Lets you boot a disk image from your own device through the browser's file picker. The file is read
+  only in your browser: it is never uploaded, stored or added to this website.
+
+Written offer / source: the FreeDOS programs on the boot floppy are GPL-licensed; their complete corresponding
+source is available from the FreeDOS project at https://www.freedos.org/download/ and from
+https://github.com/FDOS . SeaBIOS source: https://www.seabios.org/ (LGPL-3.0, text in v86/bios/COPYING.LESSER).

@@ -1,0 +1,378 @@
+/* Rose Street retro desktop - original code (MIT).
+   A classic late-90s-style desktop: short DOS boot (memory count + AUTOEXEC.BAT), teal desktop,
+   desktop icons, Start button + menu, taskbar with clock, draggable/maximizable windows.
+   No Microsoft logos, sounds or files - all drawing and code here is original.
+   Shared by retro-pc/index.html (standalone page) and js/retro-pc.js (Papa's PC inside the 3D house). */
+(function () {
+  'use strict';
+  var CSS = [
+    '.rd{position:relative;width:100%;height:100%;overflow:hidden;background:#008080;color:#000;font:11px "MS Sans Serif",Tahoma,"Segoe UI",Verdana,sans-serif;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;touch-action:none}',
+    '.rd *{box-sizing:border-box}',
+    '.rd-icons{position:absolute;left:4px;top:4px;bottom:34px;display:grid;grid-auto-flow:column;grid-template-rows:repeat(auto-fill,76px);grid-auto-columns:80px;gap:2px 4px;align-content:start;z-index:1}',
+    '.rd-ico{width:80px;height:76px;overflow:hidden;padding:3px 2px;display:flex;flex-direction:column;align-items:center;gap:2px;cursor:default;text-align:center;border:1px dotted transparent}',
+    '.rd-ico .g{width:32px;height:32px;display:flex;align-items:center;justify-content:center;font-size:26px;line-height:1;filter:drop-shadow(1px 1px 0 rgba(0,0,0,.5))}',
+    '.rd-ico .t{color:#fff;padding:1px 2px;line-height:1.15;text-shadow:1px 1px 1px #000;word-break:break-word}',
+    '.rd-ico.sel{border-color:#fff}.rd-ico.sel .t{background:#000080}',
+    '.rd-ico.sel .g{opacity:.75}',
+    '.rd-task{position:absolute;left:0;right:0;bottom:0;height:30px;background:#c0c0c0;border-top:1px solid #fff;box-shadow:inset 0 1px 0 #dfdfdf;display:flex;align-items:center;gap:3px;padding:2px 3px;z-index:9000}',
+    '.rd-btn{background:#c0c0c0;border:2px solid;border-color:#fff #404040 #404040 #fff;box-shadow:1px 1px 0 #000;font:inherit;color:#000;cursor:default;padding:0 6px}',
+    '.rd-btn:active,.rd-btn.on{border-color:#404040 #fff #fff #404040;box-shadow:none;padding:1px 5px 0 7px}',
+    '.rd-start{height:24px;font-weight:bold;display:flex;align-items:center;gap:4px;padding:0 7px}',
+    '.rd-start .lg{display:inline-grid;grid-template-columns:1fr 1fr;gap:1px;width:15px;height:15px;transform:skewY(-8deg)}',
+    '.rd-start .lg i{display:block}.rd-start .lg i:nth-child(1){background:#c00}.rd-start .lg i:nth-child(2){background:#e0a000}.rd-start .lg i:nth-child(3){background:#008000}.rd-start .lg i:nth-child(4){background:#0040c0}',
+    '.rd-tasks{flex:1;display:flex;gap:3px;overflow:hidden;min-width:0}',
+    '.rd-tb{height:24px;min-width:0;flex:0 1 150px;display:flex;align-items:center;gap:4px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font:inherit}',
+    '.rd-tb.on{background:#e0e0e0;font-weight:bold}',
+    '.rd-tray{height:24px;display:flex;align-items:center;padding:0 8px;border:1px solid;border-color:#808080 #fff #fff #808080;white-space:nowrap}',
+    '.rd-menu{position:absolute;bottom:30px;left:2px;background:#c0c0c0;border:2px solid;border-color:#fff #404040 #404040 #fff;box-shadow:1px 1px 0 #000;display:none;z-index:9500;padding:2px;min-width:190px}',
+    '.rd-menu.open{display:flex}',
+    '.rd-menu .side{width:22px;background:linear-gradient(#000080,#1084d0);color:#fff;writing-mode:vertical-rl;transform:rotate(180deg);text-align:left;padding:6px 2px;font-weight:bold;letter-spacing:1px}',
+    '.rd-menu .items{flex:1}',
+    '.rd-mi{display:flex;align-items:center;gap:8px;padding:5px 18px 5px 8px;white-space:nowrap;position:relative}',
+    '.rd-mi:hover,.rd-mi.hov{background:#000080;color:#fff}',
+    '.rd-mi .g{width:22px;text-align:center;font-size:18px}',
+    '.rd-mi.sep{border-top:1px solid #808080;border-bottom:1px solid #fff;height:0;padding:0;margin:3px 2px}',
+    '.rd-mi .arr{margin-left:auto;padding-left:12px}',
+    '.rd-sub{position:absolute;left:100%;bottom:-4px;background:#c0c0c0;color:#000;border:2px solid;border-color:#fff #404040 #404040 #fff;box-shadow:1px 1px 0 #000;display:none;padding:2px;min-width:180px}',
+    '.rd-mi.open>.rd-sub{display:block}',
+    '.rd-win{position:absolute;background:#c0c0c0;border:2px solid;border-color:#dfdfdf #000 #000 #dfdfdf;box-shadow:inset 1px 1px 0 #fff,inset -1px -1px 0 #808080,2px 2px 0 rgba(0,0,0,.35);display:flex;flex-direction:column;min-width:120px;min-height:60px}',
+    '.rd-win.min{display:none}',
+    '.rd-tt{height:20px;margin:2px;background:linear-gradient(90deg,#000080,#1084d0);color:#fff;font-weight:bold;display:flex;align-items:center;gap:4px;padding:0 2px 0 4px;cursor:default;touch-action:none}',
+    '.rd-win.inactive .rd-tt{background:linear-gradient(90deg,#808080,#b5b5b5)}',
+    '.rd-tt .g{font-size:13px}.rd-tt .n{flex:1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}',
+    '.rd-wb{width:18px;height:16px;padding:0;font:bold 10px Arial,sans-serif;line-height:12px;display:flex;align-items:center;justify-content:center;box-shadow:none}',
+    '.rd-wb.x{margin-left:2px}',
+    '.rd-body{flex:1;position:relative;margin:0 3px 3px;overflow:hidden;background:#c0c0c0}',
+    '.rd-body iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:#008080}',
+    '.rd-cover{position:absolute;inset:0;z-index:50;display:none}',
+    '.rd-win.moving .rd-cover{display:block}',
+    '.rd-boot{position:absolute;inset:0;background:#000;color:#c8c8c8;font:14px/1.35 "Courier New",Courier,monospace;padding:10px 12px;z-index:9800;white-space:pre-wrap;overflow:hidden;cursor:pointer}',
+    '.rd-boot .cur{animation:rdblink 1s steps(1) infinite}@keyframes rdblink{50%{opacity:0}}',
+    '.rd-boot .skip{position:absolute;right:8px;bottom:6px;color:#777;font-size:11px}',
+    '.rd-splash{position:absolute;inset:0;z-index:9700;background:#0a3d3d;display:none;align-items:center;justify-content:center}',
+    '.rd-splash.on{display:flex}',
+    '.rd-splash .box{background:#c0c0c0;border:2px solid;border-color:#fff #000 #000 #fff;padding:18px 26px;text-align:center;min-width:60%}',
+    '.rd-splash .bar{height:14px;border:1px solid;border-color:#808080 #fff #fff #808080;margin-top:12px;overflow:hidden}',
+    '.rd-splash .bar i{display:block;height:100%;width:0;background:repeating-linear-gradient(90deg,#000080 0 14px,transparent 14px 17px)}',
+    '.rd-off{position:absolute;inset:0;background:#000;color:#e08020;font:16px/1.4 "Courier New",monospace;display:none;align-items:center;justify-content:center;text-align:center;z-index:9900;padding:20px}',
+    '.rd-off.on{display:flex}',
+    '.rd-dlg{padding:12px;display:flex;flex-direction:column;gap:10px;height:100%;overflow:auto}',
+    '.rd-dlg .row{display:flex;gap:6px;flex-wrap:wrap;align-items:center}',
+    '.rd-in{flex:1;min-width:80px;font:inherit;padding:3px 4px;border:2px solid;border-color:#808080 #fff #fff #808080;background:#fff}',
+    '.rd-inset{border:2px solid;border-color:#808080 #fff #fff #808080;background:#fff;position:relative;flex:1;min-height:80px}',
+    '.rd-inset iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:#fff}',
+    '.rd-list{background:#fff;border:2px solid;border-color:#808080 #fff #fff #808080;overflow:auto;flex:1}',
+    '.rd-list div{padding:5px 6px;border-bottom:1px solid #ddd;cursor:default}',
+    '.rd-list div:hover{background:#000080;color:#fff}',
+    '.rd.compact .rd-icons{grid-template-rows:repeat(auto-fill,70px);grid-auto-columns:72px}.rd.compact .rd-ico{width:72px;height:70px}.rd.compact .rd-mi{padding:7px 16px 7px 8px}'
+  ].join('\n');
+
+  function h(tag, cls, html) { var e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; }
+  function on(e, t, f, o) { e.addEventListener(t, f, o); return e; }
+
+  var APPS = [
+    { id: 'blocks', name: 'Block Drop', glyph: '🧱', url: 'games/blocks.html', group: 'games' },
+    { id: 'solitaire', name: 'Solitaire', glyph: '🃏', url: 'games/solitaire.html', group: 'games' },
+    { id: 'mines', name: 'Mines', glyph: '💣', url: 'games/mines.html', group: 'games' },
+    { id: 'skifree', name: 'SkiFree', glyph: '⛷️', url: 'skifree.html', group: 'games' },
+    { id: 'snake', name: 'Snake', glyph: '🐍', url: 'games/snake.html', group: 'games' },
+    { id: 'breakout', name: 'Breakout', glyph: '🏓', url: 'games/breakout.html', group: 'games' },
+    { id: 'pinball', name: 'Pinball', glyph: '🎯', url: 'games/pinball.html', group: 'games' },
+    { id: 'bowling', name: 'Bowling', glyph: '🎳', url: 'games/bowling.html', group: 'games' },
+    { id: 'invaders', name: 'Space Raiders', glyph: '👾', url: 'games/invaders.html', group: 'games' },
+    { id: 'keen', name: 'Commander Keen', glyph: '🚀', url: 'dos.html?g=keen', group: 'games' },
+    { id: 'wolf', name: 'Wolfenstein 3D', glyph: '🔫', url: 'dos.html?g=wolf', group: 'games' },
+    { id: 'freedos', name: 'FreeDOS PC (v86)', glyph: '🖥️', url: 'v86.html', group: 'dos' },
+    { id: 'dosgames', name: 'DOS Games (js-dos)', glyph: '🕹️', app: 'dosgames', group: 'dos' },
+    { id: 'mine', name: 'My Programs', glyph: '💾', app: 'mine', group: 'dos' },
+    { id: 'ss', name: 'Screensavers', glyph: '🌌', app: 'ss', group: 'tools' },
+    { id: 'web', name: 'Web Browser', glyph: '🌐', app: 'browser', group: 'net' },
+    { id: 'wayback', name: 'Wayback Machine', glyph: '🕰️', app: 'wayback', group: 'net' },
+    { id: 'credits', name: 'Credits & Licenses', glyph: '📄', url: 'credits.html', group: 'tools' }
+  ];
+
+  function mount(container, opts) {
+    opts = opts || {};
+    var base = opts.base || './'; if (!/\/$/.test(base)) base += '/';
+    var mobile = !!opts.mobile;
+    if (!document.getElementById('rd-css')) { var st = h('style'); st.id = 'rd-css'; st.textContent = CSS; document.head.appendChild(st); }
+    var root = h('div', 'rd'); root.setAttribute('tabindex', '-1'); container.appendChild(root);
+    var state = { wins: [], z: 10, booted: false, off: false, menuOpen: false, timers: [] };
+    var api = {};
+
+    // ------------------------------------------------------------ desktop icons
+    var icons = h('div', 'rd-icons'); root.appendChild(icons);
+    APPS.forEach(function (a) {
+      var ic = h('div', 'rd-ico', '<div class="g">' + a.glyph + '</div><div class="t">' + a.name + '</div>');
+      ic.dataset.app = a.id; ic.title = a.name;
+      var lastTap = 0;
+      on(ic, 'pointerdown', function (e) {
+        e.stopPropagation();
+        icons.querySelectorAll('.rd-ico').forEach(function (o) { o.classList.remove('sel'); }); ic.classList.add('sel');
+        var now = performance.now();
+        if (mobile || now - lastTap < 450) { lastTap = 0; launch(a.id); } else lastTap = now;
+      });
+      icons.appendChild(ic);
+    });
+    on(root, 'pointerdown', function (e) { if (e.target === root || e.target === icons) { icons.querySelectorAll('.sel').forEach(function (o) { o.classList.remove('sel'); }); closeMenu(); } });
+
+    // ------------------------------------------------------------ taskbar
+    var task = h('div', 'rd-task'); root.appendChild(task);
+    var startBtn = h('button', 'rd-btn rd-start', '<span class="lg"><i></i><i></i><i></i><i></i></span><span>Start</span>');
+    var tasks = h('div', 'rd-tasks'); var tray = h('div', 'rd-tray');
+    task.append(startBtn, tasks, tray);
+    function clock() { var d = new Date(); tray.textContent = d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }); }
+    clock(); state.timers.push(setInterval(clock, 10000));
+
+    // ------------------------------------------------------------ start menu
+    var menu = h('div', 'rd-menu'); root.appendChild(menu);
+    menu.appendChild(h('div', 'side', 'Rose Street 98'));
+    var items = h('div', 'items'); menu.appendChild(items);
+    function mi(glyph, label, fn, sub) {
+      var m = h('div', 'rd-mi', '<span class="g">' + glyph + '</span><span>' + label + '</span>' + (sub ? '<span class="arr">▶</span>' : ''));
+      if (sub) {
+        var s = h('div', 'rd-sub'); m.appendChild(s);
+        sub.forEach(function (a) { var x = h('div', 'rd-mi', '<span class="g">' + a.glyph + '</span><span>' + a.name + '</span>'); on(x, 'click', function (e) { e.stopPropagation(); closeMenu(); launch(a.id); }); s.appendChild(x); });
+        on(m, 'click', function (e) { e.stopPropagation(); items.querySelectorAll('.open').forEach(function (o) { if (o !== m) o.classList.remove('open'); }); m.classList.toggle('open'); });
+      } else on(m, 'click', function (e) { e.stopPropagation(); closeMenu(); fn && fn(); });
+      items.appendChild(m); return m;
+    }
+    var byGroup = function (g) { return APPS.filter(function (a) { return a.group === g; }); };
+    mi('🎮', 'Games', null, byGroup('games'));
+    mi('🖥️', 'DOS & Emulators', null, byGroup('dos'));
+    mi('🌐', 'Internet', null, byGroup('net'));
+    mi('🌌', 'Screensavers', null, byGroup('tools').filter(function (a) { return a.id === 'ss'; }));
+    items.appendChild(h('div', 'rd-mi sep'));
+    mi('📄', 'Credits & Licenses', function () { launch('credits'); });
+    items.appendChild(h('div', 'rd-mi sep'));
+    mi('🔌', 'Shut Down...', function () { shutdown(); });
+    function openMenu() { menu.classList.add('open'); startBtn.classList.add('on'); state.menuOpen = true; }
+    function closeMenu() { menu.classList.remove('open'); startBtn.classList.remove('on'); state.menuOpen = false; items.querySelectorAll('.open').forEach(function (o) { o.classList.remove('open'); }); }
+    on(startBtn, 'click', function (e) { e.stopPropagation(); state.menuOpen ? closeMenu() : openMenu(); });
+
+    // ------------------------------------------------------------ windows
+    function focusWin(w) {
+      state.wins.forEach(function (o) { o.el.classList.add('inactive'); o.tb.classList.remove('on'); });
+      w.el.classList.remove('inactive'); w.el.classList.remove('min'); w.tb.classList.add('on'); w.el.style.zIndex = ++state.z;
+      state.active = w;
+    }
+    function openWindow(o) {
+      var ex = state.wins.filter(function (w) { return w.id === o.id; })[0];
+      if (ex) { focusWin(ex); return ex; }
+      var W = root.clientWidth, H = root.clientHeight - 30;
+      var n = state.wins.length;
+      var ww = Math.min(o.w || Math.round(W * 0.78), W - 8), wh = Math.min(o.h || Math.round(H * 0.86), H - 8);
+      var left = Math.max(2, Math.min(W - ww - 2, Math.round((W - ww) / 2) + (n % 5) * 14 - 20));
+      var top = Math.max(2, Math.min(H - wh - 2, 8 + (n % 5) * 14));
+      var el = h('div', 'rd-win'); el.style.cssText = 'left:' + left + 'px;top:' + top + 'px;width:' + ww + 'px;height:' + wh + 'px';
+      var tt = h('div', 'rd-tt', '<span class="g">' + (o.glyph || '🗔') + '</span><span class="n">' + o.title + '</span>');
+      var bMin = h('button', 'rd-btn rd-wb', '▁'), bMax = h('button', 'rd-btn rd-wb', '🗖'), bX = h('button', 'rd-btn rd-wb x', '✕');
+      bMin.title = 'Minimize'; bMax.title = 'Maximize'; bX.title = 'Close';
+      tt.append(bMin, bMax, bX);
+      var body = h('div', 'rd-body'); var cover = h('div', 'rd-cover'); body.appendChild(cover);
+      el.append(tt, body); root.appendChild(el);
+      var tb = h('button', 'rd-btn rd-tb', '<span>' + (o.glyph || '') + '</span><span style="overflow:hidden;text-overflow:ellipsis">' + o.title + '</span>');
+      tasks.appendChild(tb);
+      var w = { id: o.id, el: el, body: body, tb: tb, max: false, prev: null };
+      state.wins.push(w);
+      if (o.url) { var f = h('iframe'); f.src = o.url + (/dos\.html/.test(o.url) ? '&auto=1' : ''); f.setAttribute('allow', 'autoplay; fullscreen; gamepad; encrypted-media'); f.setAttribute('referrerpolicy', 'no-referrer');
+        on(f, 'load', function () { try { f.contentDocument.querySelectorAll('.title a').forEach(function (a) { if (/Desktop/.test(a.textContent)) a.style.display = 'none'; }); } catch (e) {} });
+        body.insertBefore(f, cover); w.iframe = f; }
+      if (o.build) o.build(body, w);
+      on(el, 'pointerdown', function () { if (state.active !== w) focusWin(w); }, true);
+      on(tb, 'click', function () { if (el.classList.contains('min')) focusWin(w); else if (state.active === w) { el.classList.add('min'); tb.classList.remove('on'); state.active = null; } else focusWin(w); });
+      on(bMin, 'click', function (e) { e.stopPropagation(); el.classList.add('min'); tb.classList.remove('on'); if (state.active === w) state.active = null; });
+      function toggleMax() { if (!w.max) { w.prev = el.style.cssText; el.style.left = '0px'; el.style.top = '0px'; el.style.width = root.clientWidth + 'px'; el.style.height = (root.clientHeight - 30) + 'px'; w.max = true; bMax.textContent = '🗗'; } else { el.style.cssText = w.prev; w.max = false; bMax.textContent = '🗖'; } }
+      on(bMax, 'click', function (e) { e.stopPropagation(); toggleMax(); });
+      on(tt, 'dblclick', toggleMax);
+      on(bX, 'click', function (e) { e.stopPropagation(); closeWin(w); });
+      if (mobile && W < 700) toggleMax();   // phones: open maximized so games have room
+      // dragging (pointer events, mapped into the desktop's own coordinate space even when it is projected in 3D)
+      var dg = null;
+      on(tt, 'pointerdown', function (e) {
+        if (e.target.closest('.rd-wb') || w.max) return;
+        var r = root.getBoundingClientRect(), s = root.offsetWidth / r.width || 1;
+        dg = { x: e.clientX, y: e.clientY, l: el.offsetLeft, t: el.offsetTop, s: s };
+        el.classList.add('moving'); try { tt.setPointerCapture(e.pointerId); } catch (er) {}
+      });
+      on(tt, 'pointermove', function (e) { if (!dg) return; var nl = dg.l + (e.clientX - dg.x) * dg.s, nt = dg.t + (e.clientY - dg.y) * dg.s;
+        nl = Math.max(-el.offsetWidth + 40, Math.min(root.clientWidth - 40, nl)); nt = Math.max(0, Math.min(root.clientHeight - 30 - 20, nt));
+        el.style.left = nl + 'px'; el.style.top = nt + 'px'; });
+      var end = function () { dg = null; el.classList.remove('moving'); };
+      on(tt, 'pointerup', end); on(tt, 'pointercancel', end);
+      focusWin(w);
+      return w;
+    }
+    function closeWin(w) {
+      if (w.onClose) try { w.onClose(); } catch (e) {}
+      w.el.remove(); w.tb.remove(); state.wins = state.wins.filter(function (o) { return o !== w; }); setTimeout(idleReset, 0);
+      var top = state.wins.filter(function (o) { return !o.el.classList.contains('min'); }).sort(function (a, b) { return (+b.el.style.zIndex) - (+a.el.style.zIndex); })[0];
+      if (top) focusWin(top); else state.active = null;
+    }
+
+    // ------------------------------------------------------------ built-in apps
+    var JSDOS = 'https://v8.js-dos.com/latest/'; var jsdosP = null;
+    function loadJsDos() {
+      if (window.Dos) return Promise.resolve(window.Dos);
+      if (jsdosP) return jsdosP;
+      jsdosP = new Promise(function (res, rej) { var l = h('link'); l.rel = 'stylesheet'; l.href = JSDOS + 'js-dos.css'; document.head.appendChild(l);
+        var s = h('script'); s.src = JSDOS + 'js-dos.js'; s.onload = function () { res(window.Dos); }; s.onerror = function () { jsdosP = null; rej(new Error('js-dos could not load (offline?)')); }; document.head.appendChild(s); });
+      return jsdosP;
+    }
+    function runDos(w, url, name, blob) {
+      w.body.querySelectorAll('iframe,.rd-dos').forEach(function (n) { n.remove(); });
+      var box = h('div', 'rd-dos', '<p style="color:#ccc;padding:20px;font-family:monospace">Loading DOS…</p>');
+      box.style.cssText = 'position:absolute;inset:0;background:#000'; w.body.insertBefore(box, w.body.firstChild);
+      loadJsDos().then(function (Dos) { box.innerHTML = ''; w.dos = Dos(box, { url: url, autoStart: true, kiosk: true, noCloud: true, mouseCapture: false, theme: 'dark' }); w.blob = blob ? url : null; })
+        .catch(function (e) { box.innerHTML = '<p style="color:#f88;padding:20px;font-family:monospace">' + e.message + '</p>'; });
+    }
+    function stopDosIn(w) { if (w.dos) { try { w.dos.stop && w.dos.stop(); } catch (e) {} if (w.blob) URL.revokeObjectURL(w.blob); w.dos = null; } }
+    function buildDosGames(body, w) {
+      var d = h('div', 'rd-dlg', '<div>Free to share: freeware and shareware episodes the authors allowed anyone to copy. They load from the js-dos service when you start them.</div><div class="rd-list" data-list><div>Loading list…</div></div>');
+      body.insertBefore(d, body.firstChild);
+      var list = d.querySelector('[data-list]');
+      fetch(opts.dosGamesUrl || (base + '../js/retro-pc-games.json')).then(function (r) { return r.json(); }).then(function (j) {
+        var games = j.games || []; list.innerHTML = '';
+        if (!games.length) list.innerHTML = '<div>No game list found.</div>';
+        games.forEach(function (g) { var r = h('div', '', '<b>' + g.name + '</b><br><span style="font-size:10px">' + (g.why || '') + '</span>'); r.dataset.g = g.name; on(r, 'click', function () { runDos(w, g.url, g.name); }); list.appendChild(r); });
+      }).catch(function () { list.innerHTML = '<div>No game list found.</div>'; });
+      w.onClose = function () { stopDosIn(w); };
+    }
+    function buildMine(body, w) {
+      var d = h('div', 'rd-dlg', '<div>Run your own DOS programs from this device. Nothing is uploaded — the file is opened only in this browser.</div>' +
+        '<div>Use a <b>.jsdos</b> bundle or a <b>.zip</b> of a DOS program.</div><div class="row"><button class="rd-btn" data-pick style="padding:6px 12px">💾 Open a program…</button></div>');
+      body.insertBefore(d, body.firstChild);
+      on(d.querySelector('[data-pick]'), 'click', function () { var i = h('input'); i.type = 'file'; i.accept = '.jsdos,.zip'; i.style.display = 'none'; document.body.appendChild(i);
+        on(i, 'change', function () { var f = i.files[0]; i.remove(); if (f) runDos(w, URL.createObjectURL(f), f.name, true); }); i.click(); });
+      w.onClose = function () { stopDosIn(w); };
+    }
+    function buildBrowser(way) {
+      return function (body) {
+        var years = [1996, 1997, 1998, 1999, 2000, 2001, 2003, 2005, 2008];
+        var d = h('div', 'rd-dlg'); d.style.gap = '6px';
+        d.innerHTML = '<div class="row">' + (way ? '<select class="rd-in" data-year style="flex:0 0 auto">' + years.map(function (y) { return '<option' + (y === 1998 ? ' selected' : '') + '>' + y + '</option>'; }).join('') + '</select>' : '') +
+          '<input class="rd-in" data-url value="' + (way ? 'yahoo.com' : '') + '" placeholder="' + (way ? 'a web address, e.g. espn.com' : 'type an address or paste a YouTube link') + '"><button class="rd-btn" data-go>Go</button><button class="rd-btn" data-tab title="Open in a new tab">↗</button></div>' +
+          '<div class="rd-inset"><iframe data-frame referrerpolicy="no-referrer" allow="autoplay; encrypted-media; fullscreen"></iframe></div>' +
+          '<div style="font-size:10px">If a page stays blank, that site doesn\'t allow being shown inside another page — press ↗ to open it in a new tab.</div>';
+        body.insertBefore(d, body.firstChild);
+        var inp = d.querySelector('[data-url]'), fr = d.querySelector('[data-frame]'), yr = d.querySelector('[data-year]');
+        function go() { var u = inp.value.trim(); if (!u) return; var yt = u.match(/(?:youtu\.be\/|v=|embed\/|shorts\/)([\w-]{11})/);
+          if (way) u = 'https://web.archive.org/web/' + yr.value + '0101000000/' + u.replace(/^https?:\/\//, '');
+          else if (yt) u = 'https://www.youtube-nocookie.com/embed/' + yt[1] + '?autoplay=1&playsinline=1';
+          else if (!/^https?:\/\//.test(u)) u = /\s/.test(u) || !/\./.test(u) ? 'https://duckduckgo.com/?q=' + encodeURIComponent(u) : 'https://' + u;
+          fr.src = u; fr.dataset.u = u; }
+        on(inp, 'keydown', function (e) { e.stopPropagation(); if (e.key === 'Enter') go(); }); on(inp, 'keyup', function (e) { e.stopPropagation(); });
+        on(d.querySelector('[data-go]'), 'click', go);
+        on(d.querySelector('[data-tab]'), 'click', function () { var u = fr.dataset.u || inp.value; if (u) window.open(u, '_blank', 'noopener'); });
+        if (way) go();
+      };
+    }
+    var ssMode = 'stars';
+    function buildSS(body) {
+      var d = h('div', 'rd-dlg', '<div><b>Screen Saver</b></div><div class="row" data-pick></div><div class="row"><button class="rd-btn" data-prev>Preview</button></div><div class="rd-inset" data-prevbox style="background:#000"><iframe data-ssf></iframe></div><div style="font-size:10px">Preview plays inside this window. "Full screen" covers the whole retro desktop.</div><div class="row"><button class="rd-btn" data-full>Full screen</button></div>');
+      body.insertBefore(d, body.firstChild);
+      var pick = d.querySelector('[data-pick]'), f = d.querySelector('[data-ssf]');
+      [['stars', '1 · Starfield'], ['mystify', '2 · Mystify Lines'], ['pipes', '3 · 3D Pipes']].forEach(function (o) {
+        var b = h('button', 'rd-btn', o[1]); b.dataset.m = o[0]; on(b, 'click', function () { ssMode = o[0]; paint(); preview(); }); pick.appendChild(b); });
+      function paint() { pick.querySelectorAll('button').forEach(function (b) { b.classList.toggle('on', b.dataset.m === ssMode); }); }
+      function preview() { f.src = base + 'screensaver.html?noidle&m=' + ssMode; }
+      on(d.querySelector('[data-prev]'), 'click', preview);
+      on(d.querySelector('[data-full]'), 'click', function () { startSaver(ssMode); });
+      paint(); preview();
+    }
+
+    // full-desktop screensaver overlay (inside this desktop only)
+    var saver = null;
+    function startSaver(mode) {
+      stopSaver();
+      saver = h('iframe'); saver.src = base + 'screensaver.html?noidle&m=' + (mode || ssMode); saver.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;border:0;z-index:9600;background:#000';
+      root.appendChild(saver);
+      setTimeout(function () { ['pointerdown', 'keydown'].forEach(function (n) { root.addEventListener(n, saverExit, true); }); }, 700);
+    }
+    function saverExit(e) { if (saver && e.target !== saver) { /* clicks land on the iframe; parent events also count */ } stopSaver(); }
+    function stopSaver() { if (saver) { saver.remove(); saver = null; } ['pointerdown', 'keydown'].forEach(function (n) { root.removeEventListener(n, saverExit, true); }); idleReset(); }
+    on(window, 'message', function (e) { if (e.data && e.data.rpScreensaverExit) stopSaver(); });
+    // idle: start chosen screensaver after 2 minutes without input (standalone page behaviour kept)
+    var idleT = 0;
+    function idleReset() { clearTimeout(idleT); if (saver || !state.booted || state.off || state.wins.length) return;   // no idle saver while a game window is open
+      var m = null; try { m = localStorage.getItem('rp_ss'); } catch (e) {}
+      if (m === 'off') return; idleT = setTimeout(function () { if (!document.hidden) startSaver(m || 'stars'); }, (opts.idleMs || 120000)); }
+    ['pointerdown', 'pointermove', 'keydown', 'touchstart', 'wheel'].forEach(function (n) { root.addEventListener(n, function () { if (!saver) idleReset(); }, { passive: true }); });
+
+    function launch(id) {
+      if (state.off) return;
+      if (saver) stopSaver();
+      var a = APPS.filter(function (x) { return x.id === id; })[0]; if (!a) return null;
+      closeMenu();
+      if (a.url) return openWindow({ id: a.id, title: a.name, glyph: a.glyph, url: base + a.url });
+      if (a.app === 'dosgames') return openWindow({ id: a.id, title: a.name, glyph: a.glyph, build: buildDosGames, w: 460, h: 320 });
+      if (a.app === 'mine') return openWindow({ id: a.id, title: a.name, glyph: a.glyph, build: buildMine, w: 420, h: 280 });
+      if (a.app === 'browser') return openWindow({ id: a.id, title: 'Web Browser', glyph: a.glyph, build: buildBrowser(false) });
+      if (a.app === 'wayback') return openWindow({ id: a.id, title: 'Wayback Machine — the old web', glyph: a.glyph, build: buildBrowser(true) });
+      if (a.app === 'ss') return openWindow({ id: a.id, title: 'Screensavers', glyph: a.glyph, build: buildSS, w: 440, h: 360 });
+      return null;
+    }
+
+    // ------------------------------------------------------------ boot sequence
+    var boot = h('div', 'rd-boot'); root.appendChild(boot);
+    var splash = h('div', 'rd-splash', '<div class="box"><div style="font-size:22px;font-weight:bold;letter-spacing:1px">Rose Street <span style="font-weight:normal">98</span></div><div style="font-size:11px;margin-top:4px">Starting retro desktop…</div><div class="bar"><i></i></div></div>');
+    root.appendChild(splash);
+    var off = h('div', 'rd-off', '<div>It\'s now safe to turn off<br>your computer.<br><br><span style="color:#aaa;font-size:12px">(tap or click to start again)</span></div>'); root.appendChild(off);
+    on(off, 'click', function () { off.classList.remove('on'); state.off = false; api.boot(); });
+    var bootRun = 0;
+    function bootSeq() {
+      var my = ++bootRun; boot.style.display = 'block'; splash.classList.remove('on'); state.booted = false;
+      var lines = [];
+      boot.innerHTML = '';
+      var skip = h('div', 'skip', 'press a key or tap to skip'); boot.appendChild(skip);
+      var pre = h('span'); boot.insertBefore(pre, skip);
+      var cur = h('span', 'cur', '_'); boot.insertBefore(cur, skip);
+      function put(s) { pre.textContent += s; }
+      var steps = [
+        [0, 'Rose Street BIOS (C) 1998 Rose Street Software\n'],
+        [250, 'Main Processor : 486DX2-66\n'],
+        [450, 'Memory Test : '],
+      ];
+      function later(ms, fn) { state.timers.push(setTimeout(function () { if (my === bootRun) fn(); }, ms)); }
+      later(0, function () { put(steps[0][1]); });
+      later(250, function () { put(steps[1][1]); });
+      later(500, function () {
+        var n = 0, memBase = pre.textContent;
+        (function tick() { if (my !== bootRun) return; n += 40; pre.textContent = memBase + 'Memory Test : ' + n + 'K';
+          if (n < 640) state.timers.push(setTimeout(tick, 70)); else pre.textContent += ' OK\n\n'; })();
+      });
+      later(1750, function () { put('Detecting IDE drives ...\n'); });
+      later(2100, function () { put('  Primary Master : ROSE-ST HDD 540MB\n  Primary Slave  : CD-ROM 8X\n\nStarting Rose Street DOS...\n\nC:\\> Running AUTOEXEC.BAT ...\n'); });
+      later(2500, function () { put('PATH=C:\\DOS;C:\\WINDOWS\nSET TEMP=C:\\TEMP\nC:\\> WIN\n'); });
+      later(3100, function () { showSplash(); });
+    }
+    function showSplash() {
+      bootRun++; boot.style.display = 'none'; splash.classList.add('on');
+      var bar = splash.querySelector('.bar i'); bar.style.width = '0';
+      var t0 = performance.now();
+      (function step() { var p = Math.min(1, (performance.now() - t0) / 1400); bar.style.width = (p * 100) + '%'; if (p < 1 && splash.classList.contains('on')) requestAnimationFrame(step); else finishBoot(); })();
+    }
+    function finishBoot() { bootRun++; boot.style.display = 'none'; splash.classList.remove('on'); state.booted = true; idleReset(); if (opts.onDesktop) opts.onDesktop(); }
+    on(boot, 'pointerdown', function (e) { e.stopPropagation(); if (boot.style.display !== 'none') showSplash(); });
+    on(splash, 'pointerdown', function (e) { e.stopPropagation(); finishBoot(); });
+    function shutdown() {
+      closeMenu(); state.wins.slice().forEach(closeWin); stopSaver(); state.off = true; state.booted = false;
+      off.classList.add('on');
+    }
+
+    // ------------------------------------------------------------ sizing class
+    function resize() { root.classList.toggle('compact', root.clientWidth < 520); }
+    if (window.ResizeObserver) new ResizeObserver(resize).observe(root); on(window, 'resize', resize); resize();
+
+    api = {
+      root: root, launch: launch, boot: bootSeq, skipBoot: finishBoot, shutdown: shutdown, startSaver: startSaver, stopSaver: stopSaver,
+      windows: function () { return state.wins.map(function (w) { return w.id; }); },
+      get booted() { return state.booted; },
+      destroy: function () { bootRun++; state.timers.forEach(function (t) { clearTimeout(t); clearInterval(t); }); state.wins.slice().forEach(closeWin); root.remove(); }
+    };
+    root.__rd = api;
+    if (opts.boot === false) finishBoot(); else bootSeq();
+    return api;
+  }
+  window.RetroDesktop = { mount: mount, apps: APPS };
+})();

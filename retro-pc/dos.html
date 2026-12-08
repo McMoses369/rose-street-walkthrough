@@ -30,5 +30,6 @@ document.getElementById('play').addEventListener('click',function(){
   window.__dos=Dos(box,{url:url,pathPrefix:'https://cdn.jsdelivr.net/npm/js-dos@8.3.20/dist/emulators/',autoStart:true,kiosk:true,noSideBar:true,noFullscreen:false,mouseCapture:false,
    onEvent:function(ev,arg){window.__dosEvents=(window.__dosEvents||[]).concat(ev);if(ev==='ci-ready'){ci=arg;window.__ci=arg}}});
  };document.body.appendChild(s)});
+if(new URLSearchParams(location.search).get('auto')==='1'){setTimeout(function(){document.getElementById('play').click()},200)}
 })();
 </script></body></html>

@@ -1,0 +1,14 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" href="data:,">
+<title>Screensaver</title>
+<!-- Runs one retro-pc screensaver (original code, MIT) inside a desktop window or over the retro desktop.
+     ?m=stars|mystify|pipes . Any tap/key tells the parent desktop to close it. -->
+<style>html,body{margin:0;height:100%;background:#000;overflow:hidden;cursor:none}</style></head><body>
+<script src="screensaver.js"></script>
+<script>
+(function(){
+var q=new URLSearchParams(location.search),m=q.get('m')||'stars';
+RP_SS.start(m);
+function exit(){try{parent.postMessage({rpScreensaverExit:true},'*')}catch(e){}}
+setTimeout(function(){['pointerdown','keydown','touchstart'].forEach(function(n){window.addEventListener(n,exit,{capture:true})})},700);
+})();
+</script></body></html>
