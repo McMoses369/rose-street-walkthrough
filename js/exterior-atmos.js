@@ -236,10 +236,12 @@ export default async function initAtmos(ctx, ext) {
       el('div', { class: 'rs-row' }, el('button', { 'data-mem': 1, class: memory ? 'on' : '' }, memory ? '✦ Memory Mode on' : '✦ Memory Mode'), memory ? el('button', { 'data-add': 1 }, '＋ Leave a memory here') : null),
       el('div', { class: 'rs-row' }, el('button', { 'data-cam': 1 }, '📷 June 2014 — Rose Street'), el('button', { 'data-cine': 1 }, '▶ Walk up to the house')),
       el('div', { class: 'rs-row' }, el('button', { 'data-go': 'carport' }, 'Go to the carport'), el('button', { 'data-go': 'in' }, 'Back inside')),
+      el('div', { class: 'rs-row' }, el('button', { 'data-lay': 1 }, '📐 Layout editor')),
       el('div', { class: 'rs-note' }, isMobile ? 'Open the front door, then the screen door, to walk outside.' : 'O opens this panel. Open the front door, then the screen door, to walk outside.'));
     tap(P.querySelector('.rs-x'), () => panel(false));
     P.querySelectorAll('[data-m]').forEach(b => tap(b, () => { if (memory) setMemory(false); setMode(b.dataset.m); }));
     tap(P.querySelector('[data-mem]'), () => setMemory(!memory)); const ad = P.querySelector('[data-add]'); if (ad) tap(ad, () => { panel(false); addMemoryForm(); });
+    tap(P.querySelector('[data-lay]'), () => { panel(false); if (ext.openLayout) ext.openLayout(); else toast('The layout editor is still loading'); });
     tap(P.querySelector('[data-cam]'), () => { panel(false); june2014(); }); tap(P.querySelector('[data-cine]'), () => startCine());
     P.querySelectorAll('[data-go]').forEach(b => tap(b, () => { panel(false); if (seated) stand(); endPhotoView(); if (b.dataset.go === 'in') ctx.api.teleport(ctx.meta.spawn.x, ctx.meta.spawn.z, ctx.meta.spawn.yawDeg); else ctx.api.teleport(-4.6, 6.4, 180, -4); }));
   }

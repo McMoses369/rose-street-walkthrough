@@ -67,3 +67,15 @@ Address options: `?time=day|sunset|night|rain`, `?memory=1`, `?view=june2014`, `
 **What's best guess:** these are easy to change in `EXT` at the top of `js/exterior.js`: the back of the house and the side windows, the siding in the gables, the houses across the street and further down, and the tree positions.
 
 Settings are saved per device in the browser and never sent anywhere. Add `?off=tv,room` (any of tv, discs, consoles, retro-pc, pianos, room, exterior) to the address to switch a part off, or `?noupgrades` to get the original house.
+
+## 📐 Layout editor
+
+Shape the house on a grid. Open it from the ☀ panel outside (**📐 Layout editor**), or add `?layout=edit` to the link.
+
+- Drag the brick-colored front wall parts toward the street to make them stand out. The porch with the chairs stays set back, the bedroom wing sticks out on the grass side, and the couch-window part sticks out toward the driveway. A part that sticks out more than the roof overhang gets its own roof carried out over it.
+- The orange strip is the **wall bump inside by the recliner**. Drag its edges and depth. Pictures, the clock and sconces on that stretch of wall move onto it.
+- You can also move the carport (edges, depth, columns), the front step, the sitting area, the wing windows, the left end of the house and the room boxes (closet, hallway, bedrooms, bathroom, kitchen). For now the room boxes are plan marks only.
+- Tap anything to type exact numbers in meters. Undo/redo works (Ctrl+Z / Ctrl+Y).
+- **Autosave** is on by default, and so are your editor settings. The last 30 versions are kept under **🕘 Versions**. **⬇ Export** saves a backup file and **⬆ Import** loads one, which is how you move a layout from your PC to your phone, because layouts are saved per device.
+- **🏠 Build it** rebuilds the 3D house and puts you back where you were. With **Build on close** checked, closing the editor builds for you.
+- Safety net: if a layout ever stops the house from loading, the next load falls back to the last layout that built correctly. `?layout=reset` goes back to the default.

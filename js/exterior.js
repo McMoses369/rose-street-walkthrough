@@ -9,6 +9,7 @@
 // wing with the two window-unit windows, the hose and the bucket. The sage neighbor is on the left, the tan one on the right.
 // Everything that came from the photo is in EXT below, so measurements can be corrected without touching the code.
 import { makeTextures, labelTexture } from './exterior-tex.js';
+import { loadLayout, layoutBuilt, segEnd, outAt } from './layout.js';
 
 export const EXT = {
   house: { x0: -16.6, x1: 4.41, z0: -3.72, z1: 3.72, wallTop: 2.49, roofAtWall: 2.85, ridge: 5.0, eaveOv: 0.42, rakeOv: 0.3 },
@@ -26,7 +27,17 @@ export const EXT = {
 export default async function initExterior(ctx) {
   const { THREE, scene, isMobile } = ctx;
   if (ctx.Q.has('noexterior')) return null;
+  // the shape of the house comes from the layout (📐 Layout editor); the walk-through rooms themselves never move
+  const { L: LAY, fellBack } = loadLayout(ctx.Q);
+  if (fellBack) import('./common.js').then(m => m.toast('The last layout change stopped the house from loading, so the last good layout is back.', 5000));
+  Object.assign(EXT.house, { x0: LAY.houseX0 });
+  Object.assign(EXT.carport, { x0: LAY.carport.x0, x1: LAY.carport.x1, cols: LAY.carport.cols, zFront: EXT.house.z1 + LAY.carport.depth, colZ: EXT.house.z1 + LAY.carport.depth - 0.3 });
+  EXT.stoop = LAY.stoop; EXT.wingWindows = LAY.wingWindows;
   const H = EXT.house, C = EXT.carport;
+  const FZ = (x) => H.z1 + outAt(LAY, x);                        // the brick face of the front wall at x
+  const roofS = (H.ridge - H.roofAtWall) / H.z1, eaveY0 = H.roofAtWall - H.eaveOv * roofS, PB = 0.12;
+  // wall height for a part that stands out: full height under the overhang, otherwise tucked under the roof extension
+  const segTop = (out) => out <= H.eaveOv - 0.02 ? H.wallTop : eaveY0 - (out - H.eaveOv) * PB - 0.11;
   const T = makeTextures(THREE, { hi: !isMobile });
   const root = new THREE.Group(); root.name = 'RoseStreetExterior'; scene.add(root);
   const extMats = [], colliders = [], wetMats = [];
@@ -106,13 +117,19 @@ export default async function initExterior(ctx) {
 
   const curtainTex = labelTexture(THREE, 128, 256, (x, w, h) => { const g = x.createLinearGradient(0, 0, w, 0); for (let i = 0; i <= 8; i++) g.addColorStop(i / 8, i % 2 ? '#bfae8e' : '#e2d4b6'); x.fillStyle = g; x.fillRect(0, 0, w, h); x.fillStyle = 'rgba(0,0,0,.25)'; x.fillRect(0, 0, w, 10); });
   const curtainMat = M({ map: curtainTex, roughness: 1, emissive: 0x2a2418, emissiveIntensity: 0.4 });
-  for (const [side, w] of Object.entries(walls)) {
-    const g = wallFrame(side), shape = new THREE.Shape();
-    shape.moveTo(w.u[0], -0.08); shape.lineTo(w.u[1], -0.08); shape.lineTo(w.u[1], H.wallTop); shape.lineTo(w.u[0], H.wallTop); shape.closePath();
+  // the front wall is built in parts (from the layout), each standing out by its own amount
+  const frontHoles = walls.front.holes; delete walls.front;
+  const wallList = Object.entries(walls).map(([side, w]) => ({ g: wallFrame(side), u: w.u, holes: w.holes, top: H.wallTop, extra: 0 }));
+  LAY.front.forEach((sg, i) => { const x1 = segEnd(LAY, i), g = new THREE.Group(); g.position.set(0, 0, H.z1 + sg.out + 0.004); root.add(g); const top = segTop(sg.out);
+    const hs = frontHoles.filter(h => (h.u0 + h.u1) / 2 >= sg.x0 && (h.u0 + h.u1) / 2 < x1).map(h => ({ ...h, u0: Math.max(h.u0, sg.x0 + 0.06), u1: Math.min(h.u1, x1 - 0.06), y1: h.kind === 'blind' ? Math.min(h.y1, top - 0.12) : h.y1 }));
+    wallList.push({ g, u: [sg.x0, x1], holes: hs, top, extra: sg.out }); });
+  for (const w of wallList) {
+    const g = w.g, shape = new THREE.Shape();
+    shape.moveTo(w.u[0], -0.08); shape.lineTo(w.u[1], -0.08); shape.lineTo(w.u[1], w.top); shape.lineTo(w.u[0], w.top); shape.closePath();
     for (const h of w.holes) { const p = new THREE.Path(); p.moveTo(h.u0, h.y0); p.lineTo(h.u0, h.y1); p.lineTo(h.u1, h.y1); p.lineTo(h.u1, h.y0); p.closePath(); shape.holes.push(p); }
     add(new THREE.ShapeGeometry(shape), brick, {}, g);
     for (const h of w.holes) {
-      const cw = h.u1 - h.u0, ch = h.y1 - h.y0, cx = (h.u0 + h.u1) / 2, cy = (h.y0 + h.y1) / 2, depth = h.kind === 'blind' ? 0.3 : 0.13;
+      const cw = h.u1 - h.u0, ch = h.y1 - h.y0, cx = (h.u0 + h.u1) / 2, cy = (h.y0 + h.y1) / 2, depth = (h.kind === 'blind' ? 0.3 : 0.13) + w.extra;
       // jambs + head close the gap between the brick and the window/door frame
       box(0.035, ch, depth, trim, { x: h.u0 + 0.0175, y: cy, z: -depth / 2 }, g); box(0.035, ch, depth, trim, { x: h.u1 - 0.0175, y: cy, z: -depth / 2 }, g);
       box(cw, 0.035, depth, trim, { x: cx, y: h.y1 - 0.0175, z: -depth / 2 }, g);
@@ -124,7 +141,7 @@ export default async function initExterior(ctx) {
         box(cw, 0.035, depth, trim, { x: cx, y: h.y0 + 0.0175, z: -depth / 2 }, g);
       }
       if (h.kind === 'blind') {
-        add(planeM(cw - 0.06, ch - 0.06), curtainMat, { x: cx, y: cy, z: -depth + 0.01 }, g);
+        add(planeM(cw - 0.06, ch - 0.06), curtainMat, { x: cx, y: cy, z: -0.3 + 0.01 }, g);
         add(planeM(cw - 0.06, ch - 0.06), darkGlass, { x: cx, y: cy, z: -0.05, cast: false }, g);
         box(cw - 0.06, 0.03, 0.03, trim, { x: cx, y: cy, z: -0.05 }, g);   // meeting rail
       }
@@ -133,7 +150,7 @@ export default async function initExterior(ctx) {
   // stair-step crack in the mortar under the front window by the hose (visible in the 2014 photo) — provisional detail
   {
     const crack = labelTexture(THREE, 128, 256, (x) => { x.clearRect(0, 0, 128, 256); x.strokeStyle = 'rgba(25,18,14,.85)'; x.lineWidth = 3; x.beginPath(); let px = 20, py = 0; x.moveTo(px, py); while (py < 250) { py += 14; x.lineTo(px, py); px += 9; x.lineTo(px, py); } x.stroke(); });
-    add(new THREE.PlaneGeometry(0.4, 0.8), M({ map: crack, transparent: true, depthWrite: false, roughness: 1 }), { x: EXT.wingWindows[1] + 0.6, y: 0.45, z: H.z1 + 0.008, cast: false });
+    add(new THREE.PlaneGeometry(0.4, 0.8), M({ map: crack, transparent: true, depthWrite: false, roughness: 1 }), { x: EXT.wingWindows[1] + 0.6, y: 0.45, z: FZ(EXT.wingWindows[1] + 0.6) + 0.008, cast: false });
   }
   // ---------------------------------------------------------------- Cowboys fan signs hanging in the long window behind the piano
   if (g4) {
@@ -183,20 +200,49 @@ export default async function initExterior(ctx) {
     sign(fanTex, 0.34, 0.17, Math.min(g4.max.x - 0.3, sx + 2.2), g4.min.y + 0.2, 0.04);
   }
   // foundation lip
-  box(H.x1 - H.x0 + 0.04, 0.1, 0.06, M({ color: 0x8f8b84, roughness: 0.95 }), { x: (H.x0 + H.x1) / 2, y: -0.04, z: H.z1 + 0.03 });
+  // foundation lip along each part, the brick returns where a part stands out, and colliders for the parts that stand out
+  {
+    const lip = M({ color: 0x8f8b84, roughness: 0.95 });
+    LAY.front.forEach((sg, i) => { const x1 = segEnd(LAY, i); box(x1 - sg.x0 + 0.02, 0.1, 0.06, lip, { x: (sg.x0 + x1) / 2, y: -0.04, z: H.z1 + sg.out + 0.03 }); if (sg.out > 0.04) rectC('bump' + i, sg.x0, H.z1 - 0.01, x1, H.z1 + sg.out + 0.01); });
+    for (let i = 0; i <= LAY.front.length; i++) {
+      const x = i < LAY.front.length ? LAY.front[i].x0 : H.x1, a = i ? LAY.front[i - 1].out : 0, b = i < LAY.front.length ? LAY.front[i].out : 0; if (Math.abs(a - b) < 0.02) continue;
+      const fwd = Math.max(a, b), lo = Math.min(a, b), top = segTop(fwd), face = b > a ? -1 : 1;
+      add(planeM(fwd - lo, top + 0.08), brick, { x: x + face * 0.004, y: (top - 0.08) / 2, z: H.z1 + lo + (fwd - lo) / 2, ry: face * Math.PI / 2 });
+      box(0.06, 0.1, fwd - lo, lip, { x: x + face * 0.03, y: -0.04, z: H.z1 + lo + (fwd - lo) / 2 });
+    }
+  }
   // ---------------------------------------------------------------- gable roof
   {
     const s = (H.ridge - H.roofAtWall) / H.z1, eaveZ = H.z1 + H.eaveOv, eaveY = H.roofAtWall - H.eaveOv * s;
     const L = Math.hypot(eaveZ, H.ridge - eaveY), ang = Math.atan2(H.ridge - eaveY, eaveZ), W = H.x1 - H.x0 + H.rakeOv * 2, cx = (H.x0 + H.x1) / 2, th = 0.1;
     const mats = [fascia, fascia, shingle, soffit, fascia, fascia];
-    for (const dir of [1, -1]) {
-      const g = boxM(W, th, L); const o = new THREE.Mesh(g, mats); o.castShadow = o.receiveShadow = true;
-      const nY = Math.cos(ang), nZ = Math.sin(ang) * dir;
-      o.position.set(cx, (H.ridge + eaveY) / 2 - nY * th / 2, dir * eaveZ / 2 - nZ * th / 2); o.rotation.x = dir * ang; root.add(o);
-      // fascia board + soffit at the eave
-      box(W, 0.18, 0.03, fascia, { x: cx, y: eaveY - 0.09, z: dir * (eaveZ + 0.015) });
-      box(W, 0.02, H.eaveOv, soffit, { x: cx, y: H.wallTop, z: dir * (H.z1 + H.eaveOv / 2) });
-    }
+    const slope = (xa, xb, dir) => { const o = new THREE.Mesh(boxM(xb - xa, th, L), mats); o.castShadow = o.receiveShadow = true;
+      const nY = Math.cos(ang), nZ = Math.sin(ang) * dir; o.position.set((xa + xb) / 2, (H.ridge + eaveY) / 2 - nY * th / 2, dir * eaveZ / 2 - nZ * th / 2); o.rotation.x = dir * ang; root.add(o); };
+    // back slope: one piece
+    slope(H.x0 - H.rakeOv, H.x1 + H.rakeOv, -1);
+    box(W, 0.18, 0.03, fascia, { x: cx, y: eaveY - 0.09, z: -(eaveZ + 0.015) }); box(W, 0.02, H.eaveOv, soffit, { x: cx, y: H.wallTop, z: -(H.z1 + H.eaveOv / 2) });
+    const cheekMat = M({ color: 0xd9d6cc, roughness: 0.7, side: THREE.DoubleSide });
+    // front slope: one piece per wall part; a part that stands out past the overhang gets the roof carried out over it at a gentler pitch
+    LAY.front.forEach((sg, i) => {
+      const xa = i ? sg.x0 : H.x0 - H.rakeOv, xb = i + 1 < LAY.front.length ? LAY.front[i + 1].x0 : H.x1 + H.rakeOv, w = xb - xa, mx = (xa + xb) / 2;
+      slope(xa, xb, 1);
+      if (sg.out <= H.eaveOv - 0.02) {
+        box(w, 0.18, 0.03, fascia, { x: mx, y: eaveY - 0.09, z: eaveZ + 0.015 });
+        if (H.eaveOv - sg.out > 0.03) box(w, 0.02, H.eaveOv - sg.out, soffit, { x: mx, y: H.wallTop, z: H.z1 + sg.out + (H.eaveOv - sg.out) / 2 });
+      } else {
+        const ze = H.z1 + sg.out + 0.3, len = ze - eaveZ, a2 = Math.atan(PB), y1 = eaveY - len * PB;
+        const ext = new THREE.Mesh(boxM(w, th, Math.hypot(len, len * PB)), mats); ext.castShadow = ext.receiveShadow = true;
+        ext.position.set(mx, (eaveY + y1) / 2 - Math.cos(a2) * th / 2, (eaveZ + ze) / 2 - Math.sin(a2) * th / 2); ext.rotation.x = a2; root.add(ext);
+        box(w, 0.18, 0.03, fascia, { x: mx, y: y1 - 0.09, z: ze + 0.015 });
+        box(w, 0.02, 0.3, soffit, { x: mx, y: segTop(sg.out), z: H.z1 + sg.out + 0.15 });
+        // close the open sides of the carried-out roof where the next part doesn't come out as far
+        for (const [xe, nb, sgn] of [[xa, i ? LAY.front[i - 1].out : -1, -1], [xb, i + 1 < LAY.front.length ? LAY.front[i + 1].out : -1, 1]]) {
+          if (nb >= sg.out - 0.02) continue; const za = nb > H.eaveOv - 0.02 ? H.z1 + nb + 0.3 : eaveZ, zl = ze - za; if (zl < 0.05) continue;
+          const tri = new THREE.Shape(); tri.moveTo(0, 0); tri.lineTo(zl, -zl * PB); tri.lineTo(zl, -zl * PB - 0.18); tri.lineTo(0, -0.18); tri.closePath();
+          add(new THREE.ShapeGeometry(tri), cheekMat, { x: xe + sgn * 0.002, y: eaveY - (za - eaveZ) * PB, z: za, ry: -Math.PI / 2 });
+        }
+      }
+    });
     box(W, 0.07, 0.26, shingle, { x: cx, y: H.ridge + 0.02, z: 0 });   // ridge cap
     // gable ends: brick below, painted siding in the triangle, rake boards along the roof edge
     for (const side of ['east', 'west']) {
@@ -246,21 +292,21 @@ export default async function initExterior(ctx) {
     // (slopes down from the house so the door has a real step: 0.16 at the wall, flush with the drive at the front)
     const sl = C.zFront + 0.65 - H.z1; add(planeM(W, Math.hypot(sl, 0.135)), slab, { x: cx, y: -0.16 + 0.0675, z: (H.z1 + C.zFront + 0.65) / 2, rx: -Math.PI / 2 - Math.atan2(0.135, sl), cast: false });
     // the little step in front of the door: a top step at the threshold and a wider one that wraps around it
-    const S = EXT.stoop, stoneM = M({ map: mt(T.walk), bumpMap: mt(T.walkBump), bumpScale: 0.8, roughness: 0.88, color: 0xbdb8ae }); wetMats.push(stoneM);
-    box(S.x1 - S.x0 + 0.5, 0.09, S.d + 0.3, stoneM, { x: (S.x0 + S.x1) / 2, y: -0.125, z: H.z1 + (S.d + 0.3) / 2 });
-    box(S.x1 - S.x0, 0.09, S.d, stoneM, { x: (S.x0 + S.x1) / 2, y: -0.045, z: H.z1 + S.d / 2 });
-    box(S.x1 - S.x0 + 0.02, 0.012, 0.03, M({ color: 0x9d988f, roughness: 0.9 }), { x: (S.x0 + S.x1) / 2, y: 0.0, z: H.z1 + S.d - 0.012 });   // worn nosing
+    const S = EXT.stoop, SZ = FZ((S.x0 + S.x1) / 2), stoneM = M({ map: mt(T.walk), bumpMap: mt(T.walkBump), bumpScale: 0.8, roughness: 0.88, color: 0xbdb8ae }); wetMats.push(stoneM);
+    box(S.x1 - S.x0 + 0.5, 0.09, S.d + 0.3, stoneM, { x: (S.x0 + S.x1) / 2, y: -0.125, z: SZ + (S.d + 0.3) / 2 });
+    box(S.x1 - S.x0, 0.09, S.d, stoneM, { x: (S.x0 + S.x1) / 2, y: -0.045, z: SZ + S.d / 2 });
+    box(S.x1 - S.x0 + 0.02, 0.012, 0.03, M({ color: 0x9d988f, roughness: 0.9 }), { x: (S.x0 + S.x1) / 2, y: 0.0, z: SZ + S.d - 0.012 });   // worn nosing
   }
   // ---------------------------------------------------------------- lights by the door + under the carport
   const lights = {};
   {
-    const lantern = new THREE.Group(); lantern.position.set(EXT.door.x0 - 0.3, 1.86, H.z1 + 0.09); root.add(lantern);
+    const lantern = new THREE.Group(); lantern.position.set(EXT.door.x0 - 0.3, 1.86, FZ(EXT.door.x0 - 0.3) + 0.09); root.add(lantern);
     box(0.12, 0.2, 0.02, ironMat, { z: -0.07 }, lantern);
     const glassL = M({ color: 0xf6e7c4, emissive: 0xffc57a, emissiveIntensity: 0, transparent: true, opacity: 0.7, roughness: 0.2 });
     add(new THREE.CylinderGeometry(0.06, 0.05, 0.2, 6), glassL, {}, lantern); add(new THREE.ConeGeometry(0.085, 0.08, 6), ironMat, { y: 0.14 }, lantern); box(0.1, 0.02, 0.1, ironMat, { y: -0.11 }, lantern);
     const lp = new THREE.PointLight(0xffc27a, 0, 7, 2); lp.position.set(0, 0, 0.12); lantern.add(lp);
     const dome = M({ color: 0xf2efe6, emissive: 0xffe0b0, emissiveIntensity: 0, roughness: 0.4 });
-    const cl = new THREE.Group(); cl.position.set(-1.6, C.hBack - (6.2 - H.z1) * Math.tan(Math.atan2(C.hBack - C.hFront, C.zFront - H.z1)) - 0.1, 6.2); root.add(cl);
+    const cl = new THREE.Group(); cl.position.set((C.x0 + C.x1) / 2 - 0.3, C.hBack - (6.2 - H.z1) * Math.tan(Math.atan2(C.hBack - C.hFront, C.zFront - H.z1)) - 0.1, 6.2); root.add(cl);
     add(new THREE.SphereGeometry(0.13, 16, 8, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), dome, {}, cl);
     let cp = null; if (!isMobile) { cp = new THREE.SpotLight(0xffd59a, 0, 12, 1.2, 0.7, 1.6); cp.position.set(0, -0.05, 0); const tg = new THREE.Object3D(); tg.position.set(0, -3, 0); cl.add(tg); cp.target = tg; cl.add(cp); }
     let on = false, manual = null;
@@ -270,8 +316,8 @@ export default async function initExterior(ctx) {
   }
   // ---------------------------------------------------------------- the screen door (opens out into the carport, springs shut)
   {
-    const D = EXT.door, w = D.x1 - D.x0 - 0.02, h = D.h - 0.04;
-    const pivot = new THREE.Group(); pivot.position.set(D.x1 - 0.01, 0, H.z1 + 0.035); root.add(pivot);
+    const D = EXT.door, w = D.x1 - D.x0 - 0.02, h = D.h - 0.04, DZ = FZ((D.x0 + D.x1) / 2);
+    const pivot = new THREE.Group(); pivot.position.set(D.x1 - 0.01, 0, DZ + 0.035); root.add(pivot);
     const frame = M({ color: 0x24201c, roughness: 0.45, metalness: 0.55 });
     const screen = M({ color: 0x0c0c0c, transparent: true, opacity: 0.58, roughness: 0.9, side: THREE.DoubleSide, depthWrite: false });
     const leaf = new THREE.Group(); leaf.position.x = -w / 2; pivot.add(leaf);
@@ -279,8 +325,8 @@ export default async function initExterior(ctx) {
     box(w, 0.08, 0.04, frame, { y: 1.0 }, leaf); box(w - 0.08, 0.32, 0.01, frame, { y: 0.2 }, leaf);   // push bar + kick plate
     add(new THREE.PlaneGeometry(w - 0.08, h - 0.5), screen, { y: (h + 0.4) / 2 + 0.05, cast: false }, leaf);
     box(0.03, 0.12, 0.05, M({ color: 0x8a7a5a, metalness: 0.8, roughness: 0.3 }), { x: -w / 2 + 0.1, y: 1.0, z: 0.04 }, leaf);   // handle
-    const shut = ctx.addCollider('ext_screen_shut', [[D.x0, H.z1 + 0.01], [D.x1, H.z1 + 0.01], [D.x1, H.z1 + 0.07], [D.x0, H.z1 + 0.07]]);
-    const opened = ctx.addCollider('ext_screen_open', [[D.x1 - 0.05, H.z1 + 0.05], [D.x1 + 0.01, H.z1 + 0.05], [D.x1 + 0.01, H.z1 + w + 0.06], [D.x1 - 0.05, H.z1 + w + 0.06]]); opened.active = false;
+    const shut = ctx.addCollider('ext_screen_shut', [[D.x0, DZ + 0.01], [D.x1, DZ + 0.01], [D.x1, DZ + 0.07], [D.x0, DZ + 0.07]]);
+    const opened = ctx.addCollider('ext_screen_open', [[D.x1 - 0.05, DZ + 0.05], [D.x1 + 0.01, DZ + 0.05], [D.x1 + 0.01, DZ + w + 0.06], [D.x1 - 0.05, DZ + w + 0.06]]); opened.active = false;
     let open = false, cur = 0, shutTimer = 0;
     const sound = (o) => {
       if (!ctx.soundOn || !ctx.AC) return; const A = ctx.AC, t = A.currentTime;
@@ -293,7 +339,7 @@ export default async function initExterior(ctx) {
       clearTimeout(shutTimer); if (v) armShut();
     }
     // like the real one it swings shut on its spring, once nobody is standing in the doorway
-    const armShut = () => { shutTimer = setTimeout(() => { const p = ctx.rig.position; if (Math.hypot(p.x - (D.x0 + D.x1) / 2, p.z - H.z1) < 1.6) armShut(); else set(false); }, 9000); };
+    const armShut = () => { shutTimer = setTimeout(() => { const p = ctx.rig.position; if (Math.hypot(p.x - (D.x0 + D.x1) / 2, p.z - DZ) < 1.6) armShut(); else set(false); }, 9000); };
     things.screen_door = ctx.registerThing('screen_door', { kind: 'door', label: 'Screen door', node: pivot, isOn: () => open, state: () => open ? 'open' : 'closed', verb: () => open ? 'Close the screen door' : 'Open the screen door', toggle() { set(!open); } });
   }
   // ---------------------------------------------------------------- outdoor chairs + table under the carport
@@ -312,16 +358,17 @@ export default async function initExterior(ctx) {
     };
     // facing the street, like they sat to talk and watch the road
     // the sitting area: in front of the long window behind the piano, beside the door
-    mkChair(-3.0, 4.78, 0.12, 'chair1'); mkChair(-2.28, 4.72, 0.0, 'chair2'); mkChair(-1.56, 4.8, -0.12, 'chair3');
-    const tbl = new THREE.Group(); tbl.position.set(-0.85, 0, 4.62); root.add(tbl);
+    const SA = LAY.sitting, saZ = Math.max(SA.z, FZ(SA.x) + 0.75);
+    mkChair(SA.x - 0.72, saZ, 0.12, 'chair1'); mkChair(SA.x, saZ - 0.06, 0.0, 'chair2'); mkChair(SA.x + 0.72, saZ + 0.02, -0.12, 'chair3');
+    const tbl = new THREE.Group(); tbl.position.set(SA.x + 1.43, 0, saZ - 0.16); root.add(tbl);
     add(new THREE.CylinderGeometry(0.3, 0.3, 0.025, 20), chairMat, { y: 0.6 }, tbl); add(new THREE.CylinderGeometry(0.02, 0.02, 0.6, 6), chairMat, { y: 0.3 }, tbl); add(new THREE.CylinderGeometry(0.2, 0.22, 0.02, 16), chairMat, { y: 0.01 }, tbl);
     add(new THREE.CylinderGeometry(0.035, 0.03, 0.12, 12), M({ color: 0xb02020, roughness: 0.4 }), { x: 0.08, y: 0.67, z: 0.05 }, tbl);   // a cup someone left
-    circC('table', -0.85, 4.62, 0.32);
+    circC('table', SA.x + 1.43, saZ - 0.16, 0.32);
     // white ice chest by the table (the white shape next to the chairs in the photo)
-    const chest = new THREE.Group(); chest.position.set(-0.2, 0, 4.2); chest.rotation.y = 0.1; root.add(chest);
+    const chest = new THREE.Group(); chest.position.set(SA.x + 2.08, 0, saZ - 0.58); chest.rotation.y = 0.1; root.add(chest);
     const chestW = M({ color: 0xecebe6, roughness: 0.5 }), chestB = M({ color: 0x3a63a8, roughness: 0.5 });
     box(0.62, 0.36, 0.4, chestW, { y: 0.2 }, chest); box(0.64, 0.06, 0.42, chestB, { y: 0.41 }, chest); box(0.26, 0.03, 0.04, chestW, { y: 0.45 }, chest);
-    rectC('chest', -0.53, 3.98, 0.13, 4.42);
+    rectC('chest', SA.x + 1.75, saZ - 0.8, SA.x + 2.41, saZ - 0.36);
   }
   // ---------------------------------------------------------------- yard: lawn, driveway, sidewalk, strip, curb, storm drain, street
   {
@@ -373,24 +420,24 @@ export default async function initExterior(ctx) {
     const fins = M({ map: finTex, roughness: 0.6, metalness: 0.4 });
     for (const [n, wx] of EXT.wingWindows.entries()) {
       const gb = { min: { x: wx - 0.46, y: 0.98 }, max: { x: wx + 0.46 } }; const cx = wx, y0 = 0.98;
-      const g = new THREE.Group(); g.position.set(cx, y0, H.z1); root.add(g);
+      const g = new THREE.Group(); g.position.set(cx, y0, FZ(cx)); root.add(g);
       box(0.62, 0.4, 0.5, [acMat, acMat, acMat, acMat, fins, acMat], { y: 0.2, z: 0.25 }, g);
       for (const sx of [-0.311, 0.311]) add(new THREE.PlaneGeometry(0.4, 0.2), fins, { x: sx, y: 0.25, z: 0.3, ry: Math.sign(sx) * Math.PI / 2, cast: false }, g);
       box(0.05, 0.04, 0.4, ironMat, { x: -0.2, y: -0.03, z: 0.2 }, g); box(0.05, 0.04, 0.4, ironMat, { x: 0.2, y: -0.03, z: 0.2 }, g);
       if (gb.max.x - gb.min.x > 0.7) { const wing = (gb.max.x - gb.min.x - 0.62) / 2; for (const s of [-1, 1]) box(wing, 0.38, 0.02, acMat, { x: s * (0.31 + wing / 2), y: 0.2, z: 0.02 }, g); }
-      rectC('frontac' + n, cx - 0.32, H.z1, cx + 0.32, H.z1 + 0.52);
+      rectC('frontac' + n, cx - 0.32, FZ(cx), cx + 0.32, FZ(cx) + 0.52);
     }
     // green hose reel cart under the front window, the hose wandering across the grass
-    const reel = new THREE.Group(); reel.position.set(-13.45, 0, 4.05); root.add(reel);
+    const reel = new THREE.Group(); const wingDz = FZ(EXT.wingWindows[0]) - H.z1; reel.position.set(EXT.wingWindows[0] + 0.15, 0, 4.05 + wingDz); root.add(reel);
     const green = M({ color: 0x2f7d36, roughness: 0.5 }), cart = M({ color: 0x3f4a3c, roughness: 0.5, metalness: 0.3 });
     for (const s of [-1, 1]) { add(new THREE.TorusGeometry(0.13, 0.025, 6, 18), M({ color: 0x1b1b1b, roughness: 0.9 }), { x: s * 0.24, y: 0.14, ry: Math.PI / 2 }, reel); add(new THREE.CylinderGeometry(0.2, 0.2, 0.02, 16), cart, { x: s * 0.17, y: 0.38, rz: Math.PI / 2 }, reel); }
     add(new THREE.CylinderGeometry(0.15, 0.15, 0.32, 16), green, { y: 0.38, rz: Math.PI / 2 }, reel);
     add(new THREE.CylinderGeometry(0.012, 0.012, 0.9, 6), cart, { x: -0.18, y: 0.5, z: -0.12, rx: -0.3 }, reel); add(new THREE.CylinderGeometry(0.012, 0.012, 0.9, 6), cart, { x: 0.18, y: 0.5, z: -0.12, rx: -0.3 }, reel);
     add(new THREE.CylinderGeometry(0.014, 0.014, 0.4, 6), cart, { y: 0.92, z: -0.25, rz: Math.PI / 2 }, reel);
-    rectC('reel', -13.75, 3.8, -13.15, 4.3);
-    const pts = [[-13.45, 0.3, 4.1], [-13.2, -0.03, 4.5], [-12.3, -0.04, 4.95], [-11.0, -0.04, 5.15], [-9.8, -0.04, 4.9], [-9.4, -0.04, 4.4], [-10.2, -0.04, 4.2], [-11.2, -0.04, 4.45], [-11.9, -0.04, 4.3]].map(p => new THREE.Vector3(...p));
+    rectC('reel', EXT.wingWindows[0] - 0.15, 3.8 + wingDz, EXT.wingWindows[0] + 0.45, 4.3 + wingDz);
+    const pts = [[-13.45, 0.3, 4.1], [-13.2, -0.03, 4.5], [-12.3, -0.04, 4.95], [-11.0, -0.04, 5.15], [-9.8, -0.04, 4.9], [-9.4, -0.04, 4.4], [-10.2, -0.04, 4.2], [-11.2, -0.04, 4.45], [-11.9, -0.04, 4.3]].map(p => new THREE.Vector3(p[0] + EXT.wingWindows[0] + 13.6, p[1], p[2] + wingDz));
     add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 90, 0.011, 6), green, { cast: false });
-    const bucket = new THREE.Group(); bucket.position.set(-12.72, -0.03, 3.98); root.add(bucket);
+    const bucket = new THREE.Group(); bucket.position.set(EXT.wingWindows[0] + 0.88, -0.03, 3.98 + wingDz); root.add(bucket);
     const blue = M({ color: 0x2161c9, roughness: 0.45, side: THREE.DoubleSide });
     add(new THREE.CylinderGeometry(0.15, 0.12, 0.3, 18, 1, true), blue, { y: 0.15 }, bucket); add(new THREE.CircleGeometry(0.12, 18), blue, { y: 0.005, rx: -Math.PI / 2 }, bucket);
     add(new THREE.TorusGeometry(0.15, 0.006, 4, 18, Math.PI), darkMetal, { y: 0.3, rx: 0 }, bucket);
@@ -548,11 +595,29 @@ export default async function initExterior(ctx) {
     const bladeMat = M({ map: T.blade, alphaTest: 0.45, side: THREE.DoubleSide, roughness: 1, color: 0x9aae84 }); bladeMat.onBeforeCompile = swayShader(0.04);
     const tuft = new THREE.PlaneGeometry(0.26, 0.13); tuft.translate(0, 0.065, 0); const t2 = tuft.clone().rotateY(Math.PI / 2); const tg = mergeGeos(THREE, [tuft, t2]);
     const N = isMobile ? 1200 : 5000, tufts = new THREE.InstancedMesh(tg, bladeMat, N); let k = 0;
-    const onConcrete = (x, z) => (x > C.x0 - 0.3 && x < C.x1 + 0.3 && z > H.z1 && z < EXT.curb) || (z > EXT.sidewalk[0] - 0.1 && z < EXT.sidewalk[1] + 0.1) || (x > H.x0 - 0.1 && x < H.x1 + 0.1 && z > H.z0 - 0.1 && z < H.z1 + 0.25) || (x > -21.9 && x < -18.3 && z > 0 && z < EXT.curb) || (x > 5.4 && x < 9.2 && z > -2.5 && z < EXT.curb) || z > EXT.curb - 0.05;
+    const onConcrete = (x, z) => (x > C.x0 - 0.3 && x < C.x1 + 0.3 && z > H.z1 && z < EXT.curb) || (z > EXT.sidewalk[0] - 0.1 && z < EXT.sidewalk[1] + 0.1) || (x > H.x0 - 0.1 && x < H.x1 + 0.1 && z > H.z0 - 0.1 && z < FZ(x) + 0.25) || (x > -21.9 && x < -18.3 && z > 0 && z < EXT.curb) || (x > 5.4 && x < 9.2 && z > -2.5 && z < EXT.curb) || z > EXT.curb - 0.05;
     for (let tries = 0; k < N && tries < N * 6; tries++) { const x = -26 + rnd() * 52, z = -8 + rnd() * 20.6; if (onConcrete(x, z)) continue; mm.compose(new THREE.Vector3(x, -0.06, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, rnd() * 6.28, 0)), new THREE.Vector3(0.7 + rnd() * 0.6, 0.6 + rnd() * 0.7, 0.7 + rnd() * 0.6)); tufts.setMatrixAt(k++, mm); }
     tufts.count = k; tufts.castShadow = false; tufts.receiveShadow = true; root.add(tufts);
   }
   ctx.anims.push({ update(dt) { wind.value += dt; return true; } });
+
+  // ---------------------------------------------------------------- inside: parts of the front wall that come into the room (layout)
+  if (LAY.insideBumps.length) {
+    let wallMat = null; ctx.world.traverse(o => { if (!wallMat && o.isMesh && /WallLivingRoom/.test(o.name)) wallMat = [].concat(o.material)[0]; });
+    const bm = wallMat ? wallMat.clone() : new THREE.MeshStandardMaterial({ color: 0xd8b48a, roughness: 0.8 });
+    if (bm.map) { bm.map = bm.map.clone(); bm.map.wrapS = bm.map.wrapT = THREE.RepeatWrapping; bm.map.repeat.set(1 / 1.2, 1 / 2.6); bm.map.needsUpdate = true; }
+    const base = new THREE.MeshStandardMaterial({ color: 0xece6da, roughness: 0.6 });
+    const zIn = 3.6, mounted = [];
+    ctx.world.traverse(o => { if (/^(Photo_\d+|WallClock|Lamp_sconce\d|RoundGoldMirror)$/.test(o.name)) mounted.push(o); });
+    LAY.insideBumps.forEach((b, i) => {
+      const w = b.x1 - b.x0, cx = (b.x0 + b.x1) / 2, z = zIn - b.depth / 2;
+      const m = new THREE.Mesh(boxM(w, 2.6, b.depth), bm); m.position.set(cx, 1.3, z); m.castShadow = m.receiveShadow = true; ctx.world.add(m);
+      for (const [bw, bd, bx, bz] of [[w + 0.02, 0.02, cx, zIn - b.depth - 0.01], [0.02, b.depth, b.x0 - 0.01, z], [0.02, b.depth, b.x1 + 0.01, z]]) { const k = new THREE.Mesh(new THREE.BoxGeometry(bw, 0.1, bd), base); k.position.set(bx, 0.05, bz); ctx.world.add(k); }
+      ctx.addCollider('ext_insidebump' + i, [[b.x0, zIn - b.depth], [b.x1, zIn - b.depth], [b.x1, zIn + 0.02], [b.x0, zIn + 0.02]]);
+      // whatever hangs on that stretch of wall (the clock, photos) moves out onto the bump
+      for (const o of mounted) { const bb = new THREE.Box3().setFromObject(o), mx = (bb.min.x + bb.max.x) / 2; if (mx > b.x0 && mx < b.x1 && bb.max.z > zIn - 0.25 && bb.max.z - bb.min.z < 0.3) { const d = bb.max.z - (zIn - b.depth) + 0.005, wp = o.getWorldPosition(new THREE.Vector3()), tp = wp.clone(); tp.z -= d; if (o.parent) { o.parent.worldToLocal(wp); o.parent.worldToLocal(tp); } o.position.add(tp.sub(wp)); o.updateMatrixWorld(true); } }
+    });
+  }
 
   // ---------------------------------------------------------------- walkable area, far plane
   Object.assign(ctx.meta.bounds, EXT.bounds);
@@ -561,10 +626,11 @@ export default async function initExterior(ctx) {
 
   const inside = (x, z) => x > H.x0 && x < H.x1 && z > H.z0 && z < H.z1;
   const underCarport = (x, z) => x > C.x0 && x < C.x1 && z > H.z1 && z < C.zFront;
-  const ext = { EXT, root, mats: extMats, wetMats, lights, chairs, things, inside, underCarport, colliders };
+  const ext = { EXT, LAY, FZ, root, mats: extMats, wetMats, lights, chairs, things, inside, underCarport, colliders };
   ctx.exterior = ext;
   // atmosphere (sky, sun, weather, sound, Memory Mode, camera presets, outdoor UI)
   try { const atm = await import('./exterior-atmos.js'); ext.atmos = await atm.default(ctx, ext); } catch (e) { console.error('[rose-street] exterior atmosphere failed', e); }
+  layoutBuilt(LAY);   // this layout loads fine: remember it as the last good one
   return ext;
 }
 
