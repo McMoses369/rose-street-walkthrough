@@ -15,7 +15,8 @@ export const EXT = {
   door: { x0: -4.83, x1: -3.89, h: 2.1 },                     // measured from the model at load time
   carport: { x0: -9.25, x1: -2.55, zFront: 9.05, hBack: 2.47, hFront: 2.3, colZ: 8.75, cols: [-2.95, -5.85, -8.75], colW: 0.42, colD: 0.46 },
   number: '2207', numberColumn: 1,                             // white digits, top to bottom, on the middle column
-  cowboysWindowX: -7.55,                                       // the window under the carport (a back room the interior doesn't have yet)
+  cowboysWindowX: -5.95,                                       // window right beside the front door, Cowboys sign in it (photo: just past the door)
+  carportWindowX: -8.05,                                       // second window under the carport, by the far column (photo)
   frontWindowACs: [3, 4],                                      // photo: both front windows had AC units
   sidewalk: [9.7, 10.9], curb: 12.7, street: [12.85, 20.15], farWalk: [22.1, 23.3],
   bounds: { minX: -44, maxX: 44, minZ: -9, maxZ: 26 },
@@ -95,7 +96,8 @@ export default async function initExterior(ctx) {
   walls.front.holes.push({ u0: EXT.door.x0, u1: EXT.door.x1, y0: -0.08, y1: EXT.door.h, kind: 'door' });
   if (g3) walls.front.holes.push(opening('front', g3, 'real'));
   if (g4) walls.front.holes.push(opening('front', g4, 'real'));
-  walls.front.holes.push({ u0: EXT.cowboysWindowX - 0.46, u1: EXT.cowboysWindowX + 0.46, y0: 0.98, y1: 2.1, kind: 'blind', cowboys: true });
+  walls.front.holes.push({ u0: EXT.cowboysWindowX - 0.44, u1: EXT.cowboysWindowX + 0.44, y0: 0.98, y1: 2.1, kind: 'blind', cowboys: true });
+  walls.front.holes.push({ u0: EXT.carportWindowX - 0.44, u1: EXT.carportWindowX + 0.44, y0: 0.98, y1: 2.1, kind: 'blind' });
   if (g1) walls.east.holes.push(opening('east', g1, 'real'));
   if (g2) walls.east.holes.push(opening('east', g2, 'real'));
   if (ac2) walls.back.holes.push(opening('back', ac2, 'real'));
@@ -133,7 +135,7 @@ export default async function initExterior(ctx) {
         add(planeM(cw - 0.06, ch - 0.06), curtainMat, { x: cx, y: cy, z: -depth + 0.01 }, g);
         add(planeM(cw - 0.06, ch - 0.06), darkGlass, { x: cx, y: cy, z: -0.05, cast: false }, g);
         box(cw - 0.06, 0.03, 0.03, trim, { x: cx, y: cy, z: -0.05 }, g);   // meeting rail
-        if (h.cowboys) add(new THREE.PlaneGeometry(0.42, 0.42), M({ map: cowboysTex, roughness: 0.5 }), { x: cx + 0.12, y: h.y0 + 0.3, z: -0.1, cast: false }, g);
+        if (h.cowboys) add(new THREE.PlaneGeometry(0.42, 0.42), M({ map: cowboysTex, roughness: 0.5 }), { x: cx + 0.16, y: h.y0 + 0.36, z: -0.1, cast: false }, g);
       }
     }
   }
@@ -264,11 +266,17 @@ export default async function initExterior(ctx) {
       return g;
     };
     // facing the street, like they sat to talk and watch the road
-    mkChair(-6.35, 5.0, 0.15, 'chair1'); mkChair(-7.3, 4.85, 0.0, 'chair2'); mkChair(-8.55, 5.05, -0.2, 'chair3');
-    const tbl = new THREE.Group(); tbl.position.set(-7.92, 0, 4.75); root.add(tbl);
+    // photo: the chairs are bunched just past the door, in front of the Cowboys window
+    mkChair(-5.45, 4.72, 0.12, 'chair1'); mkChair(-6.2, 4.66, 0.0, 'chair2'); mkChair(-6.95, 4.74, -0.12, 'chair3');
+    const tbl = new THREE.Group(); tbl.position.set(-7.62, 0, 4.6); root.add(tbl);
     add(new THREE.CylinderGeometry(0.3, 0.3, 0.025, 20), chairMat, { y: 0.6 }, tbl); add(new THREE.CylinderGeometry(0.02, 0.02, 0.6, 6), chairMat, { y: 0.3 }, tbl); add(new THREE.CylinderGeometry(0.2, 0.22, 0.02, 16), chairMat, { y: 0.01 }, tbl);
     add(new THREE.CylinderGeometry(0.035, 0.03, 0.12, 12), M({ color: 0xb02020, roughness: 0.4 }), { x: 0.08, y: 0.67, z: 0.05 }, tbl);   // a cup someone left
-    circC('table', -7.92, 4.75, 0.32);
+    circC('table', -7.62, 4.6, 0.32);
+    // white ice chest by the table (the white shape next to the chairs in the photo)
+    const chest = new THREE.Group(); chest.position.set(-8.25, 0, 4.25); chest.rotation.y = 0.1; root.add(chest);
+    const chestW = M({ color: 0xecebe6, roughness: 0.5 }), chestB = M({ color: 0x3a63a8, roughness: 0.5 });
+    box(0.62, 0.36, 0.4, chestW, { y: 0.2 }, chest); box(0.64, 0.06, 0.42, chestB, { y: 0.41 }, chest); box(0.26, 0.03, 0.04, chestW, { y: 0.45 }, chest);
+    rectC('chest', -8.58, 4.03, -7.92, 4.47);
   }
   // ---------------------------------------------------------------- yard: lawn, driveway, sidewalk, strip, curb, storm drain, street
   {
@@ -341,6 +349,30 @@ export default async function initExterior(ctx) {
     const blue = M({ color: 0x2161c9, roughness: 0.45, side: THREE.DoubleSide });
     add(new THREE.CylinderGeometry(0.15, 0.12, 0.3, 18, 1, true), blue, { y: 0.15 }, bucket); add(new THREE.CircleGeometry(0.12, 18), blue, { y: 0.005, rx: -Math.PI / 2 }, bucket);
     add(new THREE.TorusGeometry(0.15, 0.006, 4, 18, Math.PI), darkMetal, { y: 0.3, rx: 0 }, bucket);
+  }
+  // ---------------------------------------------------------------- things in the photo beside the right-hand neighbor
+  {
+    // black kettle grill on its legs near the neighbor's front corner
+    const grill = new THREE.Group(); grill.position.set(-14.05, 0, 0.35); root.add(grill);
+    const blk = M({ color: 0x18181a, roughness: 0.35, metalness: 0.6 });
+    const bowl = add(new THREE.SphereGeometry(0.29, 18, 10, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), blk, { y: 0.78 }, grill); bowl.material.side = THREE.DoubleSide;
+    add(new THREE.SphereGeometry(0.29, 18, 8, 0, Math.PI * 2, 0, Math.PI / 2.4), blk, { y: 0.8 }, grill);
+    add(new THREE.CylinderGeometry(0.03, 0.03, 0.05, 8), blk, { y: 1.08 }, grill);
+    for (let i = 0; i < 3; i++) { const a = i * Math.PI * 2 / 3; add(new THREE.CylinderGeometry(0.012, 0.012, 0.6, 6), M({ color: 0x9a9a9c, metalness: 0.8, roughness: 0.3 }), { x: Math.cos(a) * 0.17, y: 0.27, z: Math.sin(a) * 0.17, rx: Math.sin(a) * 0.2, rz: -Math.cos(a) * 0.2 }, grill); }
+    circC('grill', -14.05, 0.35, 0.3);
+    // two roll-out trash carts along the side of the house
+    const can = (x, z, hex) => { const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = Math.PI / 2 + 0.08; root.add(g); const m = M({ color: hex, roughness: 0.7 });
+      box(0.58, 0.95, 0.68, m, { y: 0.48 }, g); box(0.62, 0.05, 0.74, m, { y: 0.98, z: 0.02 }, g);
+      for (const sx of [-0.25, 0.25]) add(new THREE.CylinderGeometry(0.1, 0.1, 0.05, 12), blk, { x: sx, y: 0.1, z: -0.36, rz: Math.PI / 2 }, g);
+      rectC('can' + x + z, x - 0.36, z - 0.32, x + 0.36, z + 0.32); };
+    can(-14.0, -1.45, 0x4f5a52); can(-14.0, -2.25, 0x3d4a62);
+    // electric meter + a window unit hanging off the neighbor's side wall
+    const gray = M({ color: 0x9ea19f, roughness: 0.5, metalness: 0.4 });
+    box(0.06, 0.36, 0.26, gray, { x: -14.57, y: 1.45, z: -3.4 }); add(new THREE.CylinderGeometry(0.09, 0.09, 0.05, 16), M({ color: 0xd8dde0, roughness: 0.15, transparent: true, opacity: 0.8 }), { x: -14.52, y: 1.5, z: -3.4, rz: Math.PI / 2 });
+    box(0.55, 0.38, 0.6, M({ color: 0xd2cfc4, roughness: 0.55 }), { x: -14.32, y: 1.4, z: -5.6 });
+    // a plastic bottle somebody dropped in the street (it's in the photo)
+    add(new THREE.CylinderGeometry(0.035, 0.035, 0.2, 10), M({ color: 0xcfe3f2, roughness: 0.1, transparent: true, opacity: 0.75 }), { x: -1.62, y: 0.035, z: 14.7, rz: Math.PI / 2, ry: 0.5, cast: false });
+    add(new THREE.CylinderGeometry(0.018, 0.018, 0.03, 8), M({ color: 0x2a62c8, roughness: 0.4 }), { x: -1.53, y: 0.035, z: 14.66, rz: Math.PI / 2, ry: 0.5, cast: false });
   }
 
   // ---------------------------------------------------------------- neighbors + the rest of the block

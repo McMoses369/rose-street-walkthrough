@@ -48,8 +48,8 @@ The first Esc frees the mouse; the second stands you up. On a phone, drag or tap
 ## Outside: 2207 Rose Street
 Walk out the front door and you're under the carport. It's all one place, with no loading screen and no separate scene. Built from the June 2014 street photo:
 - **The house:** weathered red brick, an old shingle roof, two white front windows with window units, and the white metal carport on three brick columns. "2207" runs down the middle column.
-- **The carport:** stained, cracked concrete, three chairs and a little table, a Cowboys sign in the window, a wall lantern and the screen door. Click the screen door to open or close it. It swings shut on its own unless you're standing in it. Click a chair to sit, then press any move key or **Stand up** to get up.
-- **The yard and street:** patchy grass, the green hose cart and blue bucket, the cracked driveway, the sidewalk, the grass strip, the storm drain, the street, the curb on the far side, both neighbors, more houses, big trees and the wooden utility pole.
+- **The carport:** stained, cracked concrete, three chairs bunched by the door, a little table and an ice chest, a Cowboys sign in the window beside the door, a second window by the far column, a wall lantern and the screen door. Click the screen door to open or close it. It swings shut on its own unless you're standing in it. Click a chair to sit, then press any move key or **Stand up** to get up.
+- **The yard and street:** patchy grass, the green hose cart and blue bucket, the cracked driveway, the sidewalk, the grass strip, the storm drain, the street, the curb on the far side, both neighbors (with the grill, trash carts and meter beside the right-hand one), the bottle in the street, more houses, big trees and the wooden utility pole.
 
 **The ☀ button (or the O key)** opens the outside panel:
 - **Time:** Day (Louisiana June), Sunset, Night (the original look) or Rain.
@@ -60,8 +60,10 @@ Walk out the front door and you're under the carport. It's all one place, with n
 
 You'll hear birds, cicadas, wind, rain and the odd car. All of it is quieter when you're inside.
 
-Address options: `?time=day|sunset|night|rain`, `?memory=1`, `?view=june2014`, `?noexterior`.
+Address options: `?time=day|sunset|night|rain`, `?memory=1`, `?view=june2014`, `?mirror=0|1`, `?noexterior`.
 
-**What's best guess:** the photo is a mirror of how the rooms are laid out inside, so the outside follows the inside. The carport is over the front door, and the two front windows with units are on the other end. Other things are guesses too and are easy to change in `EXT` at the top of `js/exterior.js`: the back of the house and the side windows, the siding in the gables, the houses across the street and further down, and the tree positions.
+**Laid out like the photo:** the street photo is the mirror image of how the house model was built. So the view is shown flipped left-to-right: the carport and front door are on the right and the two front windows on the left, just like June 2014, and the inside turns with it. Piano keys, pedals, family photos, the clock and anything with writing are flipped back so they still read correctly. Nothing was moved or rebuilt. To see it the original way, use **⇋ Layout** in the ☀ panel or add `?mirror=0`. VR always shows the original way.
 
-Settings are saved per device in the browser and never sent anywhere. Add `?off=tv,room` (any of tv, discs, consoles, retro-pc, pianos, room, exterior) to the address to switch a part off, or `?noupgrades` to get the original house.
+**What's best guess:** these are easy to change in `EXT` at the top of `js/exterior.js`: the back of the house and the side windows, the siding in the gables, the houses across the street and further down, and the tree positions.
+
+Settings are saved per device in the browser and never sent anywhere. Add `?off=tv,room` (any of tv, discs, consoles, retro-pc, pianos, room, exterior, mirror) to the address to switch a part off, or `?noupgrades` to get the original house.
