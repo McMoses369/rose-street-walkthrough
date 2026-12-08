@@ -14,7 +14,7 @@ Lamps, curtains, doors, the TV, both pianos, the recliner, the ceiling fan and t
 This is a static web app only. It does not include 3D source files.
 
 ## 1013 Clements Street (new)
-The other grandparents' house in Lake Charles, starting with the front yard. Open `clement/index.html`, or use the link on the start screen. It has the same controls as Rose Street. You can open the iron driveway gate and the little picket gate, walk up the steps onto the porch, and press **I** (or tap *i*) for the layout notes, which mark each item as verified, read from a photo, or estimated. The details and open questions are in `clement/LAYOUT.md`.
+The other grandparents' house in Lake Charles, starting with the front yard. Open `clement/index.html`, or use the link on the start screen. It has the same controls as Rose Street. You can open the iron driveway gate and the little picket gate, walk up the steps onto the porch, and press **I** (or tap *i*) for the layout notes, which mark each item as verified, read from a photo, or estimated. The details and open questions are in `clement/LAYOUT.md`. The second pass adds much more house detail (turned porch posts, spindle work, brackets, shutters, real siding, gutters), live oaks made of leaf cards that sway in the wind, soft shadows and ambient occlusion on PC (press **O**).
 
 ## What's new in the living room
 

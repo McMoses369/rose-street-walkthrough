@@ -1,0 +1,345 @@
+// 1013 Clements St: the house. Two storeys, lap siding, hunter-green trim, steep front gable,
+// a wrap-around porch with turned posts, spindle frieze and cut-out brackets, a balcony on the porch roof.
+// Read off the Nov 2013 street photos; every dimension is an estimate (see LAYOUT.md).
+import { THREE, mtx, lathe, mergedMesh, R, rnd, canvas, tex } from './kit.js';
+
+export const H = { x0: -6.6, x1: 2.2, zf: -6.2, zb: -19, floor: .62, eave: 6.25, ridge: 11.3 };
+export const WING = { x0: 2.2, x1: 5.6, zf: -9.45, zb: -19.4, ridge: 9.4 };
+export const PORCH = { x0: -6.95, x1: 4.45, zf: -3.6, zh: -6.2, wrapX0: 2.2, wrapZ: -9.45, y: .62, deck: 3.05 };
+export const STEPS = { x0: -3.85, x1: -2.15, z0: -3.6, z1: -2.7 };
+export const inPorch = (x, z) => (x > PORCH.x0 && x < PORCH.x1 && z > PORCH.zh - .05 && z < PORCH.zf) || (x > PORCH.wrapX0 - .05 && x < PORCH.x1 && z > PORCH.wrapZ && z <= PORCH.zh);
+export function houseGround(x, z) {
+  if (x > STEPS.x0 && x < STEPS.x1 && z > STEPS.z0 - .02 && z < STEPS.z1) return z > -3.0 ? .155 : z > -3.3 ? .31 : .465;
+  if (inPorch(x, z)) return PORCH.y; return null;
+}
+export const FACE = { z: 0, x: Math.PI / 2, '-x': -Math.PI / 2, '-z': Math.PI };
+
+// ------------------------------------------------------------ turned profiles (r, y)
+const postProfile = h => [[.072, 0], [.072, .04], [.056, .07], [.064, .11], [.05, .16], [.046, .26], [.058, .38], [.068, .52], [.064, .64], [.05, .78], [.044, .9], [.044, h - .78], [.05, h - .52], [.06, h - .38], [.048, h - .28], [.062, h - .2], [.054, h - .15], [.068, h - .1], [.068, h - .04], [.072, h]];
+const spindleProfile = h => [[.011, 0], [.016, h * .1], [.009, h * .2], [.013, h * .35], [.018, h * .5], [.013, h * .65], [.009, h * .8], [.016, h * .9], [.011, h]];
+const balusterProfile = h => [[.024, 0], [.024, h * .08], [.017, h * .12], [.022, h * .2], [.032, h * .36], [.028, h * .48], [.017, h * .6], [.014, h * .7], [.02, h * .78], [.024, h * .86], [.024, h]];
+
+// ------------------------------------------------------------ windows (double-hung, recessed sashes, rooms behind the glass)
+export function dhWindow(k, M, { x, y, z, face = 'z', w = .9, h = 1.7, lites = [2, 1], shutters = false, crown = true, simple = false, interior = -1, trim = M.trim, shutterMat = M.green }) {
+  const f = k.frame(x, y, z, FACE[face]), cw = .11, D = .1;
+  const ii = interior >= 0 ? interior : Math.floor(rnd() * M.interiors.length);
+  f.geo(new THREE.PlaneGeometry(w, h), M.interiors[ii], mtx(0, h / 2, .008), { uv: false });
+  // sashes: top sash sits back, bottom sash forward, meeting rail in the middle
+  const sash = (v0, v1, s0, bottomRail) => {
+    f(-w / 2, v0, s0, -w / 2 + .05, v1, s0 + .03, trim); f(w / 2 - .05, v0, s0, w / 2, v1, s0 + .03, trim);
+    f(-w / 2, v1 - .05, s0, w / 2, v1, s0 + .03, trim); f(-w / 2, v0, s0, w / 2, v0 + bottomRail, s0 + .03, trim);
+    const [cols, rows] = lites; for (let i = 1; i < cols; i++) { const u = -w / 2 + w * i / cols; f(u - .01, v0, s0 + .005, u + .01, v1, s0 + .025, trim); }
+    for (let j = 1; j < rows; j++) { const v = v0 + (v1 - v0) * j / rows; f(-w / 2, v - .01, s0 + .005, w / 2, v + .01, s0 + .025, trim); }
+    f.geo(new THREE.PlaneGeometry(w - .08, v1 - v0 - .08), M.glass, mtx(0, (v0 + v1) / 2, s0 + .016));
+  };
+  sash(h / 2 - .02, h, .016, .04); sash(0, h / 2 + .02, .045, .08);
+  // casing (deep enough that the sashes read as recessed), head with a little cornice, sill + apron
+  f(-w / 2 - cw, -.02, 0, -w / 2, h + .01, D, trim); f(w / 2, -.02, 0, w / 2 + cw, h + .01, D, trim);
+  if (crown) { f(-w / 2 - cw - .02, h, 0, w / 2 + cw + .02, h + .17, D, trim); f(-w / 2 - cw - .06, h + .17, 0, w / 2 + cw + .06, h + .21, D + .035, trim); f(-w / 2 - cw - .09, h + .21, 0, w / 2 + cw + .09, h + .245, D + .055, trim); }
+  else f(-w / 2 - cw, h, 0, w / 2 + cw, h + .12, D, trim);
+  f(-w / 2 - cw - .07, -.06, 0, w / 2 + cw + .07, 0, D + .05, trim); f(-w / 2 - cw + .02, -.19, 0, w / 2 + cw - .02, -.06, .05, trim);
+  if (shutters) for (const side of [-1, 1]) {
+    const sw = w / 2 + .05, u0 = side < 0 ? -w / 2 - cw - .025 - sw : w / 2 + cw + .025, u1 = u0 + sw;
+    f(u0, -.02, .01, u0 + .05, h + .01, .05, shutterMat); f(u1 - .05, -.02, .01, u1, h + .01, .05, shutterMat);
+    f(u0, h - .06, .01, u1, h + .01, .05, shutterMat); f(u0, -.02, .01, u1, .06, .05, shutterMat); f(u0, h * .48, .01, u1, h * .52, .05, shutterMat);
+    if (simple || k.low) f(u0 + .05, .06, .015, u1 - .05, h - .06, .035, shutterMat);
+    else for (let v = .1; v < h - .08; v += .055) { if (Math.abs(v - h / 2) < .04) continue; f.geo(new THREE.BoxGeometry(sw - .1, .05, .008), shutterMat, mtx((u0 + u1) / 2, v, .03, 0, -.55)); }
+    for (const v of [.18, h - .2]) f(side < 0 ? u1 - .01 : u0 - .04, v, .05, side < 0 ? u1 + .04 : u0 + .01, v + .03, .06, M.black);  // hinges
+    f(side < 0 ? u0 - .05 : u1, .3, .02, side < 0 ? u0 : u1 + .05, .34, .05, M.black);                                          // shutter dog
+  }
+}
+
+// ------------------------------------------------------------ gable roof with thickness, rake boards, gutters, ridge cap
+export function gableRoof(k, M, { x0, x1, z0, z1, eave, ridge, along = 'z', over = .38, front = true, back = true, gutters = true, frontFill = null, backFill = null, endX = true }) {
+  if (along === 'z') {
+    const xm = (x0 + x1) / 2, xa = x0 - over, xb = x1 + over, za = z0 + over, zb = z1 - over, slope = (ridge - eave) / ((x1 - x0) / 2), ya = eave - over * slope;
+    const uvL = p => [p[2], Math.hypot(p[0] - xa, p[1] - ya)], uvR = p => [-p[2], Math.hypot(p[0] - xb, p[1] - ya)];
+    const t = .07, th = t * Math.hypot(1, slope); // slab thickness, vertical
+    k.poly([[xa, ya, za], [xm, ridge, za], [xm, ridge, zb], [xa, ya, zb]], M.shingle, uvL);
+    k.poly([[xb, ya, zb], [xm, ridge, zb], [xm, ridge, za], [xb, ya, za]], M.shingle, uvR);
+    k.poly([[xa, ya - th, zb], [xm, ridge - th, zb], [xm, ridge - th, za], [xa, ya - th, za]], M.ceiling, uvL);
+    k.poly([[xb, ya - th, za], [xm, ridge - th, za], [xm, ridge - th, zb], [xb, ya - th, zb]], M.ceiling, uvR);
+    for (const z of [za, zb]) { k.poly([[xa, ya, z], [xa, ya - th, z], [xm, ridge - th, z], [xm, ridge, z]], M.black); k.poly([[xm, ridge, z], [xm, ridge - th, z], [xb, ya - th, z], [xb, ya, z]], M.black); }
+    // ridge cap shingles
+    for (let z = zb; z < za - .01; z += .3) { const z2 = Math.min(za, z + .32); for (const s of [-1, 1]) k.beam(new THREE.Vector3(xm, ridge + .02, (z + z2) / 2), new THREE.Vector3(xm + s * .17, ridge + .02 - .17 * slope, (z + z2) / 2), z2 - z, .025, M.shingle); }
+    // fascia (green) along the eaves, rake boards up the gables, white bed moulding under them
+    for (const [x, s] of [[xa, -1], [xb, 1]]) { k.bx(Math.min(x, x + s * .04), ya - .24, zb, Math.max(x, x + s * .04), ya + .02, za, M.green); k.bx(Math.min(x, x + s * .05), ya + .005, zb, Math.max(x, x + s * .05), ya + .025, za, M.black); }
+    for (const [z, dz, on] of [[za, 1, front], [zb, -1, back]]) {
+      if (!on) continue;
+      for (const [p, q] of [[[xa, ya], [xm, ridge]], [[xm, ridge], [xb, ya]]]) {
+        k.beam(new THREE.Vector3(p[0], p[1] - .1, z + dz * .03), new THREE.Vector3(q[0], q[1] - .1, z + dz * .03), .06, .26, M.green);
+        const st = p[0] === xa ? [xa + .35, ya - .3 + .35 * slope] : [xm, ridge - .34], en = q[0] === xb ? [xb - .35, ya - .3 + .35 * slope] : [xm, ridge - .34];
+        k.beam(new THREE.Vector3(st[0], st[1], z - dz * .02), new THREE.Vector3(en[0], en[1], z - dz * .02), .04, .1, M.trim);
+      }
+    }
+    // gable walls (siding, or something special on the front)
+    k.poly([[x0, eave, z0], [x1, eave, z0], [xm, ridge - .05, z0]], frontFill || M.siding, p => [p[0], p[1]]);
+    k.poly([[x1, eave, z1], [x0, eave, z1], [xm, ridge - .05, z1]], backFill || M.siding, p => [-p[0], p[1]]);
+    if (gutters) for (const [x, s] of [[xa, -1], [xb, 1]]) gutter(k, M, new THREE.Vector3(x + s * .06, ya - .2, za), new THREE.Vector3(x + s * .06, ya - .2, zb), s, 'z');
+    return { xa, xb, za, zb, ya };
+  } else { // ridge along x, gable end at x1
+    const zm = (z0 + z1) / 2, za = z0 + over, zb = z1 - over, xa = x0, xb = x1 + over, slope = (ridge - eave) / ((z0 - z1) / 2), ya = eave - over * slope, th = .07 * Math.hypot(1, slope);
+    const uvF = p => [p[0], Math.hypot(p[2] - za, p[1] - ya)], uvB = p => [-p[0], Math.hypot(p[2] - zb, p[1] - ya)];
+    k.poly([[xb, ya, za], [xb, ridge, zm], [xa, ridge, zm], [xa, ya, za]], M.shingle, uvF);
+    k.poly([[xa, ya, zb], [xa, ridge, zm], [xb, ridge, zm], [xb, ya, zb]], M.shingle, uvB);
+    k.poly([[xa, ya - th, za], [xa, ridge - th, zm], [xb, ridge - th, zm], [xb, ya - th, za]], M.ceiling, uvF);
+    k.poly([[xb, ya - th, zb], [xb, ridge - th, zm], [xa, ridge - th, zm], [xa, ya - th, zb]], M.ceiling, uvB);
+    k.poly([[xb, ya, za], [xb, ya - th, za], [xb, ridge - th, zm], [xb, ridge, zm]], M.black); k.poly([[xb, ridge, zm], [xb, ridge - th, zm], [xb, ya - th, zb], [xb, ya, zb]], M.black);
+    for (let x = xa; x < xb - .01; x += .3) { const x2 = Math.min(xb, x + .32); for (const s of [-1, 1]) k.beam(new THREE.Vector3((x + x2) / 2, ridge + .02, zm), new THREE.Vector3((x + x2) / 2, ridge + .02 - .17 * slope, zm + s * .17), x2 - x, .025, M.shingle); }
+    for (const [z, s] of [[za, 1], [zb, -1]]) k.bx(xa, ya - .24, Math.min(z, z + s * .04), xb, ya + .02, Math.max(z, z + s * .04), M.green);
+    if (endX) { k.poly([[x1, eave, z0], [x1, eave, z1], [x1, ridge - .05, zm]], M.siding, p => [-p[2], p[1]]);
+      for (const [p, q] of [[[za, ya], [zm, ridge]], [[zm, ridge], [zb, ya]]]) k.beam(new THREE.Vector3(xb + .03, p[1] - .1, p[0]), new THREE.Vector3(xb + .03, q[1] - .1, q[0]), .06, .26, M.green); }
+    if (gutters) for (const [z, s] of [[za, 1], [zb, -1]]) gutter(k, M, new THREE.Vector3(xa, ya - .2, z + s * .06), new THREE.Vector3(xb, ya - .2, z + s * .06), s, 'x');
+    return { xa, xb, za, zb, ya };
+  }
+}
+// K-style gutter along an eave; s = which side is "outward"
+function gutter(k, M, a, b, s, axis) {
+  const o = axis === 'z' ? new THREE.Vector3(s, 0, 0) : new THREE.Vector3(0, 0, s);
+  k.beam(a.clone().addScaledVector(o, .06), b.clone().addScaledVector(o, .06), .12, .015, M.trim);                     // bottom
+  k.beam(a.clone().addScaledVector(o, .12).add(new THREE.Vector3(0, .06, 0)), b.clone().addScaledVector(o, .12).add(new THREE.Vector3(0, .06, 0)), .018, .13, M.trim); // front face
+  k.beam(a.clone().addScaledVector(o, .1).add(new THREE.Vector3(0, .13, 0)), b.clone().addScaledVector(o, .1).add(new THREE.Vector3(0, .13, 0)), .04, .018, M.trim);   // top bead
+}
+function downspout(k, M, x, z, yTop, out, toWall) {
+  // yTop: gutter bottom. out: [dx,dz] kick-out direction at the bottom; toWall: [dx,dz] offset back to the wall at the top
+  const [wx, wz] = toWall; k.beam(new THREE.Vector3(x, yTop, z), new THREE.Vector3(x + wx, yTop - .35, z + wz), .07, .055, M.trim);
+  k.bx(x + wx - .035, .32, z + wz - .028, x + wx + .035, yTop - .33, z + wz + .028, M.trim);
+  for (let y = 1.2; y < yTop - .5; y += 1.6) k.bx(x + wx - .045, y, z + wz - .04, x + wx + .045, y + .03, z + wz + .04, M.trim);  // straps
+  k.beam(new THREE.Vector3(x + wx, .34, z + wz), new THREE.Vector3(x + wx + out[0] * .3, .1, z + wz + out[1] * .3), .07, .055, M.trim);
+  k.bx(x + wx + out[0] * .45 - .15, 0, z + wz + out[1] * .45 - .15, x + wx + out[0] * .45 + .15, .04, z + wz + out[1] * .45 + .15, M.concrete);
+}
+// lattice skirt panel between two points (with a dark crawlspace behind it)
+function skirt(k, M, xa, za, xb, zb, h, inward) {
+  const dx = xb - xa, dz = zb - za, len = Math.hypot(dx, dz), ry = -Math.atan2(dz, dx), cx = (xa + xb) / 2, cz = (za + zb) / 2;
+  k.add(new THREE.PlaneGeometry(len, h - .14), M.lattice, { matrix: mtx(cx, (h - .14) / 2 + .02, cz, ry) });
+  k.add(new THREE.PlaneGeometry(len, h), M.crawl, { matrix: mtx(cx + inward[0] * .25, h / 2, cz + inward[1] * .25, ry) });
+  k.add(new THREE.BoxGeometry(len, .12, .03), M.green, { matrix: mtx(cx, h - .06, cz, ry) });
+}
+
+// ============================================================ the house
+export function buildHouse(ctx) {
+  const { k, M } = ctx, low = k.low, PF = H.floor;
+  // ---- walls (siding) + foundation skirt with brick piers
+  k.bx(H.x0, PF, H.zb, H.x1, H.eave, H.zf, M.siding);
+  k.bx(WING.x0 - .01, PF, WING.zb, WING.x1, H.eave, WING.zf, M.siding);
+  k.rectC(H.x0, H.zb, H.x1, H.zf); k.rectC(WING.x0, WING.zb, WING.x1, WING.zf);
+  k.bx(H.x0 + .3, 0, H.zb + .3, WING.x1 - .3, PF, H.zf - .3, M.crawl);
+  const pier = (x, z) => k.bx(x - .2, 0, z - .2, x + .2, PF, z + .2, M.brick);
+  for (const z of [H.zf, -10.5, -14.8, H.zb]) pier(H.x0 + .1, z === H.zf ? z - .1 : z);
+  for (const x of [H.x0 + .1, -3.5, -.6]) pier(x, H.zb + .1);
+  for (const z of [WING.zf - .1, -14.4, WING.zb + .1]) pier(WING.x1 - .1, z);
+  pier(WING.x1 - .1, WING.zb + .1); pier(3.9, WING.zb + .1);
+  skirt(k, M, H.x0 - .01, H.zf - .3, H.x0 - .01, H.zb + .3, PF, [1, 0]);
+  skirt(k, M, H.x0 + .3, H.zb - .01, WING.x1 - .3, WING.zb - .01, PF, [0, 1]);
+  skirt(k, M, WING.x1 + .01, WING.zf - .3, WING.x1 + .01, WING.zb + .3, PF, [-1, 0]);
+  // ---- trim: water table, corner boards, frieze under the eaves
+  const wt = (x0, z0, x1, z1) => k.bx(x0, PF, z0, x1, PF + .2, z1, M.trim);
+  wt(H.x0 - .03, H.zb, H.x0 + .01, H.zf); wt(H.x0, H.zb - .03, WING.x1, H.zb + .01); wt(WING.x1 - .01, WING.zb, WING.x1 + .03, WING.zf);
+  wt(WING.x0, WING.zb - .03, WING.x1, WING.zb + .01); wt(H.x0, H.zf - .01, H.x1, H.zf + .03); wt(WING.x0, WING.zf - .01, WING.x1, WING.zf + .03); wt(H.x1 - .01, WING.zf, H.x1 + .03, H.zf);
+  for (const [x, z, sx, sz] of [[H.x0, H.zf, -1, 1], [H.x1, H.zf, 1, 1], [H.x0, H.zb, -1, -1], [WING.x1, WING.zf, 1, 1], [WING.x1, WING.zb, 1, -1], [H.x1, WING.zf, 1, 1]]) {
+    k.bx(Math.min(x, x + sx * .03), PF, Math.min(z, z - sz * .14), Math.max(x, x + sx * .03), H.eave, Math.max(z, z - sz * .14), M.trim);
+    k.bx(Math.min(x, x - sx * .14), PF, Math.min(z, z + sz * .03), Math.max(x, x - sx * .14), H.eave, Math.max(z, z + sz * .03), M.trim);
+  }
+  k.bx(H.x0 - .03, H.eave - .3, H.zb, H.x0, H.eave, H.zf, M.trim); k.bx(WING.x1, H.eave - .3, WING.zb, WING.x1 + .03, H.eave, WING.zf, M.trim);
+  k.bx(WING.x0, H.eave - .3, WING.zf, WING.x1, H.eave, WING.zf + .03, M.trim); k.bx(WING.x0, H.eave - .3, WING.zb - .03, WING.x1, H.eave, WING.zb, M.trim);
+  k.bx(H.x1, H.eave - .3, WING.zf, H.x1 + .03, H.eave, H.zf, M.trim);
+  // ---- roofs
+  const main = gableRoof(k, M, { x0: H.x0, x1: H.x1, z0: H.zf, z1: H.zb, eave: H.eave, ridge: H.ridge, frontFill: M.gableBoard });
+  gableRoof(k, M, { x0: WING.x0, x1: WING.x1, z0: WING.zf, z1: WING.zb, eave: H.eave, ridge: WING.ridge, along: 'x', over: .32 });
+  downspout(k, M, main.xa - .14, main.za - .05, main.ya - .2, [0, 1], [.1, 0]);
+  downspout(k, M, main.xa - .14, main.zb + .05, main.ya - .2, [0, -1], [.1, 0]);
+  downspout(k, M, WING.x1 + .3, WING.zf + .45, H.eave - .33 * 0 - .55, [1, 0], [-.22, -.2]);
+  downspout(k, M, WING.x1 + .3, WING.zb - .45, H.eave - .55, [1, 0], [-.22, .2]);
+  // a plumbing vent and two roof vents (west slope)
+  { const sl = (H.ridge - H.eave) / ((H.x1 - H.x0) / 2), yAt = x => H.eave + (x - H.x0) * sl;
+    k.cyl(-4.6, yAt(-4.6) - .1, -13, .045, .045, .55, M.black, 10); k.cyl(-4.6, yAt(-4.6) - .02, -13, .09, .09, .04, M.black, 10);
+    for (const z of [-10, -16]) { const x = -3.3, f = k.frame(x, yAt(x) + .05, z, 0); k.add(new THREE.BoxGeometry(.4, .14, .4), M.black, { matrix: mtx(x, yAt(x) + .07, z, 0, 0, -Math.atan(sl)) }); } }
+  // ---- front gable ornament: white inner triangle, king post, collar tie, a fan at the peak
+  { const zf = H.zf + .03, xm = (H.x0 + H.x1) / 2, y0 = H.eave + .3, ins = .6, top = H.ridge - .95;
+    const pts = [[H.x0 + ins, y0], [H.x1 - ins, y0], [xm, top]];
+    for (let i = 0; i < 3; i++) { const p = pts[i], q = pts[(i + 1) % 3]; k.beam(new THREE.Vector3(p[0], p[1], zf), new THREE.Vector3(q[0], q[1], zf), .05, .12, M.trim); }
+    k.bx(xm - .06, y0, zf - .02, xm + .06, top, zf + .04, M.trim);
+    const yc = y0 + (top - y0) * .45, half = (H.x1 - H.x0 - 2 * ins) / 2 * (1 - .45);
+    k.bx(xm - half, yc - .05, zf - .02, xm + half, yc + .05, zf + .04, M.trim);
+    k.add(new THREE.CircleGeometry(.5, 18, Math.PI * 1.08, Math.PI * .84), M.trim, { matrix: mtx(xm, top + .25, zf + .03) });
+    for (let i = 0; i < 9; i++) { const a = Math.PI * 1.12 + i * Math.PI * .76 / 8; k.beam(new THREE.Vector3(xm, top + .25, zf + .05), new THREE.Vector3(xm + Math.cos(a) * .48, top + .25 + Math.sin(a) * .48, zf + .05), .02, .025, M.green); }
+    k.bx(H.x0 - .04, H.eave - .06, zf - .03, H.x1 + .04, H.eave + .18, zf + .05, M.trim); k.bx(H.x0 - .08, H.eave + .18, zf - .03, H.x1 + .08, H.eave + .24, zf + .09, M.trim); }
+
+  // ---- windows
+  const W = (o) => dhWindow(k, M, o);
+  W({ x: -5.35, z: H.zf, y: PF + .72, w: .92, h: 1.85, shutters: true, interior: 0 });
+  W({ x: -.55, z: H.zf, y: PF + .72, w: .92, h: 1.85, shutters: true, interior: 3 });
+  W({ x: H.x1, z: -7.95, y: PF + .72, w: .82, h: 1.75, face: 'x', interior: 1 });
+  W({ x: 3.9, z: WING.zf, y: PF + .72, w: .82, h: 1.75, interior: 2 });
+  W({ x: 3.9, z: WING.zf, y: 3.95, w: .8, h: 1.55 });
+  W({ x: H.x1, z: -7.95, y: 3.95, w: .8, h: 1.55, face: 'x' });
+  for (const z of [-12, -16.6]) { W({ x: WING.x1, z, y: PF + .72, w: .82, h: 1.75, face: 'x', shutters: true }); W({ x: WING.x1, z, y: 3.95, w: .8, h: 1.55, face: 'x', shutters: true }); }
+  for (const z of [-8.6, -12.8, -17]) { W({ x: H.x0, z, y: PF + .72, w: .82, h: 1.75, face: '-x', shutters: true }); W({ x: H.x0, z, y: 3.95, w: .8, h: 1.55, face: '-x', shutters: true }); }
+  for (const x of [-5, -1.5, 3.9]) { W({ x, z: x > 2.2 ? WING.zb : H.zb, y: PF + .72, w: .82, h: 1.75, face: '-z' }); W({ x, z: x > 2.2 ? WING.zb : H.zb, y: 3.95, w: .8, h: 1.55, face: '-z' }); }
+  // upstairs front: the wall of tall windows (four units with transoms) + a balcony door
+  { const f = k.frame(-3.4, 3.62, H.zf, 0), uw = 1.12, n = 4, hh = 2.25, tw = n * uw;
+    for (let i = 0; i < n; i++) { const u = -tw / 2 + uw * (i + .5);
+      f.geo(new THREE.PlaneGeometry(uw - .08, hh), M.interiors[i % 2 ? 3 : 0], mtx(u, hh / 2, .008), { uv: false });
+      f.geo(new THREE.PlaneGeometry(uw - .08, hh), M.glass, mtx(u, hh / 2, .04));
+      f(u - uw / 2 + .04, hh * .78 - .03, .02, u + uw / 2 - .04, hh * .78 + .03, .07, M.trim);              // transom bar
+      for (const uu of [-.17, .17]) f(u + uu - .01, hh * .78, .03, u + uu + .01, hh, .06, M.trim);           // transom muntins
+      f(u - uw / 2 + .04, 0, .02, u + uw / 2 - .04, .07, .07, M.trim); }
+    for (let i = 0; i <= n; i++) { const u = -tw / 2 + uw * i; f(u - .06, -.02, 0, u + .06, hh, .11, M.trim); }
+    f(-tw / 2 - .08, hh, 0, tw / 2 + .08, hh + .18, .11, M.trim); f(-tw / 2 - .12, hh + .18, 0, tw / 2 + .12, hh + .23, .15, M.trim);
+    f(-tw / 2 - .1, -.07, 0, tw / 2 + .1, -.01, .16, M.trim); }
+  { const f = k.frame(.95, PORCH.deck + .4, H.zf, 0), w = .86, h = 2.1;   // balcony door: glazed upper half
+    f(-w / 2, 0, .01, w / 2, h, .05, M.green); f.geo(new THREE.PlaneGeometry(w - .2, h * .45), M.interiors[0], mtx(0, h * .7, .052), { uv: false });
+    f.geo(new THREE.PlaneGeometry(w - .2, h * .45), M.glass, mtx(0, h * .7, .06)); for (const v of [.15, .55]) f(-w / 2 + .12, h * v * .7 + .1, .05, w / 2 - .12, h * v * .7 + .4, .065, M.greenDark);
+    f(-w / 2 - .11, 0, 0, -w / 2, h + .02, .1, M.trim); f(w / 2, 0, 0, w / 2 + .11, h + .02, .1, M.trim); f(-w / 2 - .13, h, 0, w / 2 + .13, h + .17, .1, M.trim); f(-w / 2 - .17, h + .17, 0, w / 2 + .17, h + .21, .14, M.trim);
+    k.add(new THREE.SphereGeometry(.028, 10, 8), M.brass, { matrix: mtx(.95 + w / 2 - .09, PORCH.deck + 1.4, H.zf + .08) }); }
+
+  // ---- porch: floor, skirt, steps, beds
+  const P = PORCH, Y = P.y;
+  const floorTop = (x0, z0, x1, z1) => { k.bx(x0, Y - .045, z0, x1, Y, z1, M.floor); k.bx(x0 + .05, Y - .3, z0 + .05, x1 - .05, Y - .045, z1 - .05, M.crawl); };
+  floorTop(P.x0, P.zh, P.x1, P.zf); floorTop(P.wrapX0, P.wrapZ, P.x1, P.zh);
+  k.bx(P.x0 - .02, Y - .2, P.zf - .03, P.x1 + .02, Y - .04, P.zf + .02, M.green); k.bx(P.x1 - .03, Y - .2, P.wrapZ, P.x1 + .02, Y - .04, P.zf, M.green); k.bx(P.x0 - .02, Y - .2, P.zh, P.x0 + .03, Y - .04, P.zf, M.green);
+  skirt(k, M, P.x0 + .06, P.zf + .005, STEPS.x0, P.zf + .005, Y - .2, [0, -1]); skirt(k, M, STEPS.x1, P.zf + .005, P.x1 - .06, P.zf + .005, Y - .2, [0, -1]);
+  skirt(k, M, P.x0 - .005, P.zf - .06, P.x0 - .005, P.zh, Y - .2, [1, 0]); skirt(k, M, P.x1 + .005, P.zf - .06, P.x1 + .005, P.wrapZ + .05, Y - .2, [-1, 0]);
+  k.segC(P.x0, P.zf, STEPS.x0 - .03, P.zf, .06); k.segC(STEPS.x1 + .03, P.zf, P.x1, P.zf, .06); k.segC(P.x0, P.zf, P.x0, P.zh, .06); k.segC(P.x1, P.zf, P.x1, P.wrapZ, .06);
+  k.segC(STEPS.x0 - .03, P.zf, STEPS.x0 - .03, STEPS.z1 + .02, .05); k.segC(STEPS.x1 + .03, P.zf, STEPS.x1 + .03, STEPS.z1 + .02, .05);
+  for (let i = 0; i < 3; i++) { const z1 = STEPS.z1 - i * .3, y = .155 * (i + 1);
+    k.bx(STEPS.x0 + .04, y - .155, z1 - .3, STEPS.x1 - .04, y - .035, z1 - .02, M.trim);                      // riser
+    k.bx(STEPS.x0, y - .035, z1 - .3, STEPS.x1, y, z1 + .025, M.floor); }                                      // tread with nosing
+  for (const x of [STEPS.x0 - .02, STEPS.x1 + .02]) k.poly([[x, 0, STEPS.z1 + .02], [x, 0, P.zf], [x, Y - .02, P.zf], [x, .2, STEPS.z1 + .02]], M.trim, p => [p[2], p[1]]);
+  for (const x of [STEPS.x0 - .045, STEPS.x1 - .005]) k.bx(x, 0, STEPS.z1 - .02, x + .05, .26, STEPS.z1 + .03, M.trim);
+  for (const [a, b] of [[P.x0, STEPS.x0 - .1], [STEPS.x1 + .1, P.x1]]) { k.bx(a, 0, P.zf + .02, b, .1, P.zf + .66, M.mulch); k.bx(a, 0, P.zf + .66, b, .14, P.zf + .76, M.brick); k.bx(a - .1, 0, P.zf, a, .14, P.zf + .76, M.brick); }
+  for (const [x, z] of [[-6.4, -3.25], [-5.6, -3.2], [-4.6, -3.25], [-1.6, -3.2], [-.6, -3.25], [.5, -3.2], [1.6, -3.25], [2.8, -3.2], [3.9, -3.25]]) ctx.plantRequests.push({ kind: 'shrub', x, y: .12, z, r: R(.35, .48) });
+  // ---- turned posts, frieze with spindles, cut-out brackets
+  const POSTS = [[-6.82, -3.74], [-4.05, -3.74], [-2.0, -3.74], [.95, -3.74], [4.32, -3.74], [4.32, -6.3], [4.32, -7.9], [4.32, -9.32]];
+  const D = P.deck, seg = low ? 8 : 14, ph = D - .5 - Y - .3;
+  const postGeo = lathe(postProfile(ph), seg);
+  for (const [x, z] of POSTS) {
+    k.bx(x - .085, Y, z - .085, x + .085, Y + .32, z + .085, M.trim); k.bx(x - .1, Y, z - .1, x + .1, Y + .05, z + .1, M.trim);
+    k.add(postGeo, M.trim, { matrix: mtx(x, Y + .32, z), uv: false });
+    k.bx(x - .085, D - .5, z - .085, x + .085, D, z + .085, M.trim); k.bx(x - .105, D - .52, z - .105, x + .105, D - .48, z + .105, M.trim);
+    k.circC(x, z, .1);
+  }
+  k.bx(P.x0, D, P.zh, P.x1, D + .03, P.zf, M.ceiling); k.bx(P.wrapX0, D, P.wrapZ, P.x1, D + .03, P.zh, M.ceiling);
+  k.bx(P.x0 - .04, D - .02, P.zf - .045, P.x1 + .04, D + .38, P.zf + .045, M.green); k.bx(P.x1 - .045, D - .02, P.wrapZ, P.x1 + .045, D + .38, P.zf, M.green); k.bx(P.x0 - .045, D - .02, P.zh, P.x0 + .045, D + .38, P.zf, M.green);
+  k.bx(P.x0 - .06, D + .38, P.zf - .07, P.x1 + .06, D + .42, P.zf + .07, M.trim); k.bx(P.x1 - .07, D + .38, P.wrapZ, P.x1 + .07, D + .42, P.zf, M.trim);
+  k.bx(P.x0 - .02, D - .08, P.zh, P.x1, D, P.zh + .06, M.trim);  // ledger at the wall
+  const spGeo = lathe(spindleProfile(.2), low ? 6 : 8);
+  const shape = new THREE.Shape(); { const Lb = .42; shape.moveTo(0, 0); shape.lineTo(Lb, 0); shape.lineTo(Lb, -.035); shape.absarc(0, 0, Lb - .035, -.06, -Math.PI / 2 + .06, true); shape.lineTo(.035, -Lb); shape.lineTo(0, -Lb); shape.lineTo(0, 0);
+    for (const [cx, cy, r] of [[.2, -.09, .045], [.09, -.2, .045], [.27, -.22, .03], [.06, -.06, .025]]) { const hole = new THREE.Path(); hole.absarc(cx, cy, r, 0, Math.PI * 2, true); shape.holes.push(hole); }
+    const ring = new THREE.Path(); ring.absarc(0, 0, .33, -.12, -Math.PI / 2 + .12, true); ring.absarc(0, 0, .29, -Math.PI / 2 + .14, -.14, false); shape.holes.push(ring); }
+  const brGeo = new THREE.ExtrudeGeometry(shape, { depth: .03, bevelEnabled: false, curveSegments: low ? 6 : 12 }); brGeo.translate(0, 0, -.015);
+  const runs = []; for (let i = 0; i < 4; i++) runs.push([POSTS[i], POSTS[i + 1]]); for (let i = 4; i < 7; i++) runs.push([POSTS[i], POSTS[i + 1]]);
+  const yT = D - .02, yB = D - .3;
+  for (const [a, b] of runs) {
+    const dx = b[0] - a[0], dz = b[1] - a[1], len = Math.hypot(dx, dz), ux = dx / len, uz = dz / len, ry = -Math.atan2(dz, dx);
+    const s0 = .09, s1 = len - .09;
+    for (const y of [yT - .04, yB]) k.add(new THREE.BoxGeometry(s1 - s0, .045, .05), M.trim, { matrix: mtx(a[0] + ux * len / 2, y + .022, a[1] + uz * len / 2, ry) });
+    for (let s = s0 + .07; s < s1 - .03; s += .08) k.add(spGeo, M.trim, { matrix: mtx(a[0] + ux * s, yB + .045, a[1] + uz * s), uv: false });
+    k.add(brGeo, M.trim, { matrix: mtx(a[0] + ux * s0, yB - .005, a[1] + uz * s0, ry) });
+    k.add(brGeo, M.trim, { matrix: mtx(b[0] - ux * s0, yB - .005, b[1] - uz * s0, ry + Math.PI) });
+  }
+  // ---- the balcony on the porch roof: painted deck, turned balusters, handrail, square newels with caps
+  const BY = D + .42;
+  const balGeo = lathe(balusterProfile(.74), low ? 6 : 8);
+  const rail = (xa, za, xb, zb) => { const dx = xb - xa, dz = zb - za, len = Math.hypot(dx, dz), ry = -Math.atan2(dz, dx), cx = (xa + xb) / 2, cz = (za + zb) / 2;
+    k.add(new THREE.BoxGeometry(len, .055, .09), M.trim, { matrix: mtx(cx, BY + .06, cz, ry) });
+    k.add(new THREE.BoxGeometry(len, .06, .1), M.trim, { matrix: mtx(cx, BY + .86, cz, ry) }); k.add(new THREE.BoxGeometry(len, .025, .13), M.trim, { matrix: mtx(cx, BY + .9, cz, ry) });
+    const n = Math.floor(len / .115); for (let i = 1; i < n; i++) { const t = i / n; k.add(balGeo, M.trim, { matrix: mtx(xa + dx * t, BY + .09, za + dz * t), uv: false }); } };
+  for (let i = 0; i < 7; i++) rail(...POSTS[i], ...POSTS[i + 1]);
+  rail(P.x0 + .08, -3.74, P.x0 + .08, H.zf - .05); rail(P.wrapX0 + .05, P.wrapZ + .08, 4.32, P.wrapZ + .08);
+  const newel = (x, z) => { k.bx(x - .07, BY, z - .07, x + .07, BY + .98, z + .07, M.trim); k.bx(x - .09, BY + .98, z - .09, x + .09, BY + 1.02, z + .09, M.trim); k.add(new THREE.ConeGeometry(.1, .12, 4), M.trim, { matrix: mtx(x, BY + 1.08, z, Math.PI / 4) }); };
+  for (const [x, z] of POSTS) newel(x, z); newel(P.x0 + .08, H.zf - .05);
+  k.bx(P.x0 + .05, D + .38, P.zh + .02, P.x1 - .05, D + .42, P.zf - .05, M.floor);
+  // porch ceiling details: a flush light by the door
+  k.add(new THREE.SphereGeometry(.13, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0xf6f2e6, roughness: .3, emissive: 0x332a18 }), { matrix: mtx(-3.0, D - .06, -4.9, 0, Math.PI) });
+  k.cyl(-3.0, D - .06, -4.9, .15, .15, .05, M.brass, 16);
+
+  // ---- front door, screen door, transom, lantern, mailbox, numbers
+  const DX = -3.0, DW = .94, DH = 2.12, hingeX = DX - DW / 2;
+  { const f = k.frame(DX, PF, H.zf, 0);
+    f(-DW / 2 - .13, 0, 0, -DW / 2, DH + .42, .1, M.trim); f(DW / 2, 0, 0, DW / 2 + .13, DH + .42, .1, M.trim);
+    f(-DW / 2, DH, 0, DW / 2, DH + .06, .1, M.trim);                                                        // transom bar
+    f.geo(new THREE.PlaneGeometry(DW, .34), M.interiors[0], mtx(0, DH + .23, .008), { uv: false }); f.geo(new THREE.PlaneGeometry(DW, .34), M.glass, mtx(0, DH + .23, .03));
+    f(-DW / 2 - .15, DH + .42, 0, DW / 2 + .15, DH + .6, .1, M.trim); f(-DW / 2 - .2, DH + .6, 0, DW / 2 + .2, DH + .65, .14, M.trim); f(-DW / 2 - .23, DH + .65, 0, DW / 2 + .23, DH + .69, .17, M.trim);
+    f(-DW / 2 - .02, -.02, 0, DW / 2 + .02, .01, .12, M.brass);                                              // threshold
+    f.geo(new THREE.PlaneGeometry(DW, DH), M.crawl, mtx(0, DH / 2, .004)); }
+  const door = new THREE.Group(); door.position.set(hingeX, PF, H.zf + .025); ctx.scene.add(door);
+  { const g = [], gb = [], W2 = DW - .01;
+    const B = (x0, y0, z0, x1, y1, z1, arr = g) => arr.push([new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0), mtx((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2)]);
+    B(0, 0, 0, .12, DH, .045); B(W2 - .12, 0, 0, W2, DH, .045); B(.12, DH - .12, 0, W2 - .12, DH, .045); B(.12, 0, 0, W2 - .12, .22, .045); B(.12, .92, 0, W2 - .12, 1.04, .045); B(.12, .55, .005, W2 - .12, .6, .04);
+    for (const [x0, x1] of [[.16, W2 / 2 - .03], [W2 / 2 + .03, W2 - .16]]) for (const [y0, y1] of [[.26, .52], [.63, .88]]) { B(x0, y0, .01, x1, y1, .052); B(x0 + .04, y0 + .04, .05, x1 - .04, y1 - .04, .062); }
+    B(.12, .22, .005, W2 - .12, .92, .03);
+    const dm = mergedMesh(g, M.green); door.add(dm);
+    B(.06, .03, .045, W2 - .06, .22, .05, gb); const kick = mergedMesh(gb, M.brass); door.add(kick);
+    const lace = new THREE.Mesh(new THREE.PlaneGeometry(W2 - .24, DH - 1.16 - .12), M.lace); lace.position.set(W2 / 2, 1.04 + (DH - 1.16) / 2, .022); door.add(lace);
+    const gl = new THREE.Mesh(new THREE.PlaneGeometry(W2 - .24, DH - 1.16 - .12), M.glass); gl.position.set(W2 / 2, 1.04 + (DH - 1.16) / 2, .04); door.add(gl);
+    for (const [y, r] of [[.98, .032], [1.12, .022]]) { const kn = new THREE.Mesh(new THREE.SphereGeometry(r, 14, 10), M.brass); kn.position.set(W2 - .09, y, .08); door.add(kn); const pl = new THREE.Mesh(new THREE.BoxGeometry(.05, .14, .01), M.brass); pl.position.set(W2 - .09, y, .05); door.add(pl); }
+    door.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } }); }
+  // screen door: green frame, turned-spindle band, corner brackets, brass "1013"
+  const screen = new THREE.Group(); screen.position.set(hingeX, PF, H.zf + .125); ctx.scene.add(screen);
+  { const g = [], W2 = DW - .01, B = (x0, y0, x1, y1, z0 = 0, z1 = .035) => g.push([new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0), mtx((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2)]);
+    B(0, 0, .085, DH); B(W2 - .085, 0, W2, DH); B(.085, DH - .09, W2 - .085, DH); B(.085, 0, W2 - .085, .2); B(.085, .9, W2 - .085, .97); B(.085, 1.17, W2 - .085, 1.24);
+    for (let x = .13; x < W2 - .1; x += .07) g.push([lathe(spindleProfile(.2), 6), mtx(x, .97, .018)]);
+    const fr = mergedMesh(g, M.green); screen.add(fr);
+    for (const [x, ry] of [[.085, 0], [W2 - .085, Math.PI]]) { const b = new THREE.Mesh(brGeo, M.green); b.scale.set(.55, .55, .8); b.position.set(x, DH - .09, .018); b.rotation.y = ry; b.castShadow = true; screen.add(b); }
+    for (const [y0, y1] of [[.2, .9], [1.24, DH - .09]]) { const s = new THREE.Mesh(new THREE.PlaneGeometry(W2 - .17, y1 - y0), M.screen); s.position.set(W2 / 2, (y0 + y1) / 2, .015); screen.add(s); }
+    const bar = new THREE.Mesh(new THREE.BoxGeometry(.38, .03, .03), M.brass); bar.position.set(W2 - .3, 1.05, .06); screen.add(bar);
+    const nc = canvas(64, 320), ng = nc.getContext('2d'); ng.fillStyle = '#d9b45a'; ng.font = 'bold 66px Georgia'; ng.textAlign = 'center'; ng.shadowColor = 'rgba(0,0,0,.6)'; ng.shadowBlur = 3; ['1', '0', '1', '3'].forEach((c, i) => ng.fillText(c, 32, 70 + i * 76));
+    const num = new THREE.Mesh(new THREE.PlaneGeometry(.065, .34), new THREE.MeshStandardMaterial({ map: tex(nc), transparent: true, metalness: .6, roughness: .35 })); num.position.set(.0425, 1.5, .037); screen.add(num);
+    for (const y of [.25, DH - .3]) { const hg = new THREE.Mesh(new THREE.BoxGeometry(.03, .1, .045), M.black); hg.position.set(-.01, y, .02); screen.add(hg); }
+    screen.traverse(o => { if (o.isMesh) o.receiveShadow = true; }); }
+  // wall lantern (left of the door) and a black mailbox (right of the door)
+  { const x = -4.0, y = PF + 1.8, z = H.zf; k.bx(x - .06, y - .1, z, x + .06, y + .12, z + .03, M.black); k.bx(x - .015, y - .01, z, x + .015, y + .02, z + .14, M.black);
+    k.bx(x - .1, y - .22, z + .1, x + .1, y - .19, z + .3, M.black); k.add(new THREE.ConeGeometry(.15, .14, 4), M.black, { matrix: mtx(x, y + .05, z + .2, Math.PI / 4) });
+    for (const [dx, dz] of [[-.09, .11], [.09, .11], [-.09, .29], [.09, .29]]) k.bx(x + dx - .01, y - .2, z + dz - .01, x + dx + .01, y - .02, z + dz + .01, M.black);
+    k.add(new THREE.BoxGeometry(.17, .17, .17), new THREE.MeshStandardMaterial({ color: 0xf3e9c8, roughness: .2, transparent: true, opacity: .55, emissive: 0x3a2a10 }), { matrix: mtx(x, y - .11, z + .2) }); }
+  const mailLid = new THREE.Group(); mailLid.position.set(-1.98, PF + 1.42, H.zf + .13); ctx.scene.add(mailLid);
+  { k.bx(-2.16, PF + 1.06, H.zf, -1.8, PF + 1.42, H.zf + .13, M.black); const lid = new THREE.Mesh(new THREE.BoxGeometry(.38, .03, .16), M.black); lid.position.set(0, .015, -.065); lid.castShadow = true; mailLid.add(lid);
+    const lip = new THREE.Mesh(new THREE.BoxGeometry(.38, .06, .02), M.black); lip.position.set(0, -.015, .0); mailLid.add(lip); }
+  // ---- side door on the wrap porch (stained wood, oval glass)
+  const side = new THREE.Group(); side.position.set(H.x1 + .02, PF, -6.58); ctx.scene.add(side);
+  { const g = [[new THREE.BoxGeometry(.05, 2.08, .9), mtx(0, 1.04, -.45)]]; const d = mergedMesh(g, M.doorWood); side.add(d);
+    const ov = new THREE.Mesh(new THREE.CircleGeometry(.2, 28), M.glass); ov.scale.set(1, 1.55, 1); ov.rotation.y = Math.PI / 2; ov.position.set(.03, 1.42, -.45); side.add(ov);
+    const ovi = new THREE.Mesh(new THREE.CircleGeometry(.2, 28), M.lace); ovi.scale.set(1, 1.55, 1); ovi.rotation.y = Math.PI / 2; ovi.position.set(.027, 1.42, -.45); side.add(ovi);
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(.205, .02, 6, 28), M.trim); ring.scale.set(1, 1.55, 1); ring.rotation.y = Math.PI / 2; ring.position.set(.035, 1.42, -.45); side.add(ring);
+    const kn = new THREE.Mesh(new THREE.SphereGeometry(.03, 12, 8), M.brass); kn.position.set(.06, .98, -.82); side.add(kn); }
+  { const f = k.frame(H.x1, PF, -7.03, FACE.x); f(-.58, 0, 0, -.45, 2.2, .1, M.trim); f(.45, 0, 0, .58, 2.2, .1, M.trim); f(-.6, 2.1, 0, .6, 2.3, .1, M.trim); f(-.64, 2.3, 0, .64, 2.34, .14, M.trim); }
+  // ---- porch furniture (bench with a red cushion, from the photo) + a rocker on the side porch + pots
+  { const x = .2, z = -5.72, y = Y; for (let i = 0; i < 5; i++) k.bx(x - .78, y + .42, z - .2 + i * .085, x + .78, y + .45, z - .2 + i * .085 + .07, M.doorWood);
+    for (let i = 0; i < 4; i++) k.bx(x - .78, y + .52 + i * .11, z - .25, x + .78, y + .6 + i * .11, z - .22, M.doorWood);
+    for (const dx of [-.74, .74]) { k.bx(x + dx - .03, y, z - .26, x + dx + .03, y + .98, z - .2, M.doorWood); k.bx(x + dx - .03, y, z + .17, x + dx + .03, y + .62, z + .23, M.doorWood); k.bx(x + dx - .03, y + .6, z - .24, x + dx + .03, y + .64, z + .24, M.doorWood); }
+    k.bx(x - .72, y + .45, z - .19, x + .72, y + .53, z + .19, M.cushion); k.rectC(x - .8, z - .28, x + .8, z + .25); }
+  { const x = 3.55, z = -8.3, y = Y, f = k.frame(x, y, z, -Math.PI / 2 + .3);
+    for (const s of [-1, 1]) { f.geo(new THREE.TorusGeometry(.5, .018, 5, 20, 1.2), M.trim, mtx(s * .24, .52, -.05, Math.PI / 2, 0, -Math.PI / 2 - .6)); f(s * .24 - .02, .1, -.22, s * .24 + .02, .45, -.18, M.trim); f(s * .24 - .02, .1, .18, s * .24 + .02, .62, .22, M.trim); f(s * .24 - .02, .6, -.22, s * .24 + .02, .64, .26, M.trim); f(s * .24 - .02, .45, -.26, s * .24 + .02, 1.1, -.22, M.trim); }
+    for (let i = 0; i < 5; i++) f(-.22, .44, -.2 + i * .085, .22, .47, -.13 + i * .085, M.trim); for (let i = 0; i < 7; i++) f(-.2 + i * .066, .5, -.26, -.17 + i * .066, 1.05, -.23, M.trim); f(-.25, 1.05, -.27, .25, 1.12, -.21, M.trim);
+    k.circC(x, z, .35); }
+  for (const [x, z, y, r] of [[-4.15, -3.38, Y, .2], [-1.75, -3.38, Y, .2], [-3.62, -2.84, .155, .16], [1.7, -4.05, Y, .22], [3.95, -4.05, Y, .22]]) {
+    k.add(lathe([[r * .7, 0], [r * .75, .02], [r, r * 1.6], [r * 1.08, r * 1.65], [r * 1.08, r * 1.8], [r * .95, r * 1.8], [r * .9, r * 1.7]], 16), M.terracotta, { matrix: mtx(x, y, z), uv: false });
+    k.add(new THREE.CylinderGeometry(r * .9, r * .9, .02, 16), M.soil, { matrix: mtx(x, y + r * 1.66, z) });
+    ctx.plantRequests.push({ kind: 'potted', x, y: y + r * 1.7, z, r: r * 1.6 }); }
+  // hanging ferns between the front posts (a Louisiana porch staple; not visible in the photos)
+  for (const x of [-5.45, 2.65]) { const z = -3.95, top = D - .02, y = D - .75; for (const a of [0, 2.1, 4.2]) k.beam(new THREE.Vector3(x, top, z), new THREE.Vector3(x + Math.cos(a) * .16, y + .12, z + Math.sin(a) * .16), .008, .008, M.black);
+    k.add(lathe([[.1, 0], [.17, .04], [.19, .13], [.17, .14]], 14), M.rubber, { matrix: mtx(x, y, z), uv: false }); k.cyl(x, top - .03, z, .03, .03, .03, M.black, 8);
+    ctx.plantRequests.push({ kind: 'fern', x, y: y + .12, z, r: .45 }); }
+  // ---- the east side: electric meter + conduit to the service drop, AC condenser, hose bib, back stoop
+  { const x = WING.x1, z = -10.4; k.bx(x, 1.3, z - .15, x + .14, 1.75, z + .15, M.galv); k.add(new THREE.CylinderGeometry(.09, .09, .09, 20), M.glass, { matrix: mtx(x + .18, 1.56, z, 0, 0, Math.PI / 2) });
+    k.add(new THREE.CylinderGeometry(.095, .095, .06, 20), M.galv, { matrix: mtx(x + .15, 1.56, z, 0, 0, Math.PI / 2) });
+    k.cyl(x + .07, 1.75, z, .025, .025, H.eave - 1.75 + .4, M.galv, 8); k.cyl(x + .07, H.eave + .4, z, .04, .06, .16, M.black, 8); }
+  { const x = 6.25, z = -13.4; k.bx(x - .38, 0, z - .38, x + .38, .08, z + .38, M.concrete); k.bx(x - .33, .08, z - .33, x + .33, .82, z + .33, M.condenser);
+    for (let y = .14; y < .78; y += .04) for (const [dx, dz, w, d] of [[-.335, 0, .01, .62], [.335, 0, .01, .62], [0, -.335, .62, .01], [0, .335, .62, .01]]) k.bx(x + dx - w / 2, y, z + dz - d / 2, x + dx + w / 2, y + .015, z + dz + d / 2, M.black);
+    k.add(new THREE.CircleGeometry(.26, 24), M.black, { matrix: mtx(x, .825, z, 0, -Math.PI / 2) }); for (let a = 0; a < 3.14; a += .52) k.add(new THREE.BoxGeometry(.54, .01, .015), M.galv, { matrix: mtx(x, .83, z, a) });
+    k.beam(new THREE.Vector3(x - .33, .5, z - .2), new THREE.Vector3(WING.x1 + .03, .5, z - .2), .03, .03, M.black); k.beam(new THREE.Vector3(WING.x1 + .03, .5, z - .2), new THREE.Vector3(WING.x1 + .03, 1.2, z - .2), .03, .03, M.black);
+    k.rectC(x - .4, z - .4, x + .4, z + .4); }
+  { const x = WING.x1, z = -11.3; k.cyl(x + .05, .52, z, .02, .02, .06, M.brass, 8); k.add(new THREE.TorusGeometry(.2, .035, 6, 20), M.rubber, { matrix: mtx(x + .1, .32, z, Math.PI / 2) }); k.add(new THREE.TorusGeometry(.15, .035, 6, 20), M.rubber, { matrix: mtx(x + .1, .32, z, Math.PI / 2 + .2) }); }
+  { const f = k.frame(3.9, PF, WING.zb, FACE['-z']); f(-.45, 0, .01, .45, 2.05, .05, M.trim); f(-.58, 0, 0, -.45, 2.2, .1, M.trim); f(.45, 0, 0, .58, 2.2, .1, M.trim); f(-.6, 2.1, 0, .6, 2.3, .1, M.trim);
+    k.bx(3.2, 0, WING.zb - 1.0, 4.6, PF - .05, WING.zb, M.concrete); k.bx(3.3, 0, WING.zb - 1.32, 4.5, .28, WING.zb - 1.0, M.concrete); k.rectC(3.2, WING.zb - 1.0, 4.6, WING.zb); }
+
+  // ---- interactables
+  let doorOpen = false, mailOpen = false, doorT = 0, mailT = 0;
+  ctx.thing('front_door', 'Front door', door, { verb: () => doorOpen ? 'Close' : 'Open', isOn: () => doorOpen, toggle() { doorOpen = !doorOpen; ctx.sfx.creak(); if (doorOpen) ctx.toast('The inside isn\'t built yet. Tell me the rooms and I\'ll do them next.'); } });
+  ctx.thing('screen_door', 'Screen door (1013)', screen, { verb: () => doorOpen ? 'Close' : 'Open', isOn: () => doorOpen, toggle() { ctx.things.front_door.toggle(); } });
+  ctx.thing('side_door', 'Side door', side, { verb: () => 'Knock on', toggle() { ctx.sfx.knock(); ctx.toast('No answer. The inside isn\'t built yet.'); } });
+  ctx.thing('mailbox', 'Mailbox', mailLid, { verb: () => mailOpen ? 'Close' : 'Open', isOn: () => mailOpen, toggle() { mailOpen = !mailOpen; ctx.sfx.latch(); if (mailOpen) ctx.toast('Empty.'); } });
+  ctx.anims.push(dt => { let moving = false; const e = (c, t) => { const n = c + (t - c) * Math.min(1, dt * 4); if (Math.abs(n - t) > .002) moving = true; return Math.abs(n - t) < .002 ? t : n; };
+    doorT = e(doorT, doorOpen ? 1 : 0); door.rotation.y = doorT * 1.25; screen.rotation.y = -doorT * 1.65; mailT = e(mailT, mailOpen ? 1 : 0); mailLid.rotation.x = -mailT * 1.4; return moving; });
+}

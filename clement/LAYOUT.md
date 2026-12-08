@@ -37,6 +37,15 @@ OpenStreetMap only has interpolated house numbers on this block, with no buildin
 | Sidewalk / curb / street | sidewalk z 1.25 … 2.45, curb z 4.45, street 8 m wide |
 | Bank St | centreline at x −32 |
 
+## How it's built (second pass: more realism and house detail)
+
+The code is split into modules in `clement/js/`: `kit.js` (geometry batching and procedural textures), `materials.js`, `house.js`, `site.js`, `plants.js` and `main.js`.
+- **House:** the siding has real lap courses. There are corner boards, a water table and a frieze, and the windows have recessed double-hung sashes, crowns, louvered shutters and a view of rooms behind the glass. The porch has turned posts, a spindle frieze, cut-out brackets, a beadboard ceiling, a balcony with balusters, a paneled front door, a screen door with brass "1013", a lantern, a mailbox, a bench, a rocker, ferns and pots. There are also gutters and downspouts, roof vents, brick piers with lattice, an electric meter and an AC unit.
+- **Yard:** the picket fence has posts and caps, and the iron driveway gate swings open. The driveway is gravel, the sidewalk is jointed, and the street has curbs, gutters and a storm drain. Utility poles carry wires and a service drop.
+- **Plants:** live oaks, a cedar and crape myrtles are made of thousands of leaf cards that sway in the wind and cast dappled shadows. The lawn has grass tufts and there are fallen leaves.
+- **Light:** a physical sky and sun with soft shadows. PCs also get ambient occlusion (press **O** to toggle it). Phones use lighter settings.
+- Porch furniture, the door style, the house colours on the back and the houses across the street are *typical-of-the-era* guesses, not taken from the photos. Tell me what's really there and I'll match it.
+
 ## Questions for you
 1. Is there a gate in the picket fence and a walk to the steps (I added one), or did you go in through the driveway gate?
 2. What does the sign on the oak say? What kind of tree is the tall one in front: cedar or cypress?
