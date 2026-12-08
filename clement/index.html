@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Clements Street">
+<meta name="theme-color" content="#0b1016"><meta name="format-detection" content="telephone=no">
+<link rel="icon" href="../icon-192.png"><link rel="apple-touch-icon" href="../icon-192.png">
+<title>Clements Street — walk-through</title>
+<style>
+  html,body{margin:0;height:100%;background:#0b1016;overflow:hidden;font-family:Georgia,'Times New Roman',serif;color:#f3ead7;overscroll-behavior:none;-webkit-text-size-adjust:100%}
+  body{position:fixed;inset:0;width:100%;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+  canvas{display:block;touch-action:none;outline:none}
+  .mob-only{display:none}.mobile .mob-only{display:block}.mobile .pc-only{display:none}
+  #overlay{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:radial-gradient(ellipse at center,rgba(18,40,30,.82),rgba(4,7,8,.96));z-index:5;cursor:pointer;text-align:center;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);box-sizing:border-box}
+  #overlay h1{font-weight:normal;letter-spacing:.16em;font-size:40px;margin:0 0 6px}
+  #overlay .sub{opacity:.75;font-style:italic;margin-bottom:24px;padding:0 16px}
+  #overlay .keys{font-family:system-ui,sans-serif;font-size:13px;opacity:.82;line-height:1.9;padding:0 16px}
+  #overlay .go{margin-top:24px;padding:10px 26px;border:1px solid #9cc6a8;border-radius:2px;letter-spacing:.2em;font-size:14px}
+  #overlay a{color:#bfe0c8;font:13px system-ui,sans-serif;margin-top:18px;opacity:.8}
+  .mobile #overlay h1{font-size:28px}.mobile #overlay .keys{font-size:14px}
+  #cross{position:fixed;left:50%;top:50%;width:6px;height:6px;margin:-3px 0 0 -3px;border-radius:50%;background:rgba(255,250,235,.6);z-index:3;pointer-events:none}
+  #label{position:fixed;left:50%;top:calc(50% + 22px);transform:translateX(-50%);padding:5px 11px;background:rgba(8,18,14,.74);border:1px solid rgba(156,198,168,.55);border-radius:3px;font:13px system-ui,sans-serif;z-index:3;pointer-events:none;display:none;white-space:nowrap}
+  .mobile #label{font-size:15px;padding:7px 13px;max-width:80vw;white-space:normal;text-align:center}
+  #hint{position:fixed;left:12px;bottom:10px;font:12px system-ui,sans-serif;opacity:.6;z-index:3;pointer-events:none;text-shadow:0 1px 2px #000}
+  .mobile #hint{display:none}
+  #toast{position:fixed;left:50%;top:calc(18px + env(safe-area-inset-top));transform:translateX(-50%);max-width:86vw;padding:9px 15px;background:rgba(8,18,14,.85);border:1px solid rgba(156,198,168,.55);border-radius:4px;font:14px system-ui,sans-serif;z-index:7;opacity:0;transition:opacity .25s;pointer-events:none;text-align:center}
+  #toast.show{opacity:1}
+  .tbtn{position:fixed;z-index:4;display:none;width:54px;height:54px;border-radius:50%;background:rgba(8,20,14,.55);border:1px solid rgba(156,198,168,.65);color:#f3ead7;font:600 13px system-ui,sans-serif;letter-spacing:.06em;align-items:center;justify-content:center;-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px)}
+  .tbtn svg{width:24px;height:24px;fill:none;stroke:#f3ead7;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+  .mobile.playing .tbtn{display:flex}
+  #bSound{right:calc(14px + env(safe-area-inset-right));top:calc(12px + env(safe-area-inset-top));width:44px;height:44px}
+  #bInfo{right:calc(68px + env(safe-area-inset-right));top:calc(12px + env(safe-area-inset-top));width:44px;height:44px;font:italic 600 19px Georgia,serif}
+  #bHelp{right:calc(122px + env(safe-area-inset-right));top:calc(12px + env(safe-area-inset-top));width:44px;height:44px;font-size:18px}
+  #bUse{right:calc(22px + env(safe-area-inset-right));bottom:calc(26px + env(safe-area-inset-bottom));width:72px;height:72px;font-size:15px;background:rgba(20,50,34,.6)}
+  #bUse.ready{box-shadow:0 0 18px 4px rgba(170,230,190,.6);border-color:#bfe9cc}
+  #joy{position:fixed;z-index:3;display:none;width:124px;height:124px;margin:-62px 0 0 -62px;border-radius:50%;border:1.5px solid rgba(230,255,240,.3);background:rgba(230,255,240,.06);pointer-events:none;transition:opacity .2s}
+  #joy i{position:absolute;left:50%;top:50%;width:54px;height:54px;margin:-27px 0 0 -27px;border-radius:50%;background:rgba(200,240,215,.35);border:1px solid rgba(220,255,235,.6)}
+  .mobile.playing #joy{display:block}
+  #info{position:fixed;inset:0;z-index:8;display:none;background:rgba(4,8,7,.94);overflow:auto;-webkit-overflow-scrolling:touch;touch-action:pan-y;padding:calc(20px + env(safe-area-inset-top)) 18px calc(30px + env(safe-area-inset-bottom));box-sizing:border-box;font:14px/1.55 system-ui,sans-serif}
+  #info .in{max-width:680px;margin:0 auto}
+  #info h2{font:normal 26px Georgia,serif;letter-spacing:.06em;margin:4px 0 2px}
+  #info h3{font:600 13px system-ui,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:#9cc6a8;margin:20px 0 6px}
+  #info ul{margin:0;padding-left:20px}#info li{margin:3px 0}
+  #info .tag{display:inline-block;font-size:11px;padding:1px 6px;border-radius:9px;margin-right:6px;vertical-align:1px}
+  #info .v{background:#1d4a32;color:#cdeed8}#info .p{background:#4a3a14;color:#f1dfae}#info .e{background:#3a2430;color:#f0cfe0}
+  #info button{margin-top:22px;font:600 14px system-ui,sans-serif;color:#f3ead7;background:#173826;border:1px solid #9cc6a8;border-radius:20px;padding:9px 20px}
+  #info a{color:#bfe0c8}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+</head>
+<body>
+<div id="overlay"><h1>CLEMENTS STREET</h1><div class="sub">1013 Clements St, Lake Charles: the front yard, on an autumn afternoon</div>
+  <div class="keys mob-only">Left thumb: walk &nbsp;·&nbsp; drag the right side: look around<br>Tap a gate or door to use it &nbsp;·&nbsp; <i>i</i>: layout notes<br>Landscape feels best</div>
+  <div class="keys pc-only">W A S D / arrows: walk &nbsp;·&nbsp; mouse: look &nbsp;·&nbsp; Shift: walk faster<br>Click or E: use what you're looking at (gates, doors, mailbox)<br>I: layout notes &nbsp;·&nbsp; M: sound &nbsp;·&nbsp; Q: shadows &nbsp;·&nbsp; O: ambient occlusion &nbsp;·&nbsp; Esc: pause</div>
+  <div class="go" id="go">LOADING…</div>
+  <a href="../index.html" id="toRose" onclick="event.stopPropagation()" ontouchend="event.stopPropagation()">← back to Rose Street</a></div>
+<div id="cross"></div><div id="joy"><i></i></div><div id="label"></div><div id="toast"></div>
+<div class="tbtn" id="bUse">USE</div>
+<div class="tbtn" id="bHelp">?</div>
+<div class="tbtn" id="bInfo">i</div>
+<div class="tbtn" id="bSound"><svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path id="wave" d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12"/></svg></div>
+<div id="hint">1013 Clements St · E use · I layout notes · M sound</div>
+<div id="info"><div class="in">
+  <h2>1013 Clements Street</h2>
+  <div style="opacity:.75">Lake Charles, LA 70601. This is a first pass at the front yard. Below, each item is marked by how sure it is.</div>
+  <div style="margin-top:10px"><span class="tag v">verified</span>from map data &nbsp; <span class="tag p">photo</span>read off the street photos &nbsp; <span class="tag e">estimate</span>a guess you should check</div>
+  <h3>Where it is</h3><ul>
+    <li><span class="tag v">verified</span>U.S. Census geocoder matches it as “1013 CLEMENTS ST”, 1001–1199 block, at 30.22882 N, 93.20689 W. The official name is <b>Clements</b>, with an s.</li>
+    <li><span class="tag v">verified</span>OpenStreetMap: Clements St runs straight east–west. The block is bounded by Bank St (west), Louisiana Ave (east) and S. Division St (north), about 137 m by 106 m.</li>
+    <li><span class="tag v">verified</span>It's on the north side of the street, so the house faces south. The afternoon sun comes over your shoulder from the street.</li>
+    <li><span class="tag v">verified</span>It's inside the Charpentier / Lake Charles Historic District (on the National Register since 1990).</li>
+    <li><span class="tag e">estimate</span>That it's the second lot east of Bank St, with the corner house as the left neighbor. The map only has interpolated house numbers here, no building outlines.</li></ul>
+  <h3>The house (front)</h3><ul>
+    <li><span class="tag p">photo</span>Two storeys, white lap siding, dark green trim, a steep front gable with a green gable face, and dark shingles.</li>
+    <li><span class="tag p">photo</span>A full-width front porch with a green floor, green lattice skirt, white posts and gingerbread fretwork. It wraps around the east side.</li>
+    <li><span class="tag p">photo</span>An upstairs balcony with plain square white pickets on top of the porch that wraps down the east side, three big picture windows and a dark glass door under the gable, plain square porch posts, a dark green gable with a thin white outline, and tall straight-trunk oaks by the drive.</li>
+    <li><span class="tag p">photo</span>A dark green front door with a screen door. “1013” is on the door.</li>
+    <li><span class="tag e">estimate</span>All the sizes: about 8.8 m wide, 2.6 m porch depth, front wall about 6 m behind the fence, and the roof heights.</li></ul>
+  <h3>The yard</h3><ul>
+    <li><span class="tag p">photo</span>A white picket fence along the sidewalk, and a tall red-barked tree just inside it in front of the porch.</li>
+    <li><span class="tag p">photo</span>A wooden utility pole at the fence line, with wires along the street.</li>
+    <li><span class="tag p">photo</span>A double wrought-iron driveway gate with an arched top and a band of circles, opening onto a gravel drive and yard.</li>
+    <li><span class="tag p">photo</span>A tall wooden privacy fence east of the gate, with brick at its base.</li>
+    <li><span class="tag p">photo</span>Big oaks shading the gravel. One has a small white sign on its trunk.</li>
+    <li><span class="tag p">photo</span>A white detached garage at the back of the drive, and a picnic table on the back lawn.</li>
+    <li><span class="tag p">photo</span>Crape myrtles (red in November) along the sidewalk, and a no-parking sign by the curb.</li>
+    <li><span class="tag e">estimate</span>A small picket gate and walk to the front steps (I couldn't see one in the photos), the lot width (~31 m), lot depth (~34 m), and the garage size.</li>
+    <li><span class="tag e">estimate</span>Porch details that are typical for houses like this but too small to read in the photos: the exact bracket pattern, gutters, the lantern and the mailbox.</li>
+    <li><span class="tag e">estimate</span>The houses across the street and down the block are generic stand-ins so the street isn't empty. They aren't the real neighbors.</li></ul>
+  <h3>What I need from you</h3><ul>
+    <li>Is there a gate in the picket fence and a walk to the front steps, or do you come in through the driveway gate?</li>
+    <li>What does the sign on the oak say, and what are the tall front tree and the big oaks (live oak? cedar? cypress?)</li>
+    <li>How far back does the yard go, and what's behind the wooden fence on the east side?</li>
+    <li>Was there a mailbox, porch swing, rocking chairs, flower beds, a dog, or a car usually parked in the drive?</li>
+    <li>What year should it look like? The photos are from November 2013.</li></ul>
+  <button id="infoClose">Close</button>
+</div></div>
+<script>addEventListener('error', e => { const g = document.getElementById('go'); if (g && /LOADING|PAINTING|BUILDING|LAYING|PLANTING/.test(g.textContent)) g.textContent = 'Could not load: ' + (e.message || 'error'); });</script>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
