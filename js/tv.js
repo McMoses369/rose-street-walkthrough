@@ -2,13 +2,16 @@
 // a channel guide, channel-number overlay and static between channels, plus a fallback chain per channel.
 // Inputs (DVD, game consoles) plug in through tvApi.registerInput().
 import { el, toast, tap, store, ProjectedScreen, planeCorners } from './common.js';
+import { pickFiles } from './local-files.js';
 
 const BUILTIN = [   // always available, even offline or if channels.json fails to load
   { num: 2, name: 'Color Bars', sources: [{ type: 'builtin', pattern: 'bars' }] },
-  { num: 3, name: 'Rose Street Classics', sources: [{ type: 'builtin', pattern: 'oldshow' }] },
-  { num: 13, name: 'Rose Street Clock', sources: [{ type: 'builtin', pattern: 'clock' }] },
 ];
-const TYPE_LABEL = { builtin: 'built-in', site: 'retro TV site', archive: 'Internet Archive', file: 'my videos', youtube: 'YouTube', dvd: 'DVD', game: 'game' };
+// Shows-only TV: game-console inputs (game_ps2, game_ps1, game_snes from js/consoles.js) are not offered on the TV.
+// Set to false to bring the console inputs back. The DVD input is unchanged.
+const SHOWS_ONLY_TV = true;
+const isGameInput = name => SHOWS_ONLY_TV && /^game_/.test(name);
+const TYPE_LABEL = { builtin: 'built-in', site: 'retro TV site', archive: 'Internet Archive', file: 'my videos', youtube: 'YouTube', dvd: 'DVD', game: 'game', link: 'free official link', myvideos: 'my videos' };
 
 export default async function initTV(ctx) {
   const { THREE, things, anims, isMobile, hooks } = ctx;
@@ -36,16 +39,16 @@ export default async function initTV(ctx) {
   let pic = null;            // current picture {kind:'canvas'|'video'|'dom', ...}
   let tuning = 0, osdUntil = 0, msg = '', msgUntil = 0, t = 0, staticSnd = null, tone = null;
   let input = 'tv'; const inputs = { tv: { label: 'TV', available: () => true } };
-  let srcIdx = 0, tuneToken = 0, failTimer = 0;
+  let srcIdx = 0, tuneToken = 0, failTimer = 0, defaultCh = 2;
 
   // ---------------------------------------------------------------- channels
   async function loadChannels() {
     let list = [];
-    try { const r = await fetch('channels/channels.json', { cache: 'no-cache' }); if (r.ok) list = (await r.json()).channels || []; } catch (e) { console.warn('[tv] channels.json not loaded, using built-in channels', e); }
+    try { const r = await fetch('channels/channels.json', { cache: 'no-cache' }); if (r.ok) { const j = await r.json(); list = j.channels || []; if (j.defaultChannel) defaultCh = j.defaultChannel; } } catch (e) { console.warn('[tv] channels.json not loaded, using built-in channels', e); }
     for (const b of BUILTIN) if (!list.some(c => c.num === b.num)) list.push(b);
     for (const c of store.get('tv:custom', [])) if (!list.some(x => x.num === c.num)) list.push({ ...c, custom: true });
     list.sort((a, b) => a.num - b.num); chList = list;
-    const want = store.get('tv:ch', 3); chIdx = Math.max(0, chList.findIndex(c => c.num === want)); lastIdx = chIdx;
+    const want = store.get('tv:ch', defaultCh); chIdx = Math.max(0, chList.findIndex(c => c.num === want)); lastIdx = chIdx;
   }
   await loadChannels();
   const ch = () => chList[chIdx];
@@ -63,7 +66,7 @@ export default async function initTV(ctx) {
   function clearPic() {
     clearTimeout(failTimer); setTone(false);
     if (pic) { try { pic.stop && pic.stop(); } catch (e) {} }
-    pic = null; if (proj) { proj.set(null); proj.show(false); proj.el.classList.remove('live'); } siteMode(false);
+    hideCard(); pic = null; if (proj) { proj.set(null); proj.show(false); proj.el.classList.remove('live'); } siteMode(false);
   }
   function videoEl(src, cors) {
     const v = el('video', { playsinline: true, 'webkit-playsinline': true, preload: 'auto' }); if (cors) v.crossOrigin = 'anonymous';
@@ -71,7 +74,7 @@ export default async function initTV(ctx) {
   }
   function showVideo(v, info = {}) {   // draw a <video> (or MediaStream) into the 3D glass
     pic = { kind: 'video', video: v, info, stop() { try { v.pause(); } catch (e) {} if (!info.keep) { v.removeAttribute('src'); v.srcObject = null; v.load(); } } };
-    applyVolume(); v.play().catch(() => { msgOn('Tap the TV or press ⏯ to start the picture', 4); });
+    applyVolume(); v.play().catch(() => { if (pic && pic.video === v && v.readyState < 2 && !v.error) msgOn('Tap the TV or press ⏯ to start the picture', 4); });
     return pic;
   }
   function showDom(node, info = {}) {  // put an iframe/video exactly on the glass
@@ -117,6 +120,10 @@ export default async function initTV(ctx) {
     return out;
   }
   async function archiveItem(s) {   // pick an Internet Archive item + a browser-playable file
+    if (s.items && s.items.length) {   // curated list of public-domain items (each verified on archive.org): pick one at random, no search needed
+      const it = s.items[Math.floor(Math.random() * s.items.length)];
+      return { id: it.identifier, url: `https://archive.org/download/${it.identifier}/${encodeURIComponent(it.file)}`, title: it.title, curated: true };
+    }
     let id = s.identifier;
     if (!id) { const q = s.query || `collection:(${s.collection}) AND mediatype:movies`;
       const r = await timeoutFetch(`https://archive.org/advancedsearch.php?q=${encodeURIComponent(q)}&fl[]=identifier&rows=80&page=1&output=json`);
@@ -151,9 +158,9 @@ export default async function initTV(ctx) {
         const v = videoEl(item.url, true); live(v);
         v.addEventListener('error', () => { if (token !== tuneToken) return;   // maybe no CORS: play it as a normal video on top of the glass
           const v2 = videoEl(item.url, false); live(v2); v2.autoplay = true; v2.addEventListener('error', () => token === tuneToken && sourceFailed('archive video error'), { once: true });
-          clearPic(); showDom(v2, { transport: true, title: item.title }); v2.play().catch(() => {}); }, { once: true });
+          clearPic(); showDom(v2, { transport: true, title: item.title }); v2.play().catch(() => {}); if (item.title) msgOn(item.title + ' · public domain (archive.org)', 5); }, { once: true });
         failAfter(15000, token, 'archive timeout'); v.addEventListener('playing', () => clearTimeout(failTimer), { once: true });
-        showVideo(v, { transport: true, title: item.title }); if (item.title) msgOn(item.title, 4); return;
+        showVideo(v, { transport: true, title: item.title }); if (item.title) msgOn(item.curated ? item.title + ' · public domain (archive.org)' : item.title, 5); return;
       }
       const f = el('iframe', { src: `https://archive.org/embed/${item.id}?autoplay=1`, allow: 'autoplay; fullscreen', referrerpolicy: 'no-referrer-when-downgrade' });
       showDom(f, { title: item.title, siteAudio: true }); return;
@@ -180,8 +187,46 @@ export default async function initTV(ctx) {
       msgOn(s.verified ? 'Use “Use site ▸” on the remote to press the site\'s own buttons' : 'If the picture stays blank, this site refuses to be shown in a page — press ⏭ Next source', 7);
       return;
     }
+    if (s.type === 'link') { showCard({ title: s.title || c.name, blurb: s.blurb || '', buttons: [{ text: s.button || 'Open ↗', href: s.url }], note: 'Opens in a new tab' }); showCanvas(cardPic(s), { card: true }); return; }
+    if (s.type === 'myvideos') {
+      if (myFiles.length) { playMine(token); return; }
+      showCard({ title: 'My videos', blurb: 'Pick one or more video files from this device. They play right here on the TV and are never uploaded.', buttons: [{ text: '📁 Choose videos…', pick: true }], note: 'MP4 / M4V / WebM / MOV work best' });
+      showCanvas(cardPic({ title: 'My videos', button: '📁 Choose videos…', blurb: 'Press “My videos” on the remote' }), { card: true }); return;
+    }
     sourceFailed('unknown type ' + s.type);
   }
+  // ---- card channels (Pluto TV link, My videos): a picture on the glass + a real button panel (works with mouse and touch)
+  const myFiles = [];   // File objects chosen this session (stay on this device)
+  let mineIdx = 0, mineUrl = null;
+  function cardPic(s) {
+    return (c, W, H) => { c.fillStyle = '#0b1230'; c.fillRect(0, 0, W, H); const g = c.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#1c2f6b'); g.addColorStop(1, '#070b1c'); c.fillStyle = g; c.fillRect(0, 0, W, H);
+      c.fillStyle = '#ffd86b'; c.font = `bold ${H * .075}px Georgia, serif`; c.fillText((s.title || '').slice(0, 26), W * .06, H * .3);
+      c.fillStyle = '#e8eefc'; c.font = `${H * .042}px system-ui`; const words = (s.blurb || '').split(' '); let line = '', y = H * .43; for (const w of words) { if ((line + w).length > 44) { c.fillText(line, W * .06, y); y += H * .055; line = ''; } line += w + ' '; } c.fillText(line, W * .06, y);
+      c.fillStyle = '#c9a23e'; c.fillRect(W * .06, H * .74, W * .5, H * .12); c.fillStyle = '#1a1206'; c.font = `bold ${H * .05}px system-ui`; c.fillText(s.button || 'Open ↗', W * .09, H * .815); };
+  }
+  function playMine(token) {
+    if (!myFiles.length) return sourceFailed('no files chosen'); mineIdx = mineIdx % myFiles.length;
+    if (mineUrl) URL.revokeObjectURL(mineUrl); const f = myFiles[mineIdx]; mineUrl = URL.createObjectURL(f); const v = videoEl(mineUrl, false);
+    v.addEventListener('ended', () => { mineIdx++; if (token === tuneToken) { const t2 = ++tuneToken; playMine(t2); } });
+    v.addEventListener('error', () => { if (token === tuneToken) { msgOn(`${f.name} can't play in this browser (try MP4)`, 5); toast(`${f.name} can't play here. MP4 works best.`); } }, { once: true });
+    showVideo(v, { transport: true, title: f.name }); msgOn('My videos: ' + f.name.replace(/\.[^.]+$/, ''), 4);
+  }
+  async function pickMine() {
+    const files = await pickFiles('video/*,.mp4,.m4v,.mov,.webm,.ogv', true); if (!files.length) return;
+    myFiles.length = 0; myFiles.push(...files); mineIdx = 0; hideCard(); const i = chList.findIndex(c => c.sources.some(s => s.type === 'myvideos'));
+    if (!on) power(true); if (i >= 0 && (i !== chIdx || input !== 'tv')) tune(i, 'pick'); else { const token = ++tuneToken; clearPic(); playMine(token); }
+  }
+  const CARD = el('div', { id: 'rsTvCard', class: 'rs-panel rs-ui', hidden: true }); document.body.appendChild(CARD); let cardOn = false;
+  // card placement lives here (not in ui.css) so the change stays inside js/tv.js
+  if (!document.getElementById('rsTvCardCss')) { const st = el('style', { id: 'rsTvCardCss' }); st.textContent = '#rsTvCard{left:50%;bottom:calc(92px + env(safe-area-inset-bottom));transform:translateX(-50%);width:min(380px,90vw);z-index:8}#rsTvCard .rs-note{max-width:none}#rsTvCard .rs-btn{cursor:pointer}'; document.head.appendChild(st); }
+  function showCard(o) {
+    CARD.innerHTML = `<button class="rs-x" data-x aria-label="Close">✕</button><h3>${o.title}</h3><div class="rs-note">${o.blurb}</div><div class="rs-row" id="rsTvCardBtns"></div><div class="rs-note">${o.note || ''}</div>`;
+    const row = CARD.querySelector('#rsTvCardBtns');
+    for (const b of o.buttons) { if (b.href) { const a = el('a', { class: 'rs-btn', href: b.href, target: '_blank', rel: 'noopener', id: 'rsTvCardGo' }, b.text); a.style.cssText = 'text-decoration:none;display:inline-block;padding:9px 14px;background:#c9a23e;color:#1a1206;border-radius:9px;font-weight:700'; a.addEventListener('touchstart', e => e.stopPropagation(), { passive: true }); row.append(a); }
+      else { const bt = el('button', { id: 'rsTvCardPick' }, b.text); tap(bt, () => pickMine()); row.append(bt); } }
+    tap(CARD.querySelector('[data-x]'), hideCard); CARD.hidden = false; if (!cardOn) { cardOn = true; ctx.releaseCursor(); }
+  }
+  function hideCard() { if (!cardOn && CARD.hidden) return; CARD.hidden = true; if (cardOn) { cardOn = false; if (!siteOn && !remote.cursor && !guideOpen) ctx.recapture(); } }
 
   // ---------------------------------------------------------------- tuning
   function tune(idx, how = 'set') {
@@ -204,7 +249,7 @@ export default async function initTV(ctx) {
   tv.toggle = () => power(!on); tv.isOn = () => on; tv.verb = () => on ? 'Turn off' : 'Turn on'; tv.state = () => on ? (input === 'tv' ? `on · CH ${ch().num} ${ch().name}` : 'on · ' + inputs[input].label) : 'off';
 
   function setInput(name, quiet) {
-    if (!inputs[name]) return; const prev = input; if (prev === name) return;
+    if (!inputs[name] || isGameInput(name)) return; const prev = input; if (prev === name) return;
     if (prev !== 'tv') inputs[prev].deactivate && inputs[prev].deactivate(api); clearPic(); input = name; tuneToken++;
     if (!quiet) { osdUntil = t + 3; tuning = 0.3; startStatic(0.3); }
     if (on) { if (name === 'tv') { srcIdx = 0; playSource(); } else inputs[name].activate && inputs[name].activate(api); }
@@ -287,6 +332,7 @@ export default async function initTV(ctx) {
    <div class="grid" style="margin-top:6px"><button data-t="rew">⏪</button><button data-t="toggle">⏯</button><button data-t="ff">⏩</button><button data-t="prev">⏮</button><button data-t="stop">⏹</button><button data-t="next">⏭</button></div>
    <input type="range" id="rsSeek" min="0" max="1000" value="0" aria-label="Seek">
    <div class="rs-row"><button data-a="site" style="flex:1">Use site ▸</button><button data-a="tab">↗ tab</button></div>
+   <div class="rs-row"><button data-a="pick" style="flex:1">📁 My videos…</button></div>
    <div class="rs-note" id="rsRHint"></div></div>
    <div class="rs-row"><button data-a="mini" style="flex:1">▾ Hide</button><button data-a="down" style="flex:1">Put down</button></div>`;
   document.body.appendChild(P);
@@ -301,7 +347,7 @@ export default async function initTV(ctx) {
     else if (a === 'last') tune(lastIdx, 'last'); else if (a === 'enter') enterDigits(); else if (a === 'chup') { if (!on) power(true); tune(chIdx + 1, 'up'); } else if (a === 'chdn') { if (!on) power(true); tune(chIdx - 1, 'down'); }
     else if (a === 'volup') volume(5); else if (a === 'voldn') volume(-5); else if (a === 'mute') mute(); else if (a === 'next') nextSource();
     else if (a === 'site') siteMode(true); else if (a === 'tab') { const s = pic && pic.info && pic.info.site; const u = s ? s.url : (pic && pic.node && pic.node.src); if (u) window.open(u, '_blank', 'noopener'); else toast('Nothing to open in a tab on this channel'); }
-    else if (a === 'mini') P.classList.toggle('mini'); else if (a === 'down') holdRemote(false);
+    else if (a === 'pick') pickMine(); else if (a === 'mini') P.classList.toggle('mini'); else if (a === 'down') holdRemote(false);
   }
   function syncSeek() { const v = pic && (pic.kind === 'video' ? pic.video : (pic.node && pic.node.tagName === 'VIDEO' ? pic.node : null)) || (input !== 'tv' && inputs[input].media && inputs[input].media());
     if (v && v.duration && isFinite(v.duration)) { seek.disabled = false; if (document.activeElement !== seek) seek.value = Math.round(v.currentTime / v.duration * 1000); } else seek.disabled = true; }
@@ -316,7 +362,7 @@ export default async function initTV(ctx) {
     ctx.click(0.15); updateRemote(); if (v) toast(isMobile ? 'Remote in hand — tap its buttons' : 'Remote in hand — Tab to use the mouse on it, R to put it down');
   }
   // free the mouse to click the remote (PC); clicking the room grabs it again
-  hooks.busy.push(() => remote.cursor || siteOn || guideOpen);
+  hooks.busy.push(() => remote.cursor || siteOn || guideOpen || cardOn);
   hooks.seat.push(() => siteOn);
   ctx.renderer.domElement.addEventListener('mousedown', () => { if (remote.cursor && !siteOn) { remote.cursor = false; guide(false); ctx.recapture(); } });
   function freeCursor() { remote.cursor = true; ctx.releaseCursor(); }
@@ -362,7 +408,7 @@ export default async function initTV(ctx) {
     if (/^Digit\d$/.test(c)) { if (!on) power(true); digit(c.slice(5)); return true; }
     const map = { BracketRight: () => action('chup'), BracketLeft: () => action('chdn'), Equal: () => volume(5), Minus: () => volume(-5), KeyN: mute, KeyP: () => power(!on), KeyG: () => guide(!guideOpen), Enter: enterDigits, KeyR: () => holdRemote(false), Tab: () => (remote.cursor ? (remote.cursor = false, ctx.recapture()) : freeCursor()) };
     if (map[c]) { e.preventDefault(); if (!e.repeat) map[c](); return true; }
-    if (c === 'Escape' && (guideOpen || siteOn)) { guide(false); siteMode(false); return true; }
+    if (c === 'Escape' && (guideOpen || siteOn || cardOn)) { guide(false); siteMode(false); hideCard(); return true; }
     return false;
   });
 
@@ -370,7 +416,7 @@ export default async function initTV(ctx) {
   const api = {
     get on() { return on; }, power, tune, setInput, cycleInput, msg: msgOn, showVideo, showDom, showCanvas, clearPic, drawStatic,
     get input() { return input; }, get volume() { return effVol(); }, applyVolume,
-    registerInput(name, def) { inputs[name] = { available: () => true, ...def }; updateRemote(); },
+    registerInput(name, def) { if (isGameInput(name)) return; inputs[name] = { available: () => true, ...def }; updateRemote(); },
     channels: () => chList.map(c => ({ num: c.num, name: c.name, types: c.sources.map(s => s.type) })),
   };
   ctx.tvApi = api;

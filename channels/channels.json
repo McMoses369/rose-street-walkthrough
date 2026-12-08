@@ -1,40 +1,36 @@
 {
-  "about": "Channel list for the Big TV. Each channel tries its sources in order and falls to the next one if a source fails or refuses to be shown. Types: builtin (always works, offline), site (a retro-TV website shown on the TV), archive (Internet Archive items played in a normal video player), file (your own videos in channels/my-videos/, never committed), youtube (youtube-nocookie.com embeds). 'verified' says whether embedding was checked in a real browser; unverified sites are still tried and skipped automatically if they fail to load.",
+  "about": "Channel list for the Big TV in the Rose Street house and for the standalone retro TV page at tv/. Shows only, picked to be nostalgic for a kid growing up in the late '90s to 2000s. Channels 2-10 are free official link channels: a title card with a button that opens the official free service (Pluto TV or Tubi) in a new tab, because those shows are under copyright and are never hosted or streamed here. Channel 11 is 'My videos' (a file picker: videos you choose play on this device only, nothing is uploaded). Channels 12-13 are a little public-domain filler from the Internet Archive (items marked public domain there, checked for site watermarks) and come last. Types: builtin (offline), archive, link, myvideos. No copyrighted episodes, rips, pirated streams or ROMs belong in this file.",
+  "defaultChannel": 2,
   "channels": [
-    { "num": 2, "name": "Color Bars", "sources": [{ "type": "builtin", "pattern": "bars" }] },
-    { "num": 3, "name": "Rose Street Classics", "sources": [{ "type": "builtin", "pattern": "oldshow" }] },
-    { "num": 4, "name": "Papa's Andy Griffith", "sources": [
-      { "type": "file", "folder": "channels/my-videos/andy-griffith/", "list": "channels/my-videos/andy-griffith.json", "label": "your own episodes" },
-      { "type": "archive", "query": "title:(\"andy griffith show\") AND mediatype:movies", "label": "public-domain episodes on the Internet Archive" },
+    { "num": 2, "name": "The Andy Griffith Show (Pluto TV)", "sources": [
+      { "type": "link", "url": "https://pluto.tv/us/watch/live-tv/18210/", "service": "Pluto TV", "title": "The Andy Griffith Show", "blurb": "Pluto TV's free 24/7 Andy Griffith channel: Andy, Opie, Barney and Aunt Bee in Mayberry. It plays on Pluto TV in a new tab.", "button": "Watch free on Pluto TV ↗", "label": "Pluto TV (free, official)" } ] },
+    { "num": 3, "name": "90's Kids: Rugrats & Hey Arnold (Pluto TV)", "sources": [
+      { "type": "link", "url": "https://pluto.tv/us/watch/live-tv/30685/", "service": "Pluto TV", "title": "90's Kids", "blurb": "Nickelodeon on Pluto TV takes you back to the 90s with Rugrats, Hey Arnold!, Kenan & Kel and more.", "button": "Watch free on Pluto TV ↗", "label": "Pluto TV (free, official)" } ] },
+    { "num": 4, "name": "Nickelodeon Pluto TV", "sources": [
+      { "type": "link", "url": "https://pluto.tv/us/watch/live-tv/31617/", "service": "Pluto TV", "title": "Nickelodeon Pluto TV", "blurb": "Classic Nick shows like SpongeBob SquarePants, The Fairly OddParents and Henry Danger, free on Pluto TV.", "button": "Watch free on Pluto TV ↗", "label": "Pluto TV (free, official)" } ] },
+    { "num": 5, "name": "90s Kids TV 2 (Pluto TV)", "sources": [
+      { "type": "link", "url": "https://pluto.tv/us/watch/live-tv/29798/", "service": "Pluto TV", "title": "90s Kids TV 2", "blurb": "Double Dare, Clarissa Explains It All, Kenan & Kel, All Grown Up and more, free on Pluto TV.", "button": "Watch free on Pluto TV ↗", "label": "Pluto TV (free, official)" } ] },
+    { "num": 6, "name": "Cartoon Network Classics (Tubi)", "sources": [
+      { "type": "link", "url": "https://tubitv.com/category/cartoon_nostalgia", "service": "Tubi", "title": "Cartoon Network Classics", "blurb": "Tubi's free Cartoon Nostalgia collection: Dexter's Laboratory, Ed, Edd n Eddy, The Powerpuff Girls, Courage the Cowardly Dog, Codename: Kids Next Door, Scooby-Doo, Animaniacs and Looney Tunes. Pluto TV has no Cartoon Network channel.", "button": "Watch free on Tubi ↗", "label": "Tubi (free, official)" } ] },
+    { "num": 7, "name": "Y2Kids TV: Sonic & Inspector Gadget (Pluto TV)", "sources": [
+      { "type": "link", "url": "https://pluto.tv/us/watch/live-tv/29216/", "service": "Pluto TV", "title": "Y2Kids TV", "blurb": "Late-'90s and early-2000s cartoons: Adventures of Sonic the Hedgehog, Inspector Gadget, Archie's Weird Mysteries and more, free on Pluto TV.", "button": "Watch free on Pluto TV ↗", "label": "Pluto TV (free, official)" } ] },
+    { "num": 8, "name": "Go Go Gadget! (Pluto TV)", "sources": [
+      { "type": "link", "url": "https://pluto.tv/us/watch/live-tv/18251/", "service": "Pluto TV", "title": "Go Go Gadget!", "blurb": "Inspector Gadget and Gadget Boy, free on Pluto TV.", "button": "Watch free on Pluto TV ↗", "label": "Pluto TV (free, official)" } ] },
+    { "num": 9, "name": "Kartoon Channel!: Saturday-Morning Heroes (Pluto TV)", "sources": [
+      { "type": "link", "url": "https://pluto.tv/us/watch/live-tv/29661/", "service": "Pluto TV", "title": "Kartoon Channel!", "blurb": "Saturday-morning-style cartoons such as He-Man and the Masters of the Universe, The Adventures of Super Mario Bros. 3 and Pac-Man, free on Pluto TV.", "button": "Watch free on Pluto TV ↗", "label": "Pluto TV (free, official)" } ] },
+    { "num": 10, "name": "Garfield and Friends (Pluto TV)", "sources": [
+      { "type": "link", "url": "https://pluto.tv/us/watch/live-tv/29585/", "service": "Pluto TV", "title": "Garfield and Friends", "blurb": "Garfield, Odie and Jon in the classic cartoon, free on its own Pluto TV channel.", "button": "Watch free on Pluto TV ↗", "label": "Pluto TV (free, official)" } ] },
+    { "num": 11, "name": "My videos (from my device)", "sources": [
+      { "type": "myvideos", "label": "videos on this device" } ] },
+    { "num": 12, "name": "Public-Domain Cartoons (Internet Archive)", "sources": [
+      { "type": "archive", "label": "public-domain cartoons (Internet Archive)", "items": [
+        { "identifier": "Popeye_meetsSinbadtheSailor", "file": "Popeye_meetsSinbadtheSailor_512kb.mp4", "title": "Popeye the Sailor Meets Sinbad the Sailor (1936)" },
+        { "identifier": "bb_and_grampy", "file": "bb_and_grampy_512kb.mp4", "title": "Betty Boop and Grampy (1935)" },
+        { "identifier": "bb_old_man_of_the_mountain", "file": "bb_old_man_of_the_mountain_512kb.mp4", "title": "Betty Boop: The Old Man of the Mountain (1933)" } ] },
       { "type": "builtin", "pattern": "oldshow" } ] },
-    { "num": 5, "name": "Saturday Cartoons", "sources": [
-      { "type": "file", "folder": "channels/my-videos/cartoons/", "list": "channels/my-videos/cartoons.json", "label": "your own cartoons" },
-      { "type": "archive", "collection": "classic_cartoons", "label": "Internet Archive classic cartoons" },
-      { "type": "builtin", "pattern": "bars" } ] },
-    { "num": 6, "name": "Classic TV", "sources": [
-      { "type": "archive", "collection": "classic_tv", "label": "Internet Archive classic TV" },
-      { "type": "builtin", "pattern": "oldshow" } ] },
-    { "num": 7, "name": "MyRetroTVs", "sources": [
-      { "type": "site", "url": "https://www.myretrotvs.com/", "verified": false, "label": "MyRetroTVs (80s, 90s, 2000s)" },
-      { "type": "archive", "collection": "classic_tv_commercials", "label": "old commercials (Internet Archive)" },
-      { "type": "builtin", "pattern": "oldshow" } ] },
-    { "num": 8, "name": "My 90s TV", "sources": [
-      { "type": "site", "url": "https://www.my90stv.com/", "verified": false, "label": "My90sTV" },
-      { "type": "archive", "collection": "classic_cartoons", "label": "cartoons (Internet Archive)" },
-      { "type": "builtin", "pattern": "bars" } ] },
-    { "num": 9, "name": "Spelunkr TV", "sources": [
-      { "type": "site", "url": "https://spelunkr.tv/", "verified": false, "label": "Spelunkr (24/7 retro cable from the Internet Archive)" },
-      { "type": "archive", "collection": "prelinger", "label": "Prelinger Archives films" },
-      { "type": "builtin", "pattern": "oldshow" } ] },
-    { "num": 10, "name": "Movie Night (public domain)", "sources": [
-      { "type": "archive", "collection": "feature_films", "label": "Internet Archive feature films" },
-      { "type": "builtin", "pattern": "bars" } ] },
-    { "num": 11, "name": "Old Films & Newsreels", "sources": [
-      { "type": "archive", "collection": "prelinger", "label": "Prelinger Archives" },
-      { "type": "builtin", "pattern": "oldshow" } ] },
-    { "num": 12, "name": "YouTube", "sources": [
-      { "type": "youtube", "ids": [], "label": "add video IDs here, or use 'Add a channel' in the guide" },
-      { "type": "builtin", "pattern": "clock" } ] },
-    { "num": 13, "name": "Rose Street Clock", "sources": [{ "type": "builtin", "pattern": "clock" }] }
+    { "num": 13, "name": "Public-Domain Comedy: Chaplin (Internet Archive)", "sources": [
+      { "type": "archive", "label": "public-domain comedy shorts (Internet Archive)", "items": [
+        { "identifier": "CC_1916_10_02_ThePawnshop", "file": "CC_1916_10_02_ThePawnshop_512kb.mp4", "title": "Charlie Chaplin: The Pawnshop (1916)" } ] },
+      { "type": "builtin", "pattern": "oldshow" } ] }
   ]
 }
