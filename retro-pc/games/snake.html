@@ -1,0 +1,28 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><link rel="icon" href="data:,"><title>Snake</title><link rel="stylesheet" href="../style.css"></head><body>
+<div class="page"><div class="win"><div class="title"><span>🐍 Snake</span><a href="../">✕ Desktop</a></div><div class="body">
+<div class="hud"><span id="sc">SCORE 0</span><span id="hi">BEST 0</span></div>
+<canvas id="c" class="inset" width="320" height="320" style="width:min(320px,92vw);height:auto"></canvas>
+<div class="pad" style="width:220px"><div style="width:100%;display:flex;justify-content:center"><button class="btn" id="u">▲</button></div>
+<div style="width:100%;display:flex;justify-content:space-between"><button class="btn" id="l">◀</button><button class="btn" id="s" style="font-size:16px">START</button><button class="btn" id="r">▶</button></div>
+<div style="width:100%;display:flex;justify-content:center"><button class="btn" id="d">▼</button></div></div>
+<p class="help">Eat the red apples, don't hit walls or yourself. Arrows / WASD or swipe on the board.</p>
+</div></div></div>
+<script>
+(function(){var N=20,S=16,c=document.getElementById('c'),x=c.getContext('2d'),sn,dir,nd,ap,score,over=true,run=false,best=+localStorage.getItem('rp_snake')||0,tm;
+document.getElementById('hi').textContent='BEST '+best;
+function reset(){sn=[[10,10],[9,10],[8,10]];dir=nd=[1,0];score=0;over=false;place();ui()}
+function place(){do{ap=[Math.floor(Math.random()*N),Math.floor(Math.random()*N)]}while(sn.some(function(a){return a[0]===ap[0]&&a[1]===ap[1]}))}
+function ui(){document.getElementById('sc').textContent='SCORE '+score;document.getElementById('hi').textContent='BEST '+best}
+function step(){dir=nd;var h=[sn[0][0]+dir[0],sn[0][1]+dir[1]];if(h[0]<0||h[1]<0||h[0]>=N||h[1]>=N||sn.some(function(a){return a[0]===h[0]&&a[1]===h[1]})){over=true;run=false;clearInterval(tm);if(score>best){best=score;localStorage.setItem('rp_snake',best)}ui();draw();return}
+ sn.unshift(h);if(h[0]===ap[0]&&h[1]===ap[1]){score+=10;place();ui();clearInterval(tm);tm=setInterval(step,Math.max(60,150-score/2))}else sn.pop();draw()}
+function draw(){x.fillStyle='#0b2a0b';x.fillRect(0,0,320,320);x.fillStyle='#e22';x.fillRect(ap[0]*S+2,ap[1]*S+2,S-4,S-4);sn.forEach(function(a,i){x.fillStyle=i?'#4f4':'#bfb';x.fillRect(a[0]*S+1,a[1]*S+1,S-2,S-2)});
+ if(over||!run){x.fillStyle='rgba(0,0,0,.6)';x.fillRect(0,120,320,80);x.fillStyle='#0f0';x.font='bold 24px Courier New';x.textAlign='center';x.fillText(over&&score?'GAME OVER':(run?'':'TAP START'),160,168)}}
+function go(d){if(d[0]===-dir[0]&&d[1]===-dir[1])return;nd=d;if(!run)start()}
+function start(){if(over)reset();run=true;clearInterval(tm);tm=setInterval(step,150);draw()}
+var D={u:[0,-1],d:[0,1],l:[-1,0],r:[1,0]};Object.keys(D).forEach(function(k){document.getElementById(k).addEventListener('pointerdown',function(e){e.preventDefault();go(D[k])})});
+document.getElementById('s').addEventListener('click',function(){if(run){run=false;clearInterval(tm);draw()}else start()});
+var K={ArrowUp:'u',w:'u',ArrowDown:'d',s:'d',ArrowLeft:'l',a:'l',ArrowRight:'r',d:'r'};document.addEventListener('keydown',function(e){if(K[e.key]){e.preventDefault();go(D[K[e.key]])}else if(e.key===' '){e.preventDefault();run?(run=false,clearInterval(tm),draw()):start()}});
+var sx,sy;c.addEventListener('pointerdown',function(e){sx=e.clientX;sy=e.clientY});c.addEventListener('pointerup',function(e){var dx=e.clientX-sx,dy=e.clientY-sy;if(Math.max(Math.abs(dx),Math.abs(dy))<20)return;go(Math.abs(dx)>Math.abs(dy)?(dx>0?D.r:D.l):(dy>0?D.d:D.u))});
+reset();over=false;draw();window.__game={get running(){return run},get score(){return score},toggle:start};
+})();
+</script></body></html>

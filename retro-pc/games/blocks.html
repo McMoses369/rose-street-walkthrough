@@ -1,0 +1,46 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><link rel="icon" href="data:,"><title>Block Drop</title><link rel="stylesheet" href="../style.css"></head><body>
+<div class="page"><div class="win"><div class="title"><span>🧱 Block Drop (Tetris-style)</span><a href="../">✕ Desktop</a></div>
+<div class="body"><div class="hud"><span id="sc">SCORE 0</span><span id="lv">LEVEL 1</span><span id="ln">LINES 0</span></div>
+<div style="display:flex;gap:8px;align-items:flex-start"><canvas id="c" class="inset" width="200" height="400" style="width:min(200px,50vw);height:auto"></canvas>
+<div><div style="font-weight:bold">NEXT</div><canvas id="n" class="inset" width="80" height="80" style="width:80px"></canvas><p class="help" id="msg">Tap START</p></div></div>
+<div class="pad"><button class="btn" id="l">◀</button><button class="btn" id="r">▶</button><button class="btn" id="rot">⟳</button><button class="btn" id="dn">▼</button><button class="btn" id="drop">DROP</button></div>
+<div class="pad"><button class="btn" id="start" style="font-size:20px">START / PAUSE</button></div>
+<p class="help">Keyboard: ← → move, ↑ turn, ↓ soft drop, Space drop, P pause</p></div></div></div>
+<script>
+(function(){
+var W=10,H=20,S=20,c=document.getElementById('c'),x=c.getContext('2d'),nc=document.getElementById('n'),nx=nc.getContext('2d');
+var SH={I:[[0,1],[1,1],[2,1],[3,1]],O:[[1,0],[2,0],[1,1],[2,1]],T:[[1,0],[0,1],[1,1],[2,1]],S:[[1,0],[2,0],[0,1],[1,1]],Z:[[0,0],[1,0],[1,1],[2,1]],J:[[0,0],[0,1],[1,1],[2,1]],L:[[2,0],[0,1],[1,1],[2,1]]};
+var COL={I:'#00e5ff',O:'#ffd600',T:'#b84dff',S:'#33d633',Z:'#ff3b3b',J:'#3b6bff',L:'#ff9100'},K=Object.keys(SH);
+var g,p,nxt,score,lines,level,over,run,bag=[],t0=0,acc=0;
+function rb(){if(!bag.length){bag=K.slice();for(var i=bag.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1));var t=bag[i];bag[i]=bag[j];bag[j]=t}}return bag.pop()}
+function mk(k){var n=k==='I'?4:(k==='O'?4:3);return{k:k,c:SH[k].map(function(a){return a.slice()}),x:3,y:0,n:n}}
+function cells(q,dx,dy,cs){cs=cs||q.c;return cs.map(function(a){return[a[0]+q.x+(dx||0),a[1]+q.y+(dy||0)]})}
+function ok(q,dx,dy,cs){return cells(q,dx,dy,cs).every(function(a){return a[0]>=0&&a[0]<W&&a[1]<H&&(a[1]<0||!g[a[1]][a[0]])})}
+function rotc(q){var n=q.k==='I'?4:3;if(q.k==='O')return q.c;return q.c.map(function(a){return[n-1-a[1],a[0]]})}
+function reset(){g=[];for(var i=0;i<H;i++)g.push(new Array(W).fill(0));score=0;lines=0;level=1;over=false;bag=[];nxt=mk(rb());spawn();ui()}
+function spawn(){p=nxt;nxt=mk(rb());if(!ok(p,0,0)){over=true;run=false;msg('GAME OVER - tap START')}}
+function msg(s){document.getElementById('msg').textContent=s}
+function ui(){document.getElementById('sc').textContent='SCORE '+score;document.getElementById('lv').textContent='LEVEL '+level;document.getElementById('ln').textContent='LINES '+lines}
+function lock(){cells(p).forEach(function(a){if(a[1]>=0)g[a[1]][a[0]]=p.k});var cl=0;for(var r=H-1;r>=0;r--){if(g[r].every(Boolean)){g.splice(r,1);g.unshift(new Array(W).fill(0));cl++;r++}}
+ if(cl){score+=[0,100,300,500,800][cl]*level;lines+=cl;level=1+Math.floor(lines/10)}ui();spawn()}
+function move(d){if(run&&ok(p,d,0))p.x+=d}
+function turn(){if(!run)return;var cs=rotc(p);var ks=[0,-1,1,-2,2];for(var i=0;i<ks.length;i++){if(ok(p,ks[i],0,cs)){p.c=cs;p.x+=ks[i];return}}}
+function down(){if(!run)return;if(ok(p,0,1))p.y++;else lock()}
+function drop(){if(!run)return;var n=0;while(ok(p,0,1)){p.y++;n++}score+=n*2;lock()}
+function cell(ctx,i,j,col,s){ctx.fillStyle=col;ctx.fillRect(i*s,j*s,s,s);ctx.fillStyle='rgba(255,255,255,.45)';ctx.fillRect(i*s,j*s,s,3);ctx.fillRect(i*s,j*s,3,s);ctx.fillStyle='rgba(0,0,0,.4)';ctx.fillRect(i*s,j*s+s-3,s,3);ctx.fillRect(i*s+s-3,j*s,3,s)}
+function draw(){x.fillStyle='#000';x.fillRect(0,0,200,400);x.strokeStyle='#161616';for(var i=0;i<=W;i++){x.beginPath();x.moveTo(i*S+.5,0);x.lineTo(i*S+.5,400);x.stroke()}
+ for(var r=0;r<H;r++)for(var q=0;q<W;q++)if(g[r][q])cell(x,q,r,COL[g[r][q]],S);
+ if(!over){var gy=0;while(ok(p,0,gy+1))gy++;cells(p,0,gy).forEach(function(a){x.strokeStyle=COL[p.k];x.strokeRect(a[0]*S+2,a[1]*S+2,S-4,S-4)});cells(p).forEach(function(a){cell(x,a[0],a[1],COL[p.k],S)})}
+ nx.fillStyle='#000';nx.fillRect(0,0,80,80);nxt.c.forEach(function(a){cell(nx,a[0],a[1]+(nxt.k==='I'?0:.5),COL[nxt.k],18)});}
+function loop(t){var spd=Math.max(80,800-(level-1)*70);if(run){acc+=t-t0;if(acc>spd){acc=0;down()}}t0=t;draw();requestAnimationFrame(loop)}
+function toggle(){if(over||!g)reset();run=!run;msg(run?'Go!':'Paused')}
+function hold(id,fn){var e=document.getElementById(id),iv;function go(ev){ev.preventDefault();fn();clearInterval(iv);iv=setInterval(fn,id==='dn'?60:130)}function st(){clearInterval(iv)}
+ e.addEventListener('pointerdown',go);['pointerup','pointerleave','pointercancel'].forEach(function(n){e.addEventListener(n,st)})}
+hold('l',function(){move(-1)});hold('r',function(){move(1)});hold('dn',function(){down();if(run)score++});
+document.getElementById('rot').addEventListener('pointerdown',function(e){e.preventDefault();turn()});
+document.getElementById('drop').addEventListener('pointerdown',function(e){e.preventDefault();drop()});
+document.getElementById('start').addEventListener('click',toggle);
+document.addEventListener('keydown',function(e){var k=e.key;if(k==='ArrowLeft')move(-1);else if(k==='ArrowRight')move(1);else if(k==='ArrowUp')turn();else if(k==='ArrowDown')down();else if(k===' '){if(run)drop();else toggle()}else if(k==='p'||k==='P')toggle();else return;e.preventDefault()});
+reset();requestAnimationFrame(loop);window.__game={get running(){return run},get score(){return score},toggle:toggle};
+})();
+</script></body></html>

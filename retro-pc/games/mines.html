@@ -1,0 +1,27 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><link rel="icon" href="data:,"><title>Minesweeper-style</title><link rel="stylesheet" href="../style.css"></head><body>
+<div class="page"><div class="win"><div class="title"><span>💣 Minesweeper-style</span><a href="../">✕ Desktop</a></div><div class="body">
+<div class="hud"><span id="m">MINES 10</span><span id="face" style="cursor:pointer">🙂</span><span id="t">000</span></div>
+<div id="b" style="display:grid;grid-template-columns:repeat(9,1fr);gap:0;width:min(360px,94vw);border:3px solid;border-color:#808080 #fff #fff #808080"></div>
+<div class="pad"><button class="btn" id="mode" style="font-size:18px">Tap mode: DIG</button><button class="btn" id="new" style="font-size:18px">New game</button></div>
+<p class="help">Numbers tell how many mines touch a square. Use "Tap mode" to switch between digging and 🚩 flagging (or press and hold a square to flag it). Right-click flags on a PC.</p>
+</div></div></div>
+<style>#b div{aspect-ratio:1;display:flex;align-items:center;justify-content:center;font:bold 5.5vmin "Courier New",monospace;background:#c0c0c0;border:3px solid;border-color:#fff #808080 #808080 #fff;cursor:pointer}@media(min-width:500px){#b div{font-size:22px}}#b div.o{border:1px solid #808080;background:#bdbdbd}#b div.x{background:#f44}</style>
+<script>
+(function(){var R=9,C=9,M=10,b=document.getElementById('b'),cells,mines,first,over,flags,flagMode=false,tm,secs,cnt;
+var NC=['','#0000ff','#008000','#ff0000','#000080','#800000','#008080','#000','#808080'];
+function reset(){clearInterval(tm);secs=0;first=true;over=false;flags=0;cnt=0;mines=[];cells=[];b.innerHTML='';for(var i=0;i<R*C;i++){var d=document.createElement('div');d.dataset.i=i;cells.push({el:d,m:0,o:0,f:0,n:0});b.appendChild(d)}ui();document.getElementById('face').textContent='🙂'}
+function ui(){document.getElementById('m').textContent='MINES '+String(M-flags).padStart(2,'0');document.getElementById('t').textContent=String(Math.min(secs,999)).padStart(3,'0')}
+function nb(i){var r=Math.floor(i/C),c=i%C,o=[];for(var a=-1;a<=1;a++)for(var e=-1;e<=1;e++){if(!a&&!e)continue;var rr=r+a,cc=c+e;if(rr>=0&&rr<R&&cc>=0&&cc<C)o.push(rr*C+cc)}return o}
+function plant(s){var safe=[s].concat(nb(s)),n=0;while(n<M){var k=Math.floor(Math.random()*R*C);if(!cells[k].m&&safe.indexOf(k)<0){cells[k].m=1;n++}}cells.forEach(function(c,i){c.n=nb(i).filter(function(j){return cells[j].m}).length})}
+function show(i){var c=cells[i];if(c.o||c.f)return;c.o=1;cnt++;c.el.className='o';if(c.m)return;if(c.n){c.el.textContent=c.n;c.el.style.color=NC[c.n]}else nb(i).forEach(show)}
+function dig(i){if(over)return;var c=cells[i];if(c.f||c.o)return;if(first){first=false;plant(i);tm=setInterval(function(){secs++;ui()},1000)}
+ if(c.m){over=true;clearInterval(tm);cells.forEach(function(q){if(q.m){q.el.textContent='💣';q.el.className='o'}});c.el.className='o x';document.getElementById('face').textContent='😵';return}
+ show(i);if(cnt===R*C-M){over=true;clearInterval(tm);document.getElementById('face').textContent='😎';cells.forEach(function(q){if(q.m){q.f=1;q.el.textContent='🚩'}});flags=M;ui()}}
+function flag(i){if(over)return;var c=cells[i];if(c.o)return;c.f=!c.f;c.el.textContent=c.f?'🚩':'';flags+=c.f?1:-1;ui()}
+var pt;b.addEventListener('pointerdown',function(e){var i=e.target.dataset.i;if(i==null)return;pt=setTimeout(function(){pt=null;flag(+i);window._lp=1},450);window._lp=0});
+b.addEventListener('pointerup',function(e){var i=e.target.dataset.i;if(pt){clearTimeout(pt);pt=null;if(i!=null&&!window._lp)flagMode?flag(+i):dig(+i)}});
+b.addEventListener('pointerleave',function(){clearTimeout(pt);pt=null});b.addEventListener('contextmenu',function(e){e.preventDefault();var i=e.target.dataset.i;if(i!=null)flag(+i)});
+document.getElementById('mode').onclick=function(){flagMode=!flagMode;this.textContent='Tap mode: '+(flagMode?'FLAG 🚩':'DIG')};
+document.getElementById('new').onclick=document.getElementById('face').onclick=reset;reset();window.__game={get running(){return !over},get score(){return cnt},toggle:function(){dig(40)}};
+})();
+</script></body></html>

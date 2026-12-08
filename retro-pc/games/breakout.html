@@ -1,0 +1,33 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><link rel="icon" href="data:,"><title>Brick Breaker</title><link rel="stylesheet" href="../style.css"></head><body>
+<div class="page"><div class="win"><div class="title"><span>🧱 Brick Breaker</span><a href="../">✕ Desktop</a></div><div class="body">
+<div class="hud"><span id="sc">SCORE 0</span><span id="lv">LIVES 3</span></div>
+<canvas id="c" class="inset" width="320" height="400" style="width:min(320px,94vw);height:auto"></canvas>
+<div class="pad"><button class="btn" id="l">◀</button><button class="btn" id="s" style="font-size:18px">LAUNCH</button><button class="btn" id="r">▶</button></div>
+<p class="help">Drag your finger or mouse on the board to slide the paddle. Arrows work too. Tap LAUNCH or Space to serve.</p>
+</div></div></div>
+<script>
+(function(){var c=document.getElementById('c'),x=c.getContext('2d'),W=320,H=400,pad,bx,by,vx,vy,br,score,lives,live,over,keys={};
+var COL=['#e33','#f83','#ee3','#3c3','#39f'];
+function lvl(){br=[];for(var r=0;r<5;r++)for(var q=0;q<8;q++)br.push({x:q*40+2,y:40+r*18,w:36,h:14,c:COL[r],a:1})}
+function reset(){lvl();score=0;lives=3;over=false;serve();ui()}
+function serve(){pad=130;bx=160;by=372;vx=0;vy=0;live=false}
+function ui(){document.getElementById('sc').textContent='SCORE '+score;document.getElementById('lv').textContent='LIVES '+lives}
+function launch(){if(over)reset();if(!live){live=true;var s=4+Math.min(score/200,2);vx=(Math.random()<.5?-1:1)*2.2;vy=-s}}
+function tick(){if(keys.l)pad-=6;if(keys.r)pad+=6;pad=Math.max(0,Math.min(W-60,pad));
+ if(!live){bx=pad+30;by=372}else{bx+=vx;by+=vy;if(bx<5){bx=5;vx=-vx}if(bx>W-5){bx=W-5;vx=-vx}if(by<5){by=5;vy=-vy}
+ if(vy>0&&by>=376&&by<=392&&bx>pad-4&&bx<pad+64){vy=-Math.abs(vy);vx=((bx-(pad+30))/30)*4.2;by=376}
+ if(by>H){lives--;ui();if(lives<=0){over=true}live=false;serve()}
+ for(var i=0;i<br.length;i++){var b=br[i];if(b.a&&bx+5>b.x&&bx-5<b.x+b.w&&by+5>b.y&&by-5<b.y+b.h){b.a=0;score+=10;vy=-vy;ui();break}}
+ if(!br.some(function(b){return b.a})){lvl();serve();vy=0}}
+ x.fillStyle='#000';x.fillRect(0,0,W,H);br.forEach(function(b){if(b.a){x.fillStyle=b.c;x.fillRect(b.x,b.y,b.w,b.h);x.fillStyle='rgba(255,255,255,.4)';x.fillRect(b.x,b.y,b.w,3)}});
+ x.fillStyle='#ccc';x.fillRect(pad,380,60,10);x.fillStyle='#fff';x.beginPath();x.arc(bx,by,5,0,7);x.fill();
+ if(over){x.fillStyle='#f55';x.font='bold 28px Courier New';x.textAlign='center';x.fillText('GAME OVER',160,250);x.font='16px Courier New';x.fillText('tap LAUNCH',160,276)}
+ requestAnimationFrame(tick)}
+function mv(e){var r=c.getBoundingClientRect();pad=(e.clientX-r.left)/r.width*W-30}
+c.addEventListener('pointermove',mv);c.addEventListener('pointerdown',function(e){mv(e);e.preventDefault()});
+function hold(id,k){var e=document.getElementById(id);e.addEventListener('pointerdown',function(ev){ev.preventDefault();keys[k]=1});['pointerup','pointerleave','pointercancel'].forEach(function(n){e.addEventListener(n,function(){keys[k]=0})})}hold('l','l');hold('r','r');
+document.getElementById('s').addEventListener('click',launch);
+document.addEventListener('keydown',function(e){if(e.key==='ArrowLeft')keys.l=1;else if(e.key==='ArrowRight')keys.r=1;else if(e.key===' ')launch();else return;e.preventDefault()});document.addEventListener('keyup',function(e){if(e.key==='ArrowLeft')keys.l=0;if(e.key==='ArrowRight')keys.r=0});
+reset();tick();window.__game={get running(){return live},get score(){return score},toggle:launch};
+})();
+</script></body></html>
