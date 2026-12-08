@@ -600,7 +600,7 @@ function start() {
 overlay.addEventListener('click', start);
 if (isMobile) overlay.addEventListener('touchend', e => { e.preventDefault(); start(); }, { passive: false });   // touchend = valid iOS audio-unlock gesture
 if (!isMobile) document.addEventListener('pointerlockchange', () => { locked = document.pointerLockElement === renderer.domElement; if (!locked) closePhoto(); if (!locked && !renderer.xr.isPresenting && !Q.has('capture') && !sitting && !busy()) overlay.style.display = 'flex'; });
-document.addEventListener('mousemove', e => { if (!locked) return; yaw -= e.movementX * 0.0022; pitch = Math.max(-1.35, Math.min(1.35, pitch - e.movementY * 0.0022)); applyLook(); });
+document.addEventListener('mousemove', e => { if (!locked) return; yaw -= (MIR.on ? -1 : 1) * e.movementX * 0.0022; pitch = Math.max(-1.35, Math.min(1.35, pitch - e.movementY * 0.0022)); applyLook(); });
 addEventListener('keydown', e => {
   for (const h of hooks.keydown) if (h(e)) return;
   if (photoOpen) { if (performance.now() - photoOpenedAt > 200) closePhoto(); return; }
@@ -624,12 +624,14 @@ function fitView() {
 addEventListener('resize', fitView); addEventListener('orientationchange', () => setTimeout(fitView, 250)); fitView();
 if (window.visualViewport) visualViewport.addEventListener('resize', fitView);
 
+// MIR.on: the canvas is shown mirrored left-right so the house matches the real street (js/mirror.js); input follows the screen
+const MIR = { on: false };
 const ray = new THREE.Raycaster(); ray.far = 3.6; let hoverId = null; const helper = new THREE.BoxHelper(undefined, 0xffd38a); helper.visible = false; helper.material.transparent = true; helper.material.opacity = 0.55; scene.add(helper);
 function keyId(x) { const o = x.object; if (o.isInstancedMesh && o.userData.keys && x.instanceId != null) { const k = o.userData.keys[x.instanceId]; return k ? 'key:' + o.userData.inst + ':' + k.midi : null; } return null; }
 function pick(origin, dir) { ray.set(origin, dir); const h = ray.intersectObjects(pickables, false); for (const x of h) { const kid = keyId(x); if (kid) return kid; const id = idFor(x.object); if (id) return id; if (!(x.object.material && x.object.material.transparent)) return null; } return null; }
 function tryInteract(id = hoverId, source = 'user') { if (!id) return; if (id.startsWith('key:')) { const [, i, m] = id.split(':'); tapKey(i, +m); return; } api.interact(id, source); }
 const ndc = new THREE.Vector2(); let tapId = null, tapUntil = 0, tapX = 0, tapY = 0;
-function pickAt(cx, cy, keysOnly) { ndc.set(cx / innerWidth * 2 - 1, -(cy / innerHeight) * 2 + 1); ray.setFromCamera(ndc, camera); const f = ray.far; ray.far = 5.5; const h = ray.intersectObjects(keysOnly ? Object.values(instruments).flatMap(I => [I.wMesh, I.bMesh]) : pickables, false); ray.far = f;
+function pickAt(cx, cy, keysOnly) { if (MIR.on) cx = innerWidth - cx; ndc.set(cx / innerWidth * 2 - 1, -(cy / innerHeight) * 2 + 1); ray.setFromCamera(ndc, camera); const f = ray.far; ray.far = 5.5; const h = ray.intersectObjects(keysOnly ? Object.values(instruments).flatMap(I => [I.wMesh, I.bMesh]) : pickables, false); ray.far = f;
   for (const x of h) { const kid = keyId(x); if (kid) return kid; const id = idFor(x.object); if (id) return id; if (!(x.object.material && x.object.material.transparent)) return null; } return null; }
 function tapAt(cx, cy) { const id = pickAt(cx, cy); if (!id) { tapId = null; return; } if (id.startsWith('key:')) { tryInteract(id); return; } tapId = id; tapX = cx; tapY = cy; tapUntil = performance.now() + 2400; api.interact(id, 'touch'); }
 const tmpV = new THREE.Vector3(), tmpD = new THREE.Vector3();
@@ -675,7 +677,7 @@ if (isMobile) {
       if (t.identifier === joy.id) { let dx = t.clientX - joy.cx, dy = t.clientY - joy.cy; const l = Math.hypot(dx, dy); joy.moved = Math.max(joy.moved, l);
         if (l > JOY_R) { dx *= JOY_R / l; dy *= JOY_R / l; } joy.x = dx / JOY_R; joy.y = dy / JOY_R; joyKnob.style.transform = `translate(${dx}px,${dy}px)`; }
       else if (t.identifier === look.id) { const dx = t.clientX - look.lx, dy = t.clientY - look.ly; look.lx = t.clientX; look.ly = t.clientY; look.moved = Math.max(look.moved, Math.hypot(t.clientX - look.sx, t.clientY - look.sy));
-        yaw -= dx * 0.0052; pitch = Math.max(-1.35, Math.min(1.35, pitch - dy * 0.0046)); applyLook(); }
+        yaw -= (MIR.on ? -1 : 1) * dx * 0.0052; pitch = Math.max(-1.35, Math.min(1.35, pitch - dy * 0.0046)); applyLook(); }
     }
   }, { passive: false });
   const endTouch = e => {
@@ -714,6 +716,7 @@ renderer.setAnimationLoop(() => {
     const sp = (keys.ShiftLeft || keys.ShiftRight ? 2.6 : (isMobile ? 1.7 : 1.5)) * dt; let mx = 0, mz = 0;
     if (keys.KeyW || keys.ArrowUp) mz -= 1; if (keys.KeyS || keys.ArrowDown) mz += 1; if (keys.KeyA || keys.ArrowLeft) mx -= 1; if (keys.KeyD || keys.ArrowRight) mx += 1;
     if (isMobile && joy.id !== null) { mx += joy.x; mz += joy.y; }
+    if (MIR.on) mx = -mx;   // view is mirrored (js/mirror.js): screen-right is world-left
     if (mx || mz) { const l = Math.max(1, Math.hypot(mx, mz)); fwd.set(-Math.sin(yaw), 0, -Math.cos(yaw)); right.set(Math.cos(yaw), 0, -Math.sin(yaw));
       const p = { x: rig.position.x + (fwd.x * -mz + right.x * mx) / l * sp, z: rig.position.z + (fwd.z * -mz + right.z * mx) / l * sp }; collide(p); rig.position.x = p.x; rig.position.z = p.z;
       camera.position.y = meta.eye + Math.sin(clock.elapsedTime * 9) * 0.012; if (clock.elapsedTime - lastPoseEmit > 0.5) { lastPoseEmit = clock.elapsedTime; emit('move', api.pose()); } }
@@ -724,7 +727,7 @@ renderer.setAnimationLoop(() => {
 });
 document.getElementById('hint').textContent = isMobile ? '' : document.getElementById('hint').textContent;
 // ------------------------------------------------------------ upgrades (TV channels, discs, consoles, retro PC, pianos, room details) live in js/
-const ctx = { THREE, Q, isMobile, scene, world, camera, rig, renderer, meta, things, pickables, anims, tween, colliders, instruments, hooks, api, emit, heldKeys,
+const ctx = { mirror: MIR, THREE, Q, isMobile, scene, world, camera, rig, renderer, meta, things, pickables, anims, tween, colliders, instruments, hooks, api, emit, heldKeys,
   byName, findAnchors, matsIn, shadowRefresh, audio, click, loopNoise, noiseBuffer, NOTE, noteOn, noteOff, setSustain, releaseAll, playSong, sit, stand, pianoBus,
   get AC() { return AC; }, get master() { return master; }, get soundOn() { return soundOn; }, get sitting() { return sitting; }, get sustain() { return sustain; },
   get locked() { return locked; }, get started() { return started; }, overlay, sitTip, kbEl, buildKb,
