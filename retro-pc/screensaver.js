@@ -73,7 +73,8 @@ function stop(){if(!cur)return;cancelAnimationFrame(raf);cur=null;state=null;if(
 function exitEvt(e){if(!cur)return;if(performance.now()-startedAt<700)return;if(e.type==='mousemove'||e.type==='pointermove'){if(e.pointerType==='touch')return;if(!lastMove){lastMove=[e.clientX,e.clientY];return}if(Math.abs(e.clientX-lastMove[0])+Math.abs(e.clientY-lastMove[1])<25)return}e.preventDefault&&e.preventDefault();stop()}
 ['pointerdown','keydown','touchstart','mousemove','wheel','click'].forEach(function(n){window.addEventListener(n,exitEvt,{capture:true,passive:false})});
 var idleMs=120000,tmr=0;var qs=new URLSearchParams(location.search).get('idle');if(qs&&+qs>0)idleMs=+qs*1000;
-function mode(){var m=localStorage.getItem('rp_ss');return m===null?'stars':m}
+var QS=new URLSearchParams(location.search);var NOIDLE=QS.has('noidle');
+function mode(){if(NOIDLE)return'off';var m=localStorage.getItem('rp_ss');return m===null?'stars':m}
 function resetIdle(){clearTimeout(tmr);if(cur)return;if(mode()==='off')return;tmr=setTimeout(function(){if(mode()!=='off'&&!document.hidden)start(mode());else resetIdle()},idleMs)}
 ['pointerdown','pointermove','keydown','touchstart','scroll','wheel'].forEach(function(n){window.addEventListener(n,function(){if(!cur)resetIdle()},{passive:true})});
 window.RP_SS={start:start,stop:stop,names:NAMES,get mode(){return mode()},set mode(v){localStorage.setItem('rp_ss',v);resetIdle()},get running(){return cur},resetIdle:resetIdle,idleMs:function(){return idleMs}};
