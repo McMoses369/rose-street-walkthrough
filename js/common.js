@@ -49,8 +49,6 @@ export class ProjectedScreen {
     const W = renderer.domElement.clientWidth, H = renderer.domElement.clientHeight, pts = [];
     let ok = dist < this.maxDist && facing;
     if (ok) for (const c of cs) { this.v.copy(c).project(camera); if (this.v.z > 1 || this.v.z < -1) { ok = false; break; } pts.push((this.v.x + 1) / 2 * W, (1 - this.v.y) / 2 * H); }
-    // mirrored view (js/mirror.js): flip x and swap left/right corners so the picture still reads the right way round
-    if (ok && this.ctx.mirror && this.ctx.mirror.on) { const m = pts.map((v, i) => i % 2 ? v : W - v); pts.length = 0; for (const k of [1, 0, 3, 2]) pts.push(m[k * 2], m[k * 2 + 1]); }
     if (!ok) { this.el.style.display = 'none'; return; }
     this.el.style.display = 'block'; this.el.style.transform = quadMatrix(this.w, this.h, pts);
   }
