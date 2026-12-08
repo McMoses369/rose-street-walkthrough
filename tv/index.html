@@ -1,0 +1,314 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#2a1d12">
+<title>Rose Street Retro TV — shows only</title>
+<!-- Standalone retro CRT TV. Shows only. Uses the same channel list as the Big TV in the 3D house: ../channels/channels.json -->
+<style>
+  :root{--wood1:#8a5a2b;--wood2:#5a3516;--wood3:#3b220d;--gold:#d8b67a;--lcd:#7dff8a}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;min-height:100%;background:radial-gradient(ellipse at 50% 20%,#3a2a1c,#140d08 70%);color:#f3e6cf;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+  header{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 14px;flex-wrap:wrap}
+  header h1{margin:0;font:700 18px Georgia,serif;color:var(--gold);letter-spacing:.5px}
+  header a{color:#f3e6cf;font-size:13px;text-decoration:none;border:1px solid #7a5a36;border-radius:8px;padding:6px 10px;background:#2a1d12}
+  main{display:flex;gap:18px;justify-content:center;align-items:flex-start;padding:6px 12px 24px;flex-wrap:wrap}
+  /* ---- TV cabinet (wood-grain CRT) */
+  .tv{width:min(760px,100%);padding:18px 18px 16px;border-radius:22px;
+      background:repeating-linear-gradient(90deg,rgba(0,0,0,.08) 0 3px,transparent 3px 9px),linear-gradient(160deg,var(--wood1),var(--wood2) 55%,var(--wood3));
+      box-shadow:0 18px 50px rgba(0,0,0,.7),inset 0 2px 0 rgba(255,230,180,.25),inset 0 -6px 14px rgba(0,0,0,.45);display:flex;gap:14px}
+  .bezel{flex:1;min-width:0;padding:16px;border-radius:18px;background:linear-gradient(#2b2b2b,#141414);box-shadow:inset 0 0 0 3px #0a0a0a,inset 0 0 18px #000}
+  .screen{position:relative;width:100%;aspect-ratio:4/3;border-radius:9% / 12%;overflow:hidden;background:#050505;
+      box-shadow:inset 0 0 40px rgba(0,0,0,.9),0 0 0 4px #050505}
+  .screen video,.screen canvas.pat{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000}
+  .screen video{z-index:1}
+  .loading{position:absolute;z-index:2;left:0;right:0;top:46%;text-align:center;font:600 clamp(12px,2.2vw,18px) monospace;color:#fff;text-shadow:1px 1px 0 #000;display:none}
+  .crt{position:absolute;inset:0;pointer-events:none;z-index:5;
+      background:repeating-linear-gradient(0deg,rgba(0,0,0,.22) 0 1px,transparent 1px 3px),radial-gradient(ellipse at center,transparent 55%,rgba(0,0,0,.55) 100%)}
+  .glass{position:absolute;inset:0;pointer-events:none;z-index:6;border-radius:inherit;background:linear-gradient(135deg,rgba(255,255,255,.10),transparent 35%)}
+  .osd{position:absolute;z-index:4;right:6%;top:5%;font:700 clamp(22px,5vw,44px) 'Courier New',monospace;color:#5f5;text-shadow:2px 2px 0 #000,-1px -1px 0 #000;opacity:0;transition:opacity .2s}
+  .osd.on{opacity:1}
+  .osdname{position:absolute;z-index:4;left:5%;bottom:5%;font:700 clamp(12px,2.4vw,20px) 'Courier New',monospace;color:#5f5;text-shadow:2px 2px 0 #000;opacity:0;transition:opacity .2s;max-width:90%}
+  .osdname.on{opacity:1}
+  .msg{position:absolute;z-index:4;left:0;right:0;bottom:14%;text-align:center;font:600 clamp(11px,2vw,16px) system-ui;color:#fff;background:rgba(0,0,0,.55);padding:4px 8px;display:none}
+  /* title cards (Pluto TV / Tubi link, My videos) */
+  .card{position:absolute;inset:0;z-index:3;display:none;flex-direction:column;justify-content:center;padding:8% 7%;
+      background:linear-gradient(#1c2f6b,#070b1c);color:#e8eefc}
+  .card.on{display:flex}
+  .card .svc{font:700 clamp(10px,1.8vw,14px) system-ui;letter-spacing:2px;text-transform:uppercase;color:#9cc3ff}
+  .card h2{margin:4px 0 8px;font:700 clamp(20px,4.6vw,40px) Georgia,serif;color:#ffd86b}
+  .card p{margin:0 0 14px;font-size:clamp(12px,2.1vw,17px);line-height:1.35;max-width:92%}
+  .card a,.card button{align-self:flex-start;font:700 clamp(14px,2.4vw,19px) system-ui;padding:10px 18px;border-radius:10px;border:0;background:#c9a23e;color:#1a1206;text-decoration:none;cursor:pointer;box-shadow:0 3px 0 #7a5e1c}
+  .off{position:absolute;inset:0;z-index:7;background:#020202;display:none}
+  .off.on{display:block}
+  .side{width:78px;display:flex;flex-direction:column;align-items:center;gap:14px;padding-top:6px}
+  .knob{width:54px;height:54px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#555,#1a1a1a 70%);border:3px solid #0b0b0b;position:relative;box-shadow:0 3px 6px #000}
+  .knob::after{content:"";position:absolute;left:50%;top:6px;width:3px;height:18px;background:#ddd;transform:translateX(-50%) rotate(var(--r,20deg));transform-origin:50% 21px}
+  .knoblbl{font:700 10px system-ui;color:#e8d3ad;letter-spacing:1px;margin-top:-10px}
+  .speaker{width:60px;flex:1;min-height:80px;border-radius:8px;background:repeating-linear-gradient(0deg,#1b120a 0 4px,#3a2816 4px 7px);box-shadow:inset 0 0 10px #000}
+  .brand{font:700 12px Georgia,serif;color:#f0dcb4;letter-spacing:1px}
+  .led{width:9px;height:9px;border-radius:50%;background:#3a0a0a;box-shadow:0 0 2px #000}
+  .led.on{background:#3dff5a;box-shadow:0 0 8px #3dff5a}
+  /* ---- remote */
+  .remote{width:230px;padding:16px 14px 18px;border-radius:26px;background:linear-gradient(#2c2c30,#141416);box-shadow:0 14px 40px rgba(0,0,0,.7),inset 0 1px 0 rgba(255,255,255,.12);display:flex;flex-direction:column;gap:10px}
+  .lcd{background:#0d2412;color:var(--lcd);font:700 13px 'Courier New',monospace;padding:8px 10px;border-radius:8px;min-height:48px;box-shadow:inset 0 0 8px #000;white-space:pre-line}
+  .rgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+  .remote button{min-height:46px;border-radius:12px;border:0;background:linear-gradient(#4a4a50,#2a2a2e);color:#fff;font:700 16px system-ui;cursor:pointer;box-shadow:0 3px 0 #0a0a0c}
+  .remote button:active{transform:translateY(2px);box-shadow:0 1px 0 #0a0a0c}
+  .remote button.pw{background:linear-gradient(#d23b3b,#8e1d1d)}
+  .remote button.wide{grid-column:span 3;font-size:14px}
+  .remote button.half{grid-column:span 1}
+  .hint{font-size:12px;color:#cdb998;text-align:center;line-height:1.35}
+  /* ---- guide */
+  .guide{position:fixed;inset:0;z-index:20;background:rgba(0,0,0,.6);display:none;align-items:center;justify-content:center;padding:14px}
+  .guide.on{display:flex}
+  .gbox{width:min(560px,100%);max-height:86vh;overflow:auto;background:#0b1a44f2;border:1px solid #c9b25a;border-radius:14px;padding:12px 14px;font:14px 'Courier New',monospace}
+  .gbox h3{margin:2px 0 8px;color:#ffd86b;letter-spacing:1px}
+  .gbox table{width:100%;border-collapse:collapse}
+  .gbox td{padding:9px 6px;border-bottom:1px solid #2c3f7a;cursor:pointer}
+  .gbox tr.cur td{background:#2c4fa0}
+  .gbox td.n{width:40px;color:#7dff8a;font-weight:700}
+  .gbox td.t{font-size:11px;opacity:.85;text-transform:uppercase;text-align:right}
+  .gbox .x{float:right;background:#23356e;color:#fff;border:1px solid #c9b25a;border-radius:8px;padding:4px 10px;cursor:pointer}
+  .gnote{font-size:11px;opacity:.8;margin-top:8px}
+  @media (max-width:760px){
+    main{gap:12px;padding:4px 8px 20px}
+    .tv{padding:10px;gap:8px;border-radius:16px}
+    .bezel{padding:9px;border-radius:12px}
+    .side{width:46px;gap:8px}
+    .knob{width:36px;height:36px}.knob::after{transform-origin:50% 13px;height:12px}
+    .speaker{width:40px}
+    .brand{font-size:9px}
+    /* phone: keep the TV pinned at the top so the picture stays visible while using the remote */
+    header{padding:6px 10px}
+    .tv{position:sticky;top:0;z-index:10;padding:8px}
+    .bezel{padding:7px}
+    .side{width:40px}
+    .remote{width:min(420px,100%);display:grid;grid-template-columns:1fr 1.4fr;gap:8px;padding:10px}
+    .remote button{min-height:40px;font-size:15px}
+    .remote .lcd{grid-column:1/-1}
+    .remote .hint{grid-column:1/-1}
+    .remote .col{display:flex;flex-direction:column;gap:8px}
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>📺 Rose Street Retro TV <small style="font-weight:400;opacity:.8">· shows only</small></h1>
+  <a href="../">← Back to the Rose Street house</a>
+</header>
+<main>
+  <section class="tv" aria-label="Retro TV">
+    <div class="bezel">
+      <div class="screen" id="screen">
+        <canvas class="pat" id="pat" width="640" height="480"></canvas>
+        <video id="vid" playsinline webkit-playsinline preload="auto" hidden></video>
+        <div class="card" id="card">
+          <div class="svc" id="cardSvc"></div>
+          <h2 id="cardTitle"></h2>
+          <p id="cardBlurb"></p>
+          <a id="cardGo" href="#" target="_blank" rel="noopener">Watch free ↗</a>
+          <button id="cardPick" hidden>📁 Choose videos…</button>
+        </div>
+        <div class="loading" id="loading">Tuning in…</div>
+        <div class="osd" id="osd"></div>
+        <div class="osdname" id="osdname"></div>
+        <div class="msg" id="msg"></div>
+        <div class="crt"></div><div class="glass"></div>
+        <div class="off" id="off"></div>
+      </div>
+    </div>
+    <div class="side">
+      <div class="brand">ROSE<br>STREET</div>
+      <div class="knob" style="--r:25deg"></div><div class="knoblbl">CHANNEL</div>
+      <div class="knob" style="--r:-30deg"></div><div class="knoblbl">VOLUME</div>
+      <div class="speaker"></div>
+      <div class="led" id="led"></div>
+    </div>
+  </section>
+
+  <aside class="remote" aria-label="Remote control">
+    <div class="lcd" id="lcd">TV OFF</div>
+    <div class="col rgrid" style="align-content:start">
+      <button class="pw" data-a="power" aria-label="Power">⏻</button>
+      <button data-a="guide">GUIDE</button>
+      <button data-a="mute" aria-label="Mute">🔇</button>
+      <button data-a="chup">CH ▲</button>
+      <button data-a="volup">VOL +</button>
+      <button data-a="next" title="Next show on this channel">NEXT ▸</button>
+      <button data-a="chdn">CH ▼</button>
+      <button data-a="voldn">VOL −</button>
+      <button data-a="last">LAST</button>
+    </div>
+    <div class="col rgrid">
+      <button data-d="1">1</button><button data-d="2">2</button><button data-d="3">3</button>
+      <button data-d="4">4</button><button data-d="5">5</button><button data-d="6">6</button>
+      <button data-d="7">7</button><button data-d="8">8</button><button data-d="9">9</button>
+      <button data-d="0" style="grid-column:2">0</button>
+    </div>
+    <div class="hint" id="hint">Tap the buttons. On a computer: 0–9 channel · [ ] channel up/down · − = volume · G guide · P power</div>
+  </aside>
+</main>
+
+<div class="guide" id="guide" role="dialog" aria-label="Channel guide">
+  <div class="gbox">
+    <button class="x" id="guideX">✕</button>
+    <h3>ROSE STREET CABLE — GUIDE</h3>
+    <table id="guideTbl"></table>
+    <div class="gnote">Pluto TV and Tubi channels show a title card with a button that opens the free official page in a new tab. Public-domain shows from the Internet Archive play right here.</div>
+  </div>
+</div>
+<input type="file" id="filePick" accept="video/*,.mp4,.m4v,.mov,.webm,.ogv" multiple hidden>
+
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const BUILTIN = [{ num: 2, name: 'Color Bars', sources: [{ type: 'builtin', pattern: 'bars' }] }];
+  const TYPE = { builtin: 'built-in', archive: 'Internet Archive', link: 'free official link', myvideos: 'my videos' };
+  let chList = [], idx = 0, lastIdx = 0, on = false, vol = 60, muted = false, srcIdx = 0, itemIdx = -1, digits = '', digitT = 0, osdT = 0, msgT = 0, token = 0;
+  const vid = $('vid'), pat = $('pat'), pc = pat.getContext('2d');
+
+  // ---------- persistence
+  const ls = { get(k, d) { try { const v = localStorage.getItem('rstv:' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem('rstv:' + k, JSON.stringify(v)); } catch (e) {} } };
+
+  async function loadChannels() {
+    let list = [], defaultCh = 2;
+    try { const r = await fetch('../channels/channels.json', { cache: 'no-cache' }); if (r.ok) { const j = await r.json(); list = j.channels || []; if (j.defaultChannel) defaultCh = j.defaultChannel; } } catch (e) { console.warn('channels.json not loaded', e); }
+    for (const b of BUILTIN) if (!list.some(c => c.num === b.num)) list.push(b);
+    list.sort((a, b) => a.num - b.num); chList = list;
+    const want = ls.get('ch', defaultCh); idx = Math.max(0, chList.findIndex(c => c.num === want)); lastIdx = idx;
+  }
+  const ch = () => chList[idx];
+
+  // ---------- built-in patterns
+  function drawBars() { const W = pat.width, H = pat.height, c = pc; const b = ['#c0c0c0', '#c0c000', '#00c0c0', '#00c000', '#c000c0', '#c00000', '#0000c0'];
+    b.forEach((col, i) => { c.fillStyle = col; c.fillRect(i * W / 7, 0, W / 7 + 1, H * .69); });
+    ['#0000c0', '#131313', '#c000c0', '#131313', '#00c0c0', '#131313', '#c0c0c0'].forEach((col, i) => { c.fillStyle = col; c.fillRect(i * W / 7, H * .69, W / 7 + 1, H * .08); });
+    [['#00214c', 0, .18], ['#fff', .18, .18], ['#32006a', .36, .18], ['#131313', .54, .46]].forEach(([col, x, w]) => { c.fillStyle = col; c.fillRect(x * W, H * .77, w * W + 1, H * .23); });
+    c.fillStyle = '#fff'; c.font = `bold ${H * .06}px monospace`; c.fillText('ROSE STREET CABLE', W * .58, H * .9); }
+  function drawStatic() { const W = pat.width, H = pat.height, c = pc; const img = c.createImageData(W / 2, H / 2), d = img.data;
+    for (let i = 0; i < d.length; i += 4) { const v = Math.random() * 255; d[i] = d[i + 1] = d[i + 2] = v; d[i + 3] = 255; }
+    const t = document.createElement('canvas'); t.width = W / 2; t.height = H / 2; t.getContext('2d').putImageData(img, 0, 0); c.imageSmoothingEnabled = false; c.drawImage(t, 0, 0, W, H); }
+  function drawOldshow(tt) { const W = pat.width, H = pat.height, c = pc, k = tt * .4; const g = c.createLinearGradient(0, 0, W, H);
+    g.addColorStop(0, `hsl(${30 + 20 * Math.sin(k)},55%,${38 + 6 * Math.sin(k * 2)}%)`); g.addColorStop(1, `hsl(${200 + 30 * Math.sin(k * .7)},45%,22%)`); c.fillStyle = g; c.fillRect(0, 0, W, H);
+    c.fillStyle = 'rgba(20,12,10,.85)'; const x = W / 2 + W * .19 * Math.sin(k * .8); c.beginPath(); c.arc(x, H * .4, H * .11, 0, 7); c.fill(); c.fillRect(x - W * .15, H * .52, W * .3, H * .6);
+    c.fillStyle = 'rgba(255,240,210,.85)'; c.font = `italic ${H * .05}px Georgia`; c.fillText('Rose Street Classics', W * .06, H * .93); }
+  let patMode = 'static', patAnim = 0;
+  function loop(ts) { if (on && vid.hidden && (patMode === 'static' || patMode === 'oldshow')) { if (patMode === 'static') drawStatic(); else drawOldshow(ts / 1000); } requestAnimationFrame(loop); }
+  requestAnimationFrame(loop);
+
+  // ---------- helpers
+  function osd(show = true) { clearTimeout(osdT); const c = ch(); $('osd').textContent = digits ? digits + '-' : String(c.num).padStart(2, '0'); $('osdname').textContent = c.name;
+    $('osd').classList.toggle('on', show); $('osdname').classList.toggle('on', show); if (show) osdT = setTimeout(() => { if (!digits) { $('osd').classList.remove('on'); $('osdname').classList.remove('on'); } }, 3500); }
+  function msg(text, sec = 4) { const m = $('msg'); clearTimeout(msgT); m.textContent = text || ''; m.style.display = text ? 'block' : 'none'; if (text) msgT = setTimeout(() => { m.style.display = 'none'; }, sec * 1000); }
+  function lcd() { const c = ch(), s = c && c.sources[srcIdx]; $('lcd').textContent = !on ? 'TV OFF' : (digits ? `CH ${digits}-` : `CH ${String(c.num).padStart(2, '0')} ${c.name}`) + `\n${muted ? 'MUTE' : 'VOL ' + vol}${s ? ' · ' + (TYPE[s.type] || s.type) : ''}`; }
+  function clearPicture() { try { vid.pause(); } catch (e) {} vid.hidden = true; $('card').classList.remove('on'); $('loading').style.display = 'none'; msg(''); }
+  function applyVolume() { vid.volume = (muted ? 0 : vol / 100); vid.muted = muted || vol === 0; }
+
+  // ---------- sources
+  const myFiles = []; let mineIdx = 0, mineUrl = null;
+  function showCardLink(s, c) {
+    $('cardSvc').textContent = (s.service || 'Free online') + ' · opens in a new tab';
+    $('cardTitle').textContent = s.title || c.name; $('cardBlurb').textContent = s.blurb || '';
+    const a = $('cardGo'); a.hidden = false; a.href = s.url; a.textContent = s.button || 'Watch free ↗'; $('cardPick').hidden = true;
+    $('card').classList.add('on'); patMode = 'card';
+  }
+  function showCardMine() {
+    $('cardSvc').textContent = 'My videos · stays on this device'; $('cardTitle').textContent = 'My videos';
+    $('cardBlurb').textContent = 'Pick one or more video files from this device. They play right here on the TV and are never uploaded. MP4 / M4V / WebM / MOV work best.';
+    $('cardGo').hidden = true; $('cardPick').hidden = false; $('card').classList.add('on'); patMode = 'card';
+  }
+  function playVideo(url, title, opts = {}) {
+    const t = token; vid.hidden = false; patMode = 'video'; vid.src = url; applyVolume();
+    vid.onloadedmetadata = () => { if (opts.randomStart && vid.duration > 120) vid.currentTime = Math.random() * vid.duration * 0.6; };
+    vid.onended = () => { if (t === token) nextItem(); };
+    vid.onerror = () => { if (t === token) sourceFailed('video error'); };
+    $('loading').style.display = 'block'; vid.onplaying = () => { if (t === token) $('loading').style.display = 'none'; };
+    vid.onwaiting = () => { if (t === token) $('loading').style.display = 'block'; };
+    vid.play().catch(() => { if (t === token) msg('Tap the screen or press a remote button to start the picture', 5); });
+    if (title) msg(title, 5);
+  }
+  function nextItem() { const c = ch(), s = c.sources[srcIdx]; if (s && s.type === 'archive' && s.items && s.items.length > 1) { itemIdx = (itemIdx + 1) % s.items.length; } playSource(true); }
+  function sourceFailed(why) {
+    const c = ch(), s = c.sources[srcIdx]; console.warn('[tv] source failed', c.num, s && s.type, why);
+    if (s && s.type === 'archive' && s.items && itemIdx + 1 < s.items.length && why === 'video error') { itemIdx++; playSource(true); return; }
+    srcIdx++; if (srcIdx < c.sources.length) { msg(`${s ? (s.label || TYPE[s.type]) : 'Source'} didn't load — trying the next source`, 4); playSource(true); }
+    else { clearPicture(); pat.hidden = false; patMode = 'static'; msg('No signal on this channel', 6); }
+  }
+  function playSource(keep = false) {
+    const t = ++token; const c = ch(), s = c.sources[srcIdx]; clearPicture(); if (!s) return sourceFailed('none');
+    pat.hidden = false;
+    if (s.type === 'builtin') { patMode = s.pattern === 'oldshow' ? 'oldshow' : 'bars'; if (patMode === 'bars') drawBars(); return; }
+    if (s.type === 'archive') {
+      const items = s.items || []; if (!items.length) return sourceFailed('no items');
+      if (itemIdx < 0 || itemIdx >= items.length) itemIdx = Math.floor(Math.random() * items.length);
+      const it = items[itemIdx];
+      playVideo(`https://archive.org/download/${it.identifier}/${encodeURIComponent(it.file)}`, `${it.title} · public domain (archive.org)`, { randomStart: true });
+      setTimeout(() => { if (t === token && vid.readyState < 2) sourceFailed('archive timeout'); }, 20000); return;
+    }
+    if (s.type === 'link') { showCardLink(s, c); return; }
+    if (s.type === 'myvideos') {
+      if (!myFiles.length) { showCardMine(); return; }
+      mineIdx %= myFiles.length; if (mineUrl) URL.revokeObjectURL(mineUrl); const f = myFiles[mineIdx]; mineUrl = URL.createObjectURL(f);
+      vid.onended = () => { mineIdx++; if (t === token) playSource(true); };
+      playVideo(mineUrl, 'My videos: ' + f.name.replace(/\.[^.]+$/, '')); vid.onended = () => { mineIdx++; if (t === token) playSource(true); }; return;
+    }
+    sourceFailed('unknown type ' + s.type);
+  }
+
+  // ---------- tuning / power
+  function tune(i, how = 'set') {
+    if (!chList.length) return; if (i !== idx) lastIdx = idx; idx = (i + chList.length) % chList.length; ls.set('ch', ch().num);
+    srcIdx = 0; itemIdx = -1; token++; clearPicture(); patMode = 'static'; osd(true); lcd();
+    const t = token; setTimeout(() => { if (t === token && on) playSource(); }, 450);
+  }
+  function power(v = !on) {
+    if (v === on) return; on = v; $('led').classList.toggle('on', on); $('off').classList.toggle('on', !on);
+    if (on) { token++; patMode = 'static'; osd(true); const t = token; setTimeout(() => { if (t === token && on) playSource(); }, 900); }
+    else { token++; clearPicture(); }
+    lcd();
+  }
+  function digit(d) { if (!on) power(true); digits = (digits + d).slice(-2); osd(true); lcd(); clearTimeout(digitT); digitT = setTimeout(enterDigits, 1500); }
+  function enterDigits() { clearTimeout(digitT); if (!digits) return; const n = +digits; digits = ''; const i = chList.findIndex(c => c.num === n); if (i >= 0) tune(i, 'number'); else { msg(`No channel ${n}`, 2); osd(true); lcd(); } }
+  function action(a) {
+    if (a === 'power') return power(!on);
+    if (!on && a !== 'guide') power(true);
+    if (a === 'chup') tune(idx + 1, 'up'); else if (a === 'chdn') tune(idx - 1, 'down');
+    else if (a === 'last') tune(lastIdx, 'last');
+    else if (a === 'volup') { vol = Math.min(100, vol + 5); muted = false; applyVolume(); lcd(); }
+    else if (a === 'voldn') { vol = Math.max(0, vol - 5); muted = false; applyVolume(); lcd(); }
+    else if (a === 'mute') { muted = !muted; applyVolume(); lcd(); }
+    else if (a === 'next') { const s = ch().sources[srcIdx]; if (s && s.type === 'myvideos' && myFiles.length) { mineIdx++; playSource(true); } else nextItem(); }
+    else if (a === 'guide') guide(!$('guide').classList.contains('on'));
+  }
+  document.querySelectorAll('.remote button').forEach(b => b.addEventListener('click', () => { if (b.dataset.d != null) digit(b.dataset.d); else action(b.dataset.a); }));
+  addEventListener('keydown', e => {
+    if (e.target && /INPUT|TEXTAREA/.test(e.target.tagName)) return;
+    if (/^Digit\d$/.test(e.code)) { digit(e.code.slice(5)); return; }
+    const map = { BracketRight: 'chup', BracketLeft: 'chdn', Equal: 'volup', Minus: 'voldn', KeyN: 'mute', KeyP: 'power', KeyG: 'guide', ArrowUp: 'chup', ArrowDown: 'chdn' };
+    if (e.code === 'Enter') { enterDigits(); return; }
+    if (e.code === 'Escape') { guide(false); return; }
+    if (map[e.code]) { e.preventDefault(); action(map[e.code]); }
+  });
+  // tapping the glass: start a paused video, or power on
+  $('screen').addEventListener('click', e => { if (e.target.closest('a,button')) return; if (!on) { power(true); return; } if (!vid.hidden && vid.paused) vid.play().catch(() => {}); });
+
+  // ---------- guide
+  function renderGuide() { const tb = $('guideTbl'); tb.innerHTML = chList.map((c, i) => `<tr data-i="${i}" class="${i === idx ? 'cur' : ''}"><td class="n">${String(c.num).padStart(2, '0')}</td><td>${c.name}</td><td class="t">${[...new Set(c.sources.map(s => TYPE[s.type] || s.type))].join(' → ')}</td></tr>`).join('');
+    tb.querySelectorAll('tr[data-i]').forEach(r => r.addEventListener('click', () => { if (!on) power(true); tune(+r.dataset.i, 'guide'); guide(false); })); }
+  function guide(v) { $('guide').classList.toggle('on', v); if (v) renderGuide(); }
+  $('guideX').addEventListener('click', () => guide(false));
+  $('guide').addEventListener('click', e => { if (e.target === $('guide')) guide(false); });
+
+  // ---------- my videos
+  $('cardPick').addEventListener('click', () => $('filePick').click());
+  $('filePick').addEventListener('change', e => { const files = [...e.target.files]; if (!files.length) return; myFiles.length = 0; myFiles.push(...files); mineIdx = 0;
+    const i = chList.findIndex(c => c.sources.some(s => s.type === 'myvideos')); if (!on) power(true); if (i >= 0) { if (i !== idx) tune(i, 'pick'); else { srcIdx = 0; playSource(); } } });
+
+  // ---------- start (TV off, like a real set)
+  loadChannels().then(() => { $('off').classList.add('on'); lcd(); window.roseTV = { channels: () => chList.map(c => ({ num: c.num, name: c.name, types: c.sources.map(s => s.type) })), state: () => ({ on, num: ch().num, name: ch().name, srcIdx, itemIdx }), tune: n => { const i = chList.findIndex(c => c.num === +n); if (i >= 0) { if (!on) power(true); tune(i); } return i >= 0; }, power, video: vid }; });
+})();
+</script>
+</body>
+</html>
