@@ -1,0 +1,36 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><link rel="icon" href="data:,"><title>Space Raiders</title><link rel="stylesheet" href="../style.css"></head><body>
+<div class="page"><div class="win"><div class="title"><span>👾 Space Raiders</span><a href="../">✕ Desktop</a></div><div class="body">
+<div class="hud"><span id="sc">SCORE 0</span><span id="lv">LIVES 3</span></div>
+<canvas id="c" class="inset" width="320" height="400" style="width:min(320px,94vw);height:auto"></canvas>
+<div class="pad"><button class="btn" id="l">◀</button><button class="btn" id="f" style="font-size:18px">FIRE</button><button class="btn" id="r">▶</button></div>
+<p class="help">Shoot all the aliens before they land. Hold ◀ ▶ to move, tap FIRE. Keyboard: arrows + Space.</p>
+</div></div></div>
+<script>
+(function(){var c=document.getElementById('c'),x=c.getContext('2d'),W=320,H=400,ship,al,dir,sh,eb,score,lives,over,started,keys={},cd=0,mt=0,fr=0,wave=1;
+function spawn(){al=[];for(var r=0;r<4;r++)for(var q=0;q<8;q++)al.push({x:30+q*30,y:40+r*26,t:r,a:1});dir=1;sh=[];eb=[]}
+function reset(){score=0;lives=3;over=false;wave=1;ship=150;spawn();ui()}
+function ui(){document.getElementById('sc').textContent='SCORE '+score;document.getElementById('lv').textContent='LIVES '+lives}
+function fire(){if(!started){started=true;return}if(over){reset();return}if(cd<=0&&sh.length<3){sh.push({x:ship+10,y:370});cd=14}}
+var CC=['#f5f','#5ff','#ff5','#5f5'];
+function sprite(a,fm){x.fillStyle=CC[a.t];var X=a.x,Y=a.y;x.fillRect(X+4,Y,12,4);x.fillRect(X,Y+4,20,6);x.fillRect(X+2,Y+10,4,4);x.fillRect(X+14,Y+10,4,4);if(fm){x.fillRect(X-2,Y+8,4,4);x.fillRect(X+18,Y+8,4,4)}else{x.fillRect(X+4,Y+12,4,3);x.fillRect(X+12,Y+12,4,3)}x.fillStyle='#000';x.fillRect(X+5,Y+5,3,3);x.fillRect(X+12,Y+5,3,3)}
+function tick(){fr++;cd--;if(started&&!over){if(keys.l)ship-=3.5;if(keys.r)ship+=3.5;ship=Math.max(0,Math.min(W-20,ship));
+ sh.forEach(function(s){s.y-=7});sh=sh.filter(function(s){return s.y>-5});
+ var live=al.filter(function(a){return a.a});mt++;var spd=Math.max(4,22-live.length*.5-wave*2);
+ if(mt>=spd){mt=0;var edge=live.some(function(a){return (dir>0&&a.x>W-30)||(dir<0&&a.x<10)});if(edge){dir=-dir;live.forEach(function(a){a.y+=10})}else live.forEach(function(a){a.x+=dir*6})}
+ if(live.length&&Math.random()<.02+wave*.004){var s=live[Math.floor(Math.random()*live.length)];eb.push({x:s.x+10,y:s.y+14})}
+ eb.forEach(function(b){b.y+=3.2});eb=eb.filter(function(b){return b.y<H});
+ sh.forEach(function(s){al.forEach(function(a){if(a.a&&s.x>a.x&&s.x<a.x+20&&s.y>a.y&&s.y<a.y+14){a.a=0;s.y=-99;score+=10+(3-a.t)*5;ui()}})});
+ eb.forEach(function(b){if(b.y>372&&b.x>ship&&b.x<ship+20){b.y=999;lives--;ui();if(lives<=0)over=true}});
+ if(live.some(function(a){return a.y>350}))over=true;
+ if(!live.length){wave++;spawn()}}
+ x.fillStyle='#000';x.fillRect(0,0,W,H);for(var i=0;i<30;i++){x.fillStyle='#555';x.fillRect((i*97)%W,(i*53+fr*.2)%H,1,1)}
+ al.forEach(function(a){if(a.a)sprite(a,(fr>>4)&1)});x.fillStyle='#4f4';x.fillRect(ship,376,20,8);x.fillRect(ship+8,370,4,6);
+ x.fillStyle='#fff';sh.forEach(function(s){x.fillRect(s.x-1,s.y,2,8)});x.fillStyle='#f66';eb.forEach(function(b){x.fillRect(b.x-1,b.y,3,8)});
+ x.textAlign='center';x.font='bold 22px Courier New';if(!started){x.fillStyle='#0f0';x.fillText('TAP FIRE TO START',160,220)}if(over){x.fillStyle='#f55';x.fillText('GAME OVER',160,220);x.font='14px Courier New';x.fillText('tap FIRE to play again',160,244)}
+ requestAnimationFrame(tick)}
+function hold(id,k){var e=document.getElementById(id);e.addEventListener('pointerdown',function(ev){ev.preventDefault();keys[k]=1});['pointerup','pointerleave','pointercancel'].forEach(function(n){e.addEventListener(n,function(){keys[k]=0})})}hold('l','l');hold('r','r');
+var fb=document.getElementById('f');fb.addEventListener('pointerdown',function(e){e.preventDefault();fire()});
+document.addEventListener('keydown',function(e){if(e.key==='ArrowLeft')keys.l=1;else if(e.key==='ArrowRight')keys.r=1;else if(e.key===' ')fire();else return;e.preventDefault()});document.addEventListener('keyup',function(e){if(e.key==='ArrowLeft')keys.l=0;if(e.key==='ArrowRight')keys.r=0});
+reset();started=false;tick();window.__game={get running(){return started&&!over},get score(){return score},toggle:fire};
+})();
+</script></body></html>

@@ -1,0 +1,34 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><link rel="icon" href="data:,"><title>DOS Game</title><link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/js-dos@8.3.20/dist/js-dos.css">
+<style>#dosbox{width:100%;aspect-ratio:4/3;background:#000;position:relative;overflow:hidden}#dosbox .jsdos-rso{height:100%}.big{font-size:26px;padding:16px 28px}.k{min-width:60px;min-height:52px;font-size:18px}.row{display:flex;gap:6px;justify-content:center;flex-wrap:wrap;width:100%}</style></head><body>
+<div class="page"><div class="win" style="max-width:720px"><div class="title"><span id="ttl">DOS game</span><a href="./">✕ Desktop</a></div><div class="body">
+<div id="start" class="pad" style="flex-direction:column;align-items:center"><p class="help" id="blurb"></p><button class="btn big" id="play">▶ PLAY</button><p class="help">Takes a few seconds to load the first time.</p></div>
+<div id="dosbox" class="inset" hidden></div>
+<div id="ctl" hidden style="width:100%"><div class="row"><button class="btn k" data-k="263">◀</button><button class="btn k" data-k="265">▲</button><button class="btn k" data-k="264">▼</button><button class="btn k" data-k="262">▶</button></div>
+<div class="row" id="acts" style="margin-top:6px"></div></div>
+<p class="help" id="keys"></p></div></div></div>
+<script src="https://cdn.jsdelivr.net/npm/js-dos@8.3.20/dist/js-dos.js"></script>
+<script>
+(function(){
+var G={keen:{t:'🚀 Commander Keen: Marooned on Mars (shareware Ep.1)',src:'dos/keen.js',v:'RP_BUNDLE_KEEN',blurb:'The 1990 shareware platformer. Press ENTER (or tap Enter) at the title screen, then choose "Start a New Game".',
+ acts:[['Jump (Ctrl)',341],['Fire (Alt)',342],['Enter',257],['Esc',256],['Space',32],['Y',89]],keys:'PC keys: arrows move, Ctrl = jump, Alt = raygun, Enter = select, Esc = menu.'},
+ wolf:{t:'🔫 Wolfenstein 3D (shareware Ep.1)',src:'dos/wolf.js',v:'RP_BUNDLE_WOLF',blurb:'The 1992 shareware classic. Press ENTER at the title screen, pick an episode and difficulty, then fight your way out.',
+ acts:[['Fire (Ctrl)',341],['Open (Space)',32],['Run (Shift)',340],['Strafe (Alt)',342],['Enter',257],['Esc',256],['Y',89]],keys:'PC keys: arrows move/turn, Ctrl = fire, Space = open door, Shift = run, Alt + arrows = strafe, Esc = menu.'}};
+var q=new URLSearchParams(location.search).get('g')||'keen',g=G[q]||G.keen,ci=null;
+document.getElementById('ttl').textContent=g.t;document.title=g.t;document.getElementById('blurb').textContent=g.blurb;document.getElementById('keys').textContent=g.keys;
+var acts=document.getElementById('acts');g.acts.forEach(function(a){var b=document.createElement('button');b.className='btn k';b.textContent=a[0];b.dataset.k=a[1];acts.appendChild(b)});
+document.getElementById('ctl').addEventListener('pointerdown',function(e){var k=e.target.dataset&&e.target.dataset.k;if(!k)return;e.preventDefault();e.target.setPointerCapture&&e.target.setPointerCapture(e.pointerId);if(ci)ci.sendKeyEvent(+k,true);e.target._on=1});
+function up(e){var k=e.target.dataset&&e.target.dataset.k;if(!k||!e.target._on)return;e.target._on=0;if(ci)ci.sendKeyEvent(+k,false)}
+['pointerup','pointercancel','lostpointercapture'].forEach(function(n){document.getElementById('ctl').addEventListener(n,up)});
+function b64(s){var bin=atob(s),u=new Uint8Array(bin.length);for(var i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);return u}
+document.getElementById('play').addEventListener('click',function(){
+ var play=this;play.textContent='Loading…';play.disabled=true;
+ var s=document.createElement('script');s.src=g.src;s.onerror=function(){play.textContent='Could not load game'};
+ s.onload=function(){
+  var url=URL.createObjectURL(new Blob([b64(window[g.v])],{type:'application/zip'}));
+  document.getElementById('start').hidden=true;var box=document.getElementById('dosbox');box.hidden=false;document.getElementById('ctl').hidden=false;
+  window.__dos=Dos(box,{url:url,pathPrefix:'https://cdn.jsdelivr.net/npm/js-dos@8.3.20/dist/emulators/',autoStart:true,kiosk:true,noSideBar:true,noFullscreen:false,mouseCapture:false,
+   onEvent:function(ev,arg){window.__dosEvents=(window.__dosEvents||[]).concat(ev);if(ev==='ci-ready'){ci=arg;window.__ci=arg}}});
+ };document.body.appendChild(s)});
+})();
+</script></body></html>

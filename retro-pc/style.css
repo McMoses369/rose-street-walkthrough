@@ -1,0 +1,18 @@
+/* Retro PC - shared look: beige box, teal desktop, bevelled buttons. Original CSS (MIT). */
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%}
+body{background:#008080;color:#000;font-family:"MS Sans Serif","Segoe UI",Tahoma,Verdana,Arial,sans-serif;font-size:16px;touch-action:manipulation;-webkit-user-select:none;user-select:none;overscroll-behavior:none}
+.win{background:#c0c0c0;border:2px solid;border-color:#fff #404040 #404040 #fff;box-shadow:1px 1px 0 #000,4px 4px 0 rgba(0,0,0,.35);max-width:100%}
+.title{background:linear-gradient(90deg,#000080,#1084d0);color:#fff;font-weight:bold;padding:4px 6px;display:flex;align-items:center;justify-content:space-between;gap:8px}
+.title a,.btn{display:inline-block;background:#c0c0c0;color:#000;text-decoration:none;font:inherit;font-weight:bold;padding:6px 12px;border:2px solid;border-color:#fff #404040 #404040 #fff;cursor:pointer;touch-action:manipulation}
+.btn:active,.title a:active,.btn.on{border-color:#404040 #fff #fff #404040;background:#b0b0b0}
+.title a{padding:2px 10px;font-size:14px}
+.inset{border:2px solid;border-color:#404040 #fff #fff #404040;background:#000}
+.page{display:flex;flex-direction:column;align-items:center;min-height:100%;padding:8px;gap:8px}
+.page .win{width:100%;max-width:560px}
+.body{padding:8px;display:flex;flex-direction:column;align-items:center;gap:8px}
+.hud{display:flex;justify-content:space-between;width:100%;font-family:"Courier New",monospace;font-weight:bold;background:#000;color:#0f0;padding:4px 8px}
+.pad{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;width:100%}
+.pad .btn{min-width:64px;min-height:56px;font-size:24px;display:flex;align-items:center;justify-content:center}
+.help{font-size:14px;text-align:center;margin:0}
+canvas{max-width:100%;image-rendering:pixelated;touch-action:none;display:block}

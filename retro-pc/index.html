@@ -1,0 +1,44 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><link rel="icon" href="data:,"><title>My Retro PC</title><meta name="theme-color" content="#008080"><link rel="stylesheet" href="style.css">
+<style>
+.desk{max-width:760px;margin:0 auto;padding:10px 10px 60px}
+.crt{background:#d8d2c0;border:3px solid;border-color:#fff #6b6657 #6b6657 #fff;border-radius:10px;padding:10px;box-shadow:3px 3px 0 #000,0 0 0 2px #b9b29c}
+.scr{background:#008080;border:3px solid;border-color:#555 #eee #eee #555;padding:10px;border-radius:6px}
+h1{margin:0;font-size:18px}
+.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;padding:10px}
+@media(min-width:560px){.grid{grid-template-columns:repeat(3,1fr)}}
+.tile{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:132px;background:#c0c0c0;color:#000;text-decoration:none;text-align:center;padding:10px 6px;border:3px solid;border-color:#fff #404040 #404040 #fff;box-shadow:1px 1px 0 #000}
+.tile:active{border-color:#404040 #fff #fff #404040;background:#b4b4b4}
+.tile .ic{font-size:50px;line-height:1}.tile b{font-size:18px}.tile small{font-size:13px;color:#333}
+.ss{padding:10px}.ss .row{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}.ss .btn{font-size:16px;min-height:44px}
+.bar{position:fixed;left:0;right:0;bottom:0;background:#c0c0c0;border-top:2px solid #fff;padding:4px 8px;display:flex;justify-content:space-between;align-items:center;font-size:14px}
+.pwr{width:8px;height:8px;border-radius:50%;background:#2f2;display:inline-block;margin-right:6px;box-shadow:0 0 6px #2f2}
+.foot{text-align:center;font-size:13px;color:#fff;margin:10px}.foot a{color:#fff}
+</style></head><body>
+<div class="desk"><div class="crt"><div class="scr">
+<div class="win"><div class="title"><h1>🖥️ My Retro PC — Game Room</h1></div>
+<div class="grid" id="grid">
+<a class="tile" href="games/blocks.html"><span class="ic">🧱</span><b>Block Drop</b><small>Tetris-style falling blocks</small></a>
+<a class="tile" href="skifree.html"><span class="ic">⛷️</span><b>SkiFree</b><small>Ski and outrun the Yeti!</small></a>
+<a class="tile" href="games/snake.html"><span class="ic">🐍</span><b>Snake</b><small>Eat apples, grow long</small></a>
+<a class="tile" href="games/mines.html"><span class="ic">💣</span><b>Minesweeper-style</b><small>Clear the field</small></a>
+<a class="tile" href="games/breakout.html"><span class="ic">🏓</span><b>Brick Breaker</b><small>Bounce the ball</small></a>
+<a class="tile" href="games/invaders.html"><span class="ic">👾</span><b>Space Raiders</b><small>Shoot the invaders</small></a>
+<a class="tile" href="dos.html?g=keen"><span class="ic">🚀</span><b>Commander Keen</b><small>DOS shareware platformer</small></a>
+<a class="tile" href="dos.html?g=wolf"><span class="ic">🔫</span><b>Wolfenstein 3D</b><small>DOS shareware shooter</small></a>
+</div></div>
+<div class="win" style="margin-top:10px"><div class="title"><span>🖼️ Screensavers</span></div><div class="ss">
+<div id="cur" style="font-weight:bold"></div>
+<div class="row" id="pick"></div>
+<div class="row"><button class="btn" id="now">▶ Start screensaver now</button></div>
+<p class="help" style="text-align:left;margin:0">Starts by itself after 2 minutes with no touching. Tap or press any key to bring the games back.</p></div></div>
+</div></div>
+<p class="foot">Free &amp; legal games only — <a href="credits.html">credits &amp; licenses</a></p></div>
+<div class="bar"><span><span class="pwr"></span>Ready</span><span id="clk"></span></div>
+<script src="screensaver.js"></script>
+<script>
+(function(){var P=document.getElementById('pick'),opts=[['off','Off'],['stars','1 · Starfield'],['mystify','2 · Mystify Lines'],['pipes','3 · 3D Pipes']];
+function paint(){var m=RP_SS.mode;opts.forEach(function(o,i){P.children[i].classList.toggle('on',o[0]===m)});document.getElementById('cur').textContent='Screensaver: '+(m==='off'?'Off':RP_SS.names[m])}
+opts.forEach(function(o){var b=document.createElement('button');b.className='btn';b.textContent=o[1];b.dataset.m=o[0];b.onclick=function(){RP_SS.mode=o[0];paint()};P.appendChild(b)});paint();
+document.getElementById('now').onclick=function(){var m=RP_SS.mode;setTimeout(function(){RP_SS.start(m==='off'?'stars':m)},50)};
+function clk(){document.getElementById('clk').textContent=new Date().toLocaleTimeString([], {hour:'numeric',minute:'2-digit'})}clk();setInterval(clk,15000);})();
+</script></body></html>
