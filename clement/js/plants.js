@@ -75,13 +75,28 @@ export function buildPlants(ctx) {
     const o = { wig: .28, rise: .6, maxDepth: far || low ? 2 : 3, leafDepth: far ? 2 : 3, leaves: [] };
     const n = 4 + ((rnd() * 2) | 0);
     for (let i = 0; i < n; i++) { const a = i / n * 6.283 + R(-.35, .35), el = R(.25, .75); grow(top, V(Math.cos(a), el, Math.sin(a)), R(4.2, 6) * s, tr * .62, 0, o, M.oakBark); }
-    for (const [p, dpt] of o.leaves) { const big = dpt > o.maxDepth; if (!big && rnd() < .35) continue; cluster(far ? 'oak' : 'oak', p.clone().add(V(0, R(.2, .6), 0)), R(1.3, 1.9) * Math.min(1.1, s), far ? 12 : 30, R(.9, 1.3), far ? 'far' : 'oak', { flat: .7 }); }
+    for (const [p, dpt] of o.leaves) { const big = dpt > o.maxDepth; if (!big && rnd() < .35) continue; cluster(far ? 'oak' : 'oak', p.clone().add(V(0, R(.2, .6), 0)), R(1.3, 1.9) * Math.min(1.1, s), far ? 22 : 30, R(1.1, 1.5), far ? 'far' : 'oak', { flat: .7, core: !far }); }
+    if (t.sign) k.bx(t.x - .2, 1.55, t.z + tr + .02, t.x + .2, 1.85, t.z + tr + .05, M.sign);
+  }
+  // the yard oaks in the photos are tall water/laurel-oak types: straight trunk to ~6 m, steep limbs, high dense crown
+  function uprightOak(t) {
+    const s = t.s, tr = .3 * s, th = R(5.5, 7) * s, base = V(t.x, 0, t.z), lean = V(R(-.5, .5), 0, R(-.5, .5));
+    const mid = V(t.x + lean.x * .4, th * .5, t.z + lean.z * .4), top = V(t.x + lean.x, th, t.z + lean.z);
+    k.limb(base, mid, tr, tr * .9, M.oakBark, low ? 10 : 14); k.limb(mid, top, tr * .9, tr * .72, M.oakBark, low ? 10 : 14); k.circC(t.x, t.z, tr + .05);
+    k.add(new THREE.CylinderGeometry(tr * .98, tr * 1.45, .5, low ? 10 : 14, 1, true), M.oakBark, { matrix: mtx(t.x, .25, t.z), uv: false });
+    const o = { wig: .2, rise: 1.0, maxDepth: low ? 2 : 3, leafDepth: 2, leaves: [] };
+    // a leader that keeps going up, plus 3-4 steep scaffold limbs, plus two lower side limbs off the trunk
+    grow(top, V(R(-.15, .15), 1, R(-.15, .15)).normalize(), R(4.5, 6) * s, tr * .6, 0, o, M.oakBark);
+    const n = 3 + ((rnd() * 2) | 0);
+    for (let i = 0; i < n; i++) { const a = i / n * 6.283 + R(-.4, .4); grow(top, V(Math.cos(a), R(1.1, 1.8), Math.sin(a)).normalize(), R(3.5, 5) * s, tr * .5, 1, o, M.oakBark); }
+    for (let i = 0; i < 2; i++) { const a = R(0, 6.28), y = th * R(.72, .92); grow(V(t.x + lean.x * y / th, y, t.z + lean.z * y / th), V(Math.cos(a), R(.5, .9), Math.sin(a)).normalize(), R(2.5, 3.5) * s, tr * .32, 2, o, M.oakBark); }
+    for (const [p, dpt] of o.leaves) { if (dpt < 2 && rnd() < .5) continue; cluster('oak', p.clone().add(V(0, R(.1, .5), 0)), R(1.4, 2.0) * Math.min(1.1, s), 30, R(.9, 1.3), 'oak', { flat: .75 }); }
     if (t.sign) k.bx(t.x - .2, 1.55, t.z + tr + .02, t.x + .2, 1.85, t.z + tr + .05, M.sign);
   }
   function cedar(t) {
     const h = t.h, base = V(t.x, 0, t.z), top = V(t.x + .3, h * .82, t.z - .25);
-    k.limb(base, top, .38, .12, M.cedarBark, low ? 10 : 14); k.circC(t.x, t.z, .42);
-    k.add(new THREE.CylinderGeometry(.37, .62, .5, 14, 1, true), M.cedarBark, { matrix: mtx(t.x, .25, t.z), uv: false });
+    k.limb(base, top, .52, .14, M.cedarBark, low ? 10 : 14); k.circC(t.x, t.z, .56);
+    k.add(new THREE.CylinderGeometry(.5, .8, .6, 14, 1, true), M.cedarBark, { matrix: mtx(t.x, .25, t.z), uv: false });
     for (let i = 0; i < 16; i++) { const y = R(6.5, h * .85), a = R(0, 6.28), f = y / (h * .82), p0 = V(t.x + .3 * f, y, t.z - .25 * f), L2 = R(1, 2.4) * (1.15 - f * .5);
       const p1 = p0.clone().add(V(Math.cos(a) * L2, R(-.2, .8), Math.sin(a) * L2)); k.limb(p0, p1, .07, .02, M.cedarBark, 5);
       cluster('cedar', p1, R(.8, 1.3), 26, R(.8, 1.2), 'cedar', { flat: .8, core: false }); }
@@ -94,7 +109,7 @@ export function buildPlants(ctx) {
       cluster('broad', e.clone().add(V(0, .25, 0)), R(.55, .8), 26, R(.4, .6), 'myrtle', { flat: .8, core: false }); }
     k.circC(t.x, t.z, .25);
   }
-  for (const t of TREES) (t.kind === 'oak' ? liveOak : t.kind === 'cedar' ? cedar : myrtle)(t);
+  for (const t of TREES) (t.kind === 'oak' ? (t.far ? liveOak : uprightOak) : t.kind === 'cedar' ? cedar : myrtle)(t);
   // shrubs, potted plants, hanging ferns requested by the house
   for (const p of ctx.plantRequests) {
     if (p.kind === 'shrub') { cluster('broad', V(p.x, p.y + p.r * .8, p.z), p.r, 22, .32, 'shrub', { flat: .75 }); }

@@ -17,7 +17,9 @@ OpenStreetMap only has interpolated house numbers on this block, with no buildin
 ## From the November 2013 street photos
 - Two-storey house: white lap siding, dark green trim, steep front gable with a green gable face and white trim, dark shingles.
 - Full-width front porch: green floor, green lattice skirt, white posts, fretwork frieze and corner brackets. It wraps around the east side.
-- Upstairs balcony with a white railing on the porch roof, and a wall of tall windows under the gable.
+- Upstairs balcony on the porch roof with plain square white pickets, wrapping down the east side. Under the gable: three big single-pane windows side by side and a dark glass door to their right, rising almost to the gable's white base band (which sits above the side eaves).
+- Plain square white porch posts with small white fan brackets and a thin spindle band under a deep green fascia. The gable face is dark green with a thin white inset outline.
+- The yard trees by the drive are tall, straight-trunked oaks (water or laurel oak type) with high crowns, not spreading live oaks. The cedar in front of the porch has a very thick red trunk.
 - Dark green front door with a screen door. "1013" is on the door.
 - White picket fence, a tall red-barked tree in front of the porch, and a utility pole at the fence line.
 - Double wrought-iron gate with an arched top and a band of circles, onto a gravel drive and yard. A wooden privacy fence east of it, with brick at its base.
@@ -40,7 +42,7 @@ OpenStreetMap only has interpolated house numbers on this block, with no buildin
 ## How it's built (second pass: more realism and house detail)
 
 The code is split into modules in `clement/js/`: `kit.js` (geometry batching and procedural textures), `materials.js`, `house.js`, `site.js`, `plants.js` and `main.js`.
-- **House:** the siding has real lap courses. There are corner boards, a water table and a frieze, and the windows have recessed double-hung sashes, crowns, louvered shutters and a view of rooms behind the glass. The porch has turned posts, a spindle frieze, cut-out brackets, a beadboard ceiling, a balcony with balusters, a paneled front door, a screen door with brass "1013", a lantern, a mailbox, a bench, a rocker, ferns and pots. There are also gutters and downspouts, roof vents, brick piers with lattice, an electric meter and an AC unit.
+- **House:** the siding has real lap courses. There are corner boards, a water table and a frieze, and the windows have recessed double-hung sashes, crowns, louvered shutters and a view of rooms behind the glass. The porch has plain square posts (matched to the photos), a spindle frieze, small fan brackets, a beadboard ceiling, a balcony with balusters, a paneled front door, a screen door with brass "1013", a lantern, a mailbox, a bench, a rocker and pots. There are also gutters and downspouts, roof vents, brick piers with lattice, an electric meter and an AC unit.
 - **Yard:** the picket fence has posts and caps, and the iron driveway gate swings open. The driveway is gravel, the sidewalk is jointed, and the street has curbs, gutters and a storm drain. Utility poles carry wires and a service drop.
 - **Plants:** live oaks, a cedar and crape myrtles are made of thousands of leaf cards that sway in the wind and cast dappled shadows. The lawn has grass tufts and there are fallen leaves.
 - **Light:** a physical sky and sun with soft shadows. PCs also get ambient occlusion (press **O** to toggle it). Phones use lighter settings.

@@ -1,9 +1,9 @@
 // 1013 Clements St: the house. Two storeys, lap siding, hunter-green trim, steep front gable,
-// a wrap-around porch with turned posts, spindle frieze and cut-out brackets, a balcony on the porch roof.
+// a wrap-around porch with plain square posts, spindle frieze and small brackets, a balcony with square pickets on the porch roof.
 // Read off the Nov 2013 street photos; every dimension is an estimate (see LAYOUT.md).
 import { THREE, mtx, lathe, mergedMesh, R, rnd, canvas, tex } from './kit.js';
 
-export const H = { x0: -6.6, x1: 2.2, zf: -6.2, zb: -19, floor: .62, eave: 6.25, ridge: 11.3 };
+export const H = { x0: -6.6, x1: 2.2, zf: -6.2, zb: -19, floor: .62, eave: 6.25, ridge: 12.1 };
 export const WING = { x0: 2.2, x1: 5.6, zf: -9.45, zb: -19.4, ridge: 9.4 };
 export const PORCH = { x0: -6.95, x1: 4.45, zf: -3.6, zh: -6.2, wrapX0: 2.2, wrapZ: -9.45, y: .62, deck: 3.05 };
 export const STEPS = { x0: -3.85, x1: -2.15, z0: -3.6, z1: -2.7 };
@@ -14,10 +14,8 @@ export function houseGround(x, z) {
 }
 export const FACE = { z: 0, x: Math.PI / 2, '-x': -Math.PI / 2, '-z': Math.PI };
 
-// ------------------------------------------------------------ turned profiles (r, y)
-const postProfile = h => [[.072, 0], [.072, .04], [.056, .07], [.064, .11], [.05, .16], [.046, .26], [.058, .38], [.068, .52], [.064, .64], [.05, .78], [.044, .9], [.044, h - .78], [.05, h - .52], [.06, h - .38], [.048, h - .28], [.062, h - .2], [.054, h - .15], [.068, h - .1], [.068, h - .04], [.072, h]];
+// ------------------------------------------------------------ turned spindle profile (r, y)
 const spindleProfile = h => [[.011, 0], [.016, h * .1], [.009, h * .2], [.013, h * .35], [.018, h * .5], [.013, h * .65], [.009, h * .8], [.016, h * .9], [.011, h]];
-const balusterProfile = h => [[.024, 0], [.024, h * .08], [.017, h * .12], [.022, h * .2], [.032, h * .36], [.028, h * .48], [.017, h * .6], [.014, h * .7], [.02, h * .78], [.024, h * .86], [.024, h]];
 
 // ------------------------------------------------------------ windows (double-hung, recessed sashes, rooms behind the glass)
 export function dhWindow(k, M, { x, y, z, face = 'z', w = .9, h = 1.7, lites = [2, 1], shutters = false, crown = true, simple = false, interior = -1, trim = M.trim, shutterMat = M.green }) {
@@ -154,16 +152,15 @@ export function buildHouse(ctx) {
   { const sl = (H.ridge - H.eave) / ((H.x1 - H.x0) / 2), yAt = x => H.eave + (x - H.x0) * sl;
     k.cyl(-4.6, yAt(-4.6) - .1, -13, .045, .045, .55, M.black, 10); k.cyl(-4.6, yAt(-4.6) - .02, -13, .09, .09, .04, M.black, 10);
     for (const z of [-10, -16]) { const x = -3.3, f = k.frame(x, yAt(x) + .05, z, 0); k.add(new THREE.BoxGeometry(.4, .14, .4), M.black, { matrix: mtx(x, yAt(x) + .07, z, 0, 0, -Math.atan(sl)) }); } }
-  // ---- front gable ornament: white inner triangle, king post, collar tie, a fan at the peak
-  { const zf = H.zf + .03, xm = (H.x0 + H.x1) / 2, y0 = H.eave + .3, ins = .6, top = H.ridge - .95;
+  // ---- front gable (photo): dark green boards, a thin white inset outline, a white band along its base
+  { const zf = H.zf + .03, xm = (H.x0 + H.x1) / 2, GB = H.eave + .62, y0 = GB + .36, ins = .5, top = H.ridge - .7;
+    // the window wall rises above the side eaves, so the bottom of the gable face is sided up to the white band
+    { const half = y => (H.x1 - H.x0) / 2 * (H.ridge - y) / (H.ridge - H.eave) - .02;
+      k.poly([[xm - half(H.eave), H.eave, zf - .01], [xm + half(H.eave), H.eave, zf - .01], [xm + half(GB), GB, zf - .01], [xm - half(GB), GB, zf - .01]], M.siding, p => [p[0], p[1]]); }
     const pts = [[H.x0 + ins, y0], [H.x1 - ins, y0], [xm, top]];
-    for (let i = 0; i < 3; i++) { const p = pts[i], q = pts[(i + 1) % 3]; k.beam(new THREE.Vector3(p[0], p[1], zf), new THREE.Vector3(q[0], q[1], zf), .05, .12, M.trim); }
-    k.bx(xm - .06, y0, zf - .02, xm + .06, top, zf + .04, M.trim);
-    const yc = y0 + (top - y0) * .45, half = (H.x1 - H.x0 - 2 * ins) / 2 * (1 - .45);
-    k.bx(xm - half, yc - .05, zf - .02, xm + half, yc + .05, zf + .04, M.trim);
-    k.add(new THREE.CircleGeometry(.5, 18, Math.PI * 1.08, Math.PI * .84), M.trim, { matrix: mtx(xm, top + .25, zf + .03) });
-    for (let i = 0; i < 9; i++) { const a = Math.PI * 1.12 + i * Math.PI * .76 / 8; k.beam(new THREE.Vector3(xm, top + .25, zf + .05), new THREE.Vector3(xm + Math.cos(a) * .48, top + .25 + Math.sin(a) * .48, zf + .05), .02, .025, M.green); }
-    k.bx(H.x0 - .04, H.eave - .06, zf - .03, H.x1 + .04, H.eave + .18, zf + .05, M.trim); k.bx(H.x0 - .08, H.eave + .18, zf - .03, H.x1 + .08, H.eave + .24, zf + .09, M.trim); }
+    for (let i = 0; i < 3; i++) { const p = pts[i], q = pts[(i + 1) % 3]; k.beam(new THREE.Vector3(p[0], p[1], zf), new THREE.Vector3(q[0], q[1], zf), .04, .07, M.trim); }
+    k.bx(xm - .16, H.ridge - .55, zf - .02, xm + .16, H.ridge - .25, zf + .05, M.trim);
+    { const half = y => (H.x1 - H.x0) / 2 * (H.ridge - y) / (H.ridge - H.eave); k.bx(xm - half(GB + .2), GB, zf - .03, xm + half(GB + .2), GB + .2, zf + .05, M.trim); k.bx(xm - half(GB + .26) - .02, GB + .2, zf - .03, xm + half(GB + .26) + .02, GB + .26, zf + .09, M.trim); } }
 
   // ---- windows
   const W = (o) => dhWindow(k, M, o);
@@ -176,22 +173,21 @@ export function buildHouse(ctx) {
   for (const z of [-12, -16.6]) { W({ x: WING.x1, z, y: PF + .72, w: .82, h: 1.75, face: 'x', shutters: true }); W({ x: WING.x1, z, y: 3.95, w: .8, h: 1.55, face: 'x', shutters: true }); }
   for (const z of [-8.6, -12.8, -17]) { W({ x: H.x0, z, y: PF + .72, w: .82, h: 1.75, face: '-x', shutters: true }); W({ x: H.x0, z, y: 3.95, w: .8, h: 1.55, face: '-x', shutters: true }); }
   for (const x of [-5, -1.5, 3.9]) { W({ x, z: x > 2.2 ? WING.zb : H.zb, y: PF + .72, w: .82, h: 1.75, face: '-z' }); W({ x, z: x > 2.2 ? WING.zb : H.zb, y: 3.95, w: .8, h: 1.55, face: '-z' }); }
-  // upstairs front: the wall of tall windows (four units with transoms) + a balcony door
-  { const f = k.frame(-3.4, 3.62, H.zf, 0), uw = 1.12, n = 4, hh = 2.25, tw = n * uw;
+  // upstairs front (photo): three big single-light windows side by side, a dark glass door just right of them
+  { const uw = 1.16, n = 3, hh = 3.05, tw = n * uw, cx = -2.75, f = k.frame(cx, 3.6, H.zf, 0);
     for (let i = 0; i < n; i++) { const u = -tw / 2 + uw * (i + .5);
-      f.geo(new THREE.PlaneGeometry(uw - .08, hh), M.interiors[i % 2 ? 3 : 0], mtx(u, hh / 2, .008), { uv: false });
-      f.geo(new THREE.PlaneGeometry(uw - .08, hh), M.glass, mtx(u, hh / 2, .04));
-      f(u - uw / 2 + .04, hh * .78 - .03, .02, u + uw / 2 - .04, hh * .78 + .03, .07, M.trim);              // transom bar
-      for (const uu of [-.17, .17]) f(u + uu - .01, hh * .78, .03, u + uu + .01, hh, .06, M.trim);           // transom muntins
-      f(u - uw / 2 + .04, 0, .02, u + uw / 2 - .04, .07, .07, M.trim); }
-    for (let i = 0; i <= n; i++) { const u = -tw / 2 + uw * i; f(u - .06, -.02, 0, u + .06, hh, .11, M.trim); }
-    f(-tw / 2 - .08, hh, 0, tw / 2 + .08, hh + .18, .11, M.trim); f(-tw / 2 - .12, hh + .18, 0, tw / 2 + .12, hh + .23, .15, M.trim);
-    f(-tw / 2 - .1, -.07, 0, tw / 2 + .1, -.01, .16, M.trim); }
-  { const f = k.frame(.95, PORCH.deck + .4, H.zf, 0), w = .86, h = 2.1;   // balcony door: glazed upper half
-    f(-w / 2, 0, .01, w / 2, h, .05, M.green); f.geo(new THREE.PlaneGeometry(w - .2, h * .45), M.interiors[0], mtx(0, h * .7, .052), { uv: false });
-    f.geo(new THREE.PlaneGeometry(w - .2, h * .45), M.glass, mtx(0, h * .7, .06)); for (const v of [.15, .55]) f(-w / 2 + .12, h * v * .7 + .1, .05, w / 2 - .12, h * v * .7 + .4, .065, M.greenDark);
-    f(-w / 2 - .11, 0, 0, -w / 2, h + .02, .1, M.trim); f(w / 2, 0, 0, w / 2 + .11, h + .02, .1, M.trim); f(-w / 2 - .13, h, 0, w / 2 + .13, h + .17, .1, M.trim); f(-w / 2 - .17, h + .17, 0, w / 2 + .17, h + .21, .14, M.trim);
-    k.add(new THREE.SphereGeometry(.028, 10, 8), M.brass, { matrix: mtx(.95 + w / 2 - .09, PORCH.deck + 1.4, H.zf + .08) }); }
+      f.geo(new THREE.PlaneGeometry(uw - .1, hh - .1), M.interiors[[0, 3, 1][i]], mtx(u, hh / 2, .006), { uv: false });
+      f.geo(new THREE.PlaneGeometry(uw - .1, hh - .1), M.glass, mtx(u, hh / 2, .03));
+      f(u - uw / 2 + .05, .02, -.07, u + uw / 2 - .05, .07, .04, M.trim); f(u - uw / 2 + .05, hh - .07, -.07, u + uw / 2 - .05, hh - .02, .04, M.trim); }
+    for (let i = 0; i <= n; i++) { const u = -tw / 2 + uw * i; f(u - .07, -.02, -.07, u + .07, hh, .1, M.trim); }
+    f(-tw / 2 - .1, hh, 0, tw / 2 + .1, hh + .16, .1, M.trim);
+    f(-tw / 2 - .12, -.08, 0, tw / 2 + .12, -.01, .15, M.trim); }
+  { const x = -.62, f = k.frame(x, PORCH.deck + .42, H.zf, 0), w = .9, h = 2.75;
+    f.geo(new THREE.PlaneGeometry(w - .16, h - .3), M.interiors[2], mtx(0, h / 2 + .08, .006), { uv: false });
+    f.geo(new THREE.PlaneGeometry(w - .16, h - .3), M.glass, mtx(0, h / 2 + .08, .035));
+    f(-w / 2, 0, -.06, -w / 2 + .08, h, .04, M.greenDark); f(w / 2 - .08, 0, -.06, w / 2, h, .04, M.greenDark); f(-w / 2, 0, -.06, w / 2, .23, .04, M.greenDark); f(-w / 2, h - .07, -.06, w / 2, h, .04, M.greenDark);
+    f(-w / 2 - .11, 0, 0, -w / 2, h + .02, .1, M.trim); f(w / 2, 0, 0, w / 2 + .11, h + .02, .1, M.trim); f(-w / 2 - .13, h, 0, w / 2 + .13, h + .16, .1, M.trim);
+    k.add(new THREE.SphereGeometry(.028, 10, 8), M.brass, { matrix: mtx(x + w / 2 - .12, PORCH.deck + 1.4, H.zf + .06) }); }
 
   // ---- porch: floor, skirt, steps, beds
   const P = PORCH, Y = P.y;
@@ -211,12 +207,11 @@ export function buildHouse(ctx) {
   for (const [x, z] of [[-6.4, -3.25], [-5.6, -3.2], [-4.6, -3.25], [-1.6, -3.2], [-.6, -3.25], [.5, -3.2], [1.6, -3.25], [2.8, -3.2], [3.9, -3.25]]) ctx.plantRequests.push({ kind: 'shrub', x, y: .12, z, r: R(.35, .48) });
   // ---- turned posts, frieze with spindles, cut-out brackets
   const POSTS = [[-6.82, -3.74], [-4.05, -3.74], [-2.0, -3.74], [.95, -3.74], [4.32, -3.74], [4.32, -6.3], [4.32, -7.9], [4.32, -9.32]];
-  const D = P.deck, seg = low ? 8 : 14, ph = D - .5 - Y - .3;
-  const postGeo = lathe(postProfile(ph), seg);
+  const D = P.deck;
   for (const [x, z] of POSTS) {
-    k.bx(x - .085, Y, z - .085, x + .085, Y + .32, z + .085, M.trim); k.bx(x - .1, Y, z - .1, x + .1, Y + .05, z + .1, M.trim);
-    k.add(postGeo, M.trim, { matrix: mtx(x, Y + .32, z), uv: false });
-    k.bx(x - .085, D - .5, z - .085, x + .085, D, z + .085, M.trim); k.bx(x - .105, D - .52, z - .105, x + .105, D - .48, z + .105, M.trim);
+    k.bx(x - .06, Y, z - .06, x + .06, D, z + .06, M.trim);                                                     // plain square post
+    k.bx(x - .085, Y, z - .085, x + .085, Y + .22, z + .085, M.trim); k.bx(x - .095, Y + .22, z - .095, x + .095, Y + .25, z + .095, M.trim);
+    k.bx(x - .08, D - .34, z - .08, x + .08, D - .31, z + .08, M.trim);
     k.circC(x, z, .1);
   }
   k.bx(P.x0, D, P.zh, P.x1, D + .03, P.zf, M.ceiling); k.bx(P.wrapX0, D, P.wrapZ, P.x1, D + .03, P.zh, M.ceiling);
@@ -240,16 +235,16 @@ export function buildHouse(ctx) {
   }
   // ---- the balcony on the porch roof: painted deck, turned balusters, handrail, square newels with caps
   const BY = D + .42;
-  const balGeo = lathe(balusterProfile(.74), low ? 6 : 8);
+  const balGeo = new THREE.BoxGeometry(.038, .74, .038); balGeo.translate(0, .37, 0);
   const rail = (xa, za, xb, zb) => { const dx = xb - xa, dz = zb - za, len = Math.hypot(dx, dz), ry = -Math.atan2(dz, dx), cx = (xa + xb) / 2, cz = (za + zb) / 2;
     k.add(new THREE.BoxGeometry(len, .055, .09), M.trim, { matrix: mtx(cx, BY + .06, cz, ry) });
     k.add(new THREE.BoxGeometry(len, .06, .1), M.trim, { matrix: mtx(cx, BY + .86, cz, ry) }); k.add(new THREE.BoxGeometry(len, .025, .13), M.trim, { matrix: mtx(cx, BY + .9, cz, ry) });
-    const n = Math.floor(len / .115); for (let i = 1; i < n; i++) { const t = i / n; k.add(balGeo, M.trim, { matrix: mtx(xa + dx * t, BY + .09, za + dz * t), uv: false }); } };
+    const n = Math.floor(len / .125); for (let i = 1; i < n; i++) { const t = i / n; k.add(balGeo, M.trim, { matrix: mtx(xa + dx * t, BY + .09, za + dz * t), uv: false }); } };
   for (let i = 0; i < 7; i++) rail(...POSTS[i], ...POSTS[i + 1]);
   rail(P.x0 + .08, -3.74, P.x0 + .08, H.zf - .05); rail(P.wrapX0 + .05, P.wrapZ + .08, 4.32, P.wrapZ + .08);
-  const newel = (x, z) => { k.bx(x - .07, BY, z - .07, x + .07, BY + .98, z + .07, M.trim); k.bx(x - .09, BY + .98, z - .09, x + .09, BY + 1.02, z + .09, M.trim); k.add(new THREE.ConeGeometry(.1, .12, 4), M.trim, { matrix: mtx(x, BY + 1.08, z, Math.PI / 4) }); };
+  const newel = (x, z) => { k.bx(x - .07, BY, z - .07, x + .07, BY + .98, z + .07, M.trim); k.bx(x - .09, BY + .98, z - .09, x + .09, BY + 1.03, z + .09, M.trim); };
   for (const [x, z] of POSTS) newel(x, z); newel(P.x0 + .08, H.zf - .05);
-  k.bx(P.x0 + .05, D + .38, P.zh + .02, P.x1 - .05, D + .42, P.zf - .05, M.floor);
+  k.bx(P.x0 + .05, D + .38, P.zh + .02, P.x1 - .05, D + .42, P.zf - .05, M.floor); k.bx(P.wrapX0 + .02, D + .38, P.wrapZ + .05, P.x1 - .05, D + .42, P.zh + .02, M.floor);
   // porch ceiling details: a flush light by the door
   k.add(new THREE.SphereGeometry(.13, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0xf6f2e6, roughness: .3, emissive: 0x332a18 }), { matrix: mtx(-3.0, D - .06, -4.9, 0, Math.PI) });
   k.cyl(-3.0, D - .06, -4.9, .15, .15, .05, M.brass, 16);
@@ -317,10 +312,6 @@ export function buildHouse(ctx) {
     k.add(lathe([[r * .7, 0], [r * .75, .02], [r, r * 1.6], [r * 1.08, r * 1.65], [r * 1.08, r * 1.8], [r * .95, r * 1.8], [r * .9, r * 1.7]], 16), M.terracotta, { matrix: mtx(x, y, z), uv: false });
     k.add(new THREE.CylinderGeometry(r * .9, r * .9, .02, 16), M.soil, { matrix: mtx(x, y + r * 1.66, z) });
     ctx.plantRequests.push({ kind: 'potted', x, y: y + r * 1.7, z, r: r * 1.6 }); }
-  // hanging ferns between the front posts (a Louisiana porch staple; not visible in the photos)
-  for (const x of [-5.45, 2.65]) { const z = -3.95, top = D - .02, y = D - .75; for (const a of [0, 2.1, 4.2]) k.beam(new THREE.Vector3(x, top, z), new THREE.Vector3(x + Math.cos(a) * .16, y + .12, z + Math.sin(a) * .16), .008, .008, M.black);
-    k.add(lathe([[.1, 0], [.17, .04], [.19, .13], [.17, .14]], 14), M.rubber, { matrix: mtx(x, y, z), uv: false }); k.cyl(x, top - .03, z, .03, .03, .03, M.black, 8);
-    ctx.plantRequests.push({ kind: 'fern', x, y: y + .12, z, r: .45 }); }
   // ---- the east side: electric meter + conduit to the service drop, AC condenser, hose bib, back stoop
   { const x = WING.x1, z = -10.4; k.bx(x, 1.3, z - .15, x + .14, 1.75, z + .15, M.galv); k.add(new THREE.CylinderGeometry(.09, .09, .09, 20), M.glass, { matrix: mtx(x + .18, 1.56, z, 0, 0, Math.PI / 2) });
     k.add(new THREE.CylinderGeometry(.095, .095, .06, 20), M.galv, { matrix: mtx(x + .15, 1.56, z, 0, 0, Math.PI / 2) });
