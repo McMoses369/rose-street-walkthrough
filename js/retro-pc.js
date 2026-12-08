@@ -79,14 +79,14 @@ export default async function initRetroPC(ctx) {
   ctx.shadowRefresh();
 
   // ---------------------------------------------------------------- idle screen (DOS prompt) drawn on the glass
-  let pcOn = false, bootT = 0;
+  let pcOn = false, bootT = 0, needBoot = true;
   function drawIdle(t) {
     ccx.fillStyle = '#000'; ccx.fillRect(0, 0, 400, 300); ccx.fillStyle = '#bbb'; ccx.font = '15px "Courier New", monospace';
     const lines = ['Rose Street PC  640K OK', '', 'C:\\> dir /w', ' GAMES      WINDOWS    DOS', ' PAPA       AUTOEXEC.BAT', '', 'C:\\> ' + (Math.floor(t * 2) % 2 ? '_' : ' ')];
     lines.slice(0, Math.min(lines.length, 1 + Math.floor(t * 3))).forEach((l, i) => ccx.fillText(l, 14, 26 + i * 20));
     ccx.fillStyle = 'rgba(0,0,0,.25)'; for (let y = 0; y < 300; y += 3) ccx.fillRect(0, y, 400, 1); crtTex.needsUpdate = true;
   }
-  function power(v) { pcOn = v; glassMat.emissiveIntensity = v ? 1.1 : 0; pwrLedM.emissive.set(v ? 0x22ff44 : 0); pwrLedM.emissiveIntensity = v ? 2 : 0; bootT = 0; if (v) drawIdle(0); ctx.click(0.2); }
+  function power(v) { pcOn = v; if (!v) needBoot = true; glassMat.emissiveIntensity = v ? 1.1 : 0; pwrLedM.emissive.set(v ? 0x22ff44 : 0); pwrLedM.emissiveIntensity = v ? 2 : 0; bootT = 0; if (v) drawIdle(0); ctx.click(0.2); }
   let acc = 0; ctx.anims.push({ update(dt) { if (!pcOn || seated) return true; bootT += dt; acc += dt; if (acc > 0.25) { acc = 0; drawIdle(bootT); } return true; } });
 
   // ---------------------------------------------------------------- the projected monitor (what you use while seated)
@@ -156,10 +156,27 @@ export default async function initRetroPC(ctx) {
   }
   function stopDos() { if (dosProps) { try { dosProps.stop && dosProps.stop(); } catch (e) {} if (dosProps._blob) URL.revokeObjectURL(dosProps._blob); dosProps = null; } if (document.pointerLockElement && document.pointerLockElement !== ctx.renderer.domElement) document.exitPointerLock(); }
 
+  // ---------------------------------------------------------------- retro desktop (shared with the standalone retro-pc/ page)
+  // desktop.js draws the DOS boot, the teal desktop, icons, Start menu, taskbar clock and windows.
+  const DESKTOP_JS = new URL('../retro-pc/desktop.js', import.meta.url).href;
+  const RETRO_BASE = new URL('../retro-pc/', import.meta.url).href;
+  let desktop = null, desktopLoading = null;
+  function loadDesktopScript() {
+    if (window.RetroDesktop) return Promise.resolve(window.RetroDesktop);
+    if (desktopLoading) return desktopLoading;
+    desktopLoading = new Promise((res, rej) => { const s = el('script', { src: DESKTOP_JS }); s.onload = () => res(window.RetroDesktop); s.onerror = () => { desktopLoading = null; rej(new Error('retro desktop could not load')); }; document.head.appendChild(s); });
+    return desktopLoading;
+  }
+  function showDesktop() {
+    loadDesktopScript().then(RD => {
+      if (!desktop) { shell.innerHTML = ''; desktop = RD.mount(shell, { base: RETRO_BASE, mobile: isMobile, boot: false, dosGamesUrl: GAMES_URL }); }
+      if (needBoot) { needBoot = false; desktop.boot(); }
+    }).catch(e => { shell.innerHTML = `<p style="color:#fff;padding:20px;font-family:monospace">${e.message}</p>`; });
+  }
+
   // ---------------------------------------------------------------- sitting down / standing up
   const hud = el('div', { id: 'rsPcHud', class: 'rs-panel rs-ui', hidden: true }); document.body.appendChild(hud);
-  hud.append(tap(el('button', {}, '🏠 Desktop'), home), tap(el('button', {}, '🕹 DOS games'), () => openApp('dos')), tap(el('button', {}, '🌐 Browser'), () => openApp('web')), tap(el('button', {}, '🕰 Wayback'), () => openApp('wayback')),
-    tap(el('button', {}, '💾 My programs'), () => openApp('mine')), tap(el('button', {}, '⌨ Keyboard'), () => toggleKb()), tap(el('button', {}, 'Stand up'), () => stand()));
+  hud.append(tap(el('button', {}, '↻ Reboot'), () => { if (desktop) desktop.boot(); }), tap(el('button', {}, '⌨ Keyboard'), () => toggleKb()), tap(el('button', {}, 'Stand up'), () => stand()));
   const tip = el('div', { class: 'rs-note', style: 'width:100%;text-align:center;max-width:none' }); hud.prepend(tip);
   function sit() {
     if (seated) return; if (ctx.sitting) ctx.stand(false); seated = true; for (const k in ctx.keys) ctx.keys[k] = false;
@@ -167,7 +184,7 @@ export default async function initRetroPC(ctx) {
     ctx.rig.position.set(CHAIR.x - 0.14, 0, CHAIR.z); ctx.setEye(1.18);
     const sp = new THREE.Vector3(); glass.getWorldPosition(sp); const dx = sp.x - ctx.rig.position.x, dz = sp.z - ctx.rig.position.z;
     ctx.setLook(Math.atan2(-dx, -dz), Math.atan2(sp.y - 1.18, Math.hypot(dx, dz)) + (isMobile ? -0.02 : 0));
-    if (!pcOn) power(true); ctx.releaseCursor(); scr.set(shell); scr.show(true); scr.el.classList.add('live'); hud.hidden = false; home();
+    if (!pcOn) power(true); ctx.releaseCursor(); scr.set(shell); scr.show(true); scr.el.classList.add('live'); hud.hidden = false; showDesktop();
     tip.textContent = isMobile ? 'Tap the screen to use the PC.' : 'Click the screen. Keys go to the PC (WASD won\'t walk). In a game, click to trap the mouse — Esc frees it, Esc again stands up.';
     ctx.emit('sit', { instrument: 'pc' });
   }
@@ -197,7 +214,12 @@ export default async function initRetroPC(ctx) {
     const [code, key, keyCode] = CODE[k] || (/\d/.test(k) ? ['Digit' + k, k, 48 + +k] : ['Key' + k, k.toLowerCase(), k.charCodeAt(0)]);
     const inp = shell.querySelector('[data-url]');
     if (app !== 'dos-run' && inp) { if (!down) return; if (key === 'Backspace') inp.value = inp.value.slice(0, -1); else if (key === 'Enter') shell.querySelector('[data-go]').click(); else if (key.length === 1) inp.value += key; return; }
-    const target = shell.querySelector('canvas') || document;
+    let doc = document, target = shell.querySelector('canvas') || document;
+    const wins = [...shell.querySelectorAll('.rd-win:not(.min)')].sort((a, b) => (+b.style.zIndex) - (+a.style.zIndex));
+    const fr = wins.length && wins[0].querySelector('iframe');
+    try { if (fr && fr.contentDocument) { doc = fr.contentDocument; target = doc.activeElement && /INPUT|TEXTAREA/.test(doc.activeElement.tagName) ? doc.activeElement : doc; } } catch (e) {}
+    const inp2 = doc.querySelector && doc.querySelector('[data-url]');
+    if (inp2 && doc !== document) { if (!down) return; if (key === 'Backspace') inp2.value = inp2.value.slice(0, -1); else if (key === 'Enter') { const g = doc.querySelector('[data-go]'); g && g.click(); } else if (key.length === 1) inp2.value += key; return; }
     const ev = new KeyboardEvent(down ? 'keydown' : 'keyup', { code, key, keyCode, which: keyCode, bubbles: true, cancelable: true });
     target.dispatchEvent(ev);
   }
