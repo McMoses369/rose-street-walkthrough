@@ -42,14 +42,14 @@ The first Esc frees the mouse; the second stands you up. On a phone, drag or tap
 ### Room details
 - **Table lamps:** pull cords that swing and click.
 - **Both window ACs:** click a unit for its control panel. It has power, temperature, fan low/med/high, mode cool/fan/auto, swing and a sleep timer. The hum follows the fan speed, and the room temperature on the panel really changes.
-- **Window 1:** it opens. You get outside air and sound, and the sheers move. Open windows also warm the room. Window 2 holds an AC, and the two front windows (3 and 4) have window units from outside, so they stay shut.
+- **Windows 1, 3 and 4:** they open. You get outside air and sound, and the sheers move. Open windows also warm the room. Window 2 holds an AC.
 - **Two ceiling fans:** the living-room fan and one over the domino table. The fan chain cycles off/low/med/high, and a separate chain switches the four-bulb light kit.
 
 ## Outside: 2207 Rose Street
 Walk out the front door and you're under the carport. It's all one place, with no loading screen and no separate scene. Built from the June 2014 street photo:
 - **The house:** weathered red brick, an old shingle roof, two white front windows with window units, and the white metal carport on three brick columns. "2207" runs down the middle column.
-- **The carport:** stained, cracked concrete, three chairs bunched by the door, a little table and an ice chest, a Cowboys sign in the window beside the door, a second window by the far column, a wall lantern and the screen door. Click the screen door to open or close it. It swings shut on its own unless you're standing in it. Click a chair to sit, then press any move key or **Stand up** to get up.
-- **The yard and street:** patchy grass, the green hose cart and blue bucket, the cracked driveway, the sidewalk, the grass strip, the storm drain, the street, the curb on the far side, both neighbors (with the grill, trash carts and meter beside the right-hand one), the bottle in the street, more houses, big trees and the wooden utility pole.
+- **The carport:** stained, cracked concrete, a little step at the door, three chairs, a table and an ice chest in front of the long window, a round Cowboys star sign, a pennant and a "Cowboys fan" card in that window, a wall lantern and the screen door. Click the screen door to open or close it. It swings shut on its own unless you're standing in it. Click a chair to sit, then press any move key or **Stand up** to get up.
+- **The yard and street:** patchy grass, the green hose cart and blue bucket, the cracked driveway, the sidewalk, the grass strip, the storm drain, the street, the curb on the far side, both neighbors (the grill, trash carts and meter are beside the right-hand one), the bottle in the street, more houses, big trees and the wooden utility pole.
 
 **The ☀ button (or the O key)** opens the outside panel:
 - **Time:** Day (Louisiana June), Sunset, Night (the original look) or Rain.
@@ -60,10 +60,10 @@ Walk out the front door and you're under the carport. It's all one place, with n
 
 You'll hear birds, cicadas, wind, rain and the odd car. All of it is quieter when you're inside.
 
-Address options: `?time=day|sunset|night|rain`, `?memory=1`, `?view=june2014`, `?mirror=0|1`, `?noexterior`.
+Address options: `?time=day|sunset|night|rain`, `?memory=1`, `?view=june2014`, `?noexterior`.
 
-**Laid out like the photo:** the street photo is the mirror image of how the house model was built. So the view is shown flipped left-to-right: the carport and front door are on the right and the two front windows on the left, just like June 2014, and the inside turns with it. Piano keys, pedals, family photos, the clock and anything with writing are flipped back so they still read correctly. Nothing was moved or rebuilt. To see it the original way, use **⇋ Layout** in the ☀ panel or add `?mirror=0`. VR always shows the original way.
+**How it's laid out (from the family):** standing in the street, the carport covers the front of the rooms you can walk through. Under it, left to right: the front door with its screen door and a little two-tier step, then the long window behind the piano with the Cowboys signs and the chairs, then the window behind the two-seat couch at the far right. Left of the carport is the bedroom wing with the two window-unit windows, the hose and the bucket. The sage neighbor is on the left and the tan one, with the grill, is on the right.
 
 **What's best guess:** these are easy to change in `EXT` at the top of `js/exterior.js`: the back of the house and the side windows, the siding in the gables, the houses across the street and further down, and the tree positions.
 
-Settings are saved per device in the browser and never sent anywhere. Add `?off=tv,room` (any of tv, discs, consoles, retro-pc, pianos, room, exterior, mirror) to the address to switch a part off, or `?noupgrades` to get the original house.
+Settings are saved per device in the browser and never sent anywhere. Add `?off=tv,room` (any of tv, discs, consoles, retro-pc, pianos, room, exterior) to the address to switch a part off, or `?noupgrades` to get the original house.

@@ -16,7 +16,7 @@ export default async function initPianos(ctx) {
     const brass = ctx.byName('Piano_Brass'); if (brass) { const bb = new THREE.Box3().setFromObject(brass); if (bb.max.y < 0.2) brass.visible = false; }
     const pb = new THREE.Box3().setFromObject(ctx.byName('Piano_PianoWood') || pianoNode), front = pb.min.z, cx = (pb.min.x + pb.max.x) / 2;
     const gold = new THREE.MeshStandardMaterial({ color: 0xd8b04a, metalness: 1, roughness: .22 }), dark = new THREE.MeshStandardMaterial({ color: 0x2a1508, roughness: .6 });
-    const plinth = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.05, 0.03), dark); plinth.position.set(cx, 0.06, front - 0.012); plinth.userData.pedalPlinth = true; ctx.scene.add(plinth);
+    const plinth = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.05, 0.03), dark); plinth.position.set(cx, 0.06, front - 0.012); ctx.scene.add(plinth);
     // player faces +z, so the player's right is -x: sustain on -x, soft on +x
     [['soft', 0.085], ['sost', 0], ['sustain', -0.085]].forEach(([id, dx]) => {
       const pivot = new THREE.Group(); pivot.position.set(cx + dx, 0.05, front - 0.02); pivot.name = 'Pedal_' + id;

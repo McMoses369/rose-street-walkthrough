@@ -9,7 +9,6 @@ const PARTS = [
   ['pianos', './pianos.js'],    // Part 4: piano pedals + electric piano features
   ['room', './room.js'],        // Part 5: lamp cords, ACs, windows, fans
   ['exterior', './exterior.js'],// Part 6: the outside of 2207 Rose Street (yard, carport, street, neighbors)
-  ['mirror', './mirror.js'],    // Part 7: show it the way the street photo does (carport on the right); keep last
 ];
 export default async function loadUpgrades(ctx) {
   if (!document.getElementById('rs-ui-css')) {
