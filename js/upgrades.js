@@ -2,6 +2,7 @@
 // if one part fails, the house and the other parts keep working.
 // Room-by-room: everything here is the front room + living room. Later rooms get their own files.
 const PARTS = [
+  ['front-opening', './front-opening.js'], // Photo-reference opening; existing colors retained
   ['tv', './tv.js'],            // Part 1: channels, remote, guide
   ['discs', './discs.js'],      // Part 1b: disc player
   ['consoles', './consoles.js'],// Part 2: plug-in consoles
