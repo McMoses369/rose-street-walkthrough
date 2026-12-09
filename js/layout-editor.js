@@ -51,11 +51,11 @@ export default function initLayoutEditor(ctx) {
   const aoc = el('input', { type: 'checkbox' }); aoc.checked = _aoc;
   const bUndo = el('button', { title: 'Undo (Ctrl+Z)' }, '↶ Undo'), bRedo = el('button', { title: 'Redo (Ctrl+Y)' }, '↷ Redo');
   const bSave = el('button', {}, '💾 Save'), bVer = el('button', {}, '🕘 Versions'), bExp = el('button', {}, '⬇ Export'), bImp = el('button', {}, '⬆ Import');
-  const bReset = el('button', {}, 'Reset'), bBuild = el('button', { class: 'on' }, '🏠 Build it'), bClose = el('button', {}, '✕ Close');
+  const bCopy = el('button', { title: 'Copy this layout as text you can paste to Claude in the chat' }, '📋 Copy for Claude'), bReset = el('button', {}, 'Reset'), bBuild = el('button', { class: 'on' }, '🏠 Build it'), bClose = el('button', {}, '✕ Close');
   const file = el('input', { type: 'file', accept: '.json,application/json', style: 'display:none' });
   root.append(el('div', { class: 'bar' }, el('h3', {}, '📐 House layout'),
     el('label', { class: 'sw', title: 'Save every change on this device' }, auto, 'Autosave'), status,
-    bUndo, bRedo, bSave, bVer, bExp, bImp, bReset,
+    bUndo, bRedo, bSave, bVer, bExp, bImp, bCopy, bReset,
     el('label', { class: 'sw', title: 'Rebuild the 3D house with your changes when you close' }, aoc, 'Build on close'), bBuild, bClose, file),
     el('div', { class: 'main' }, cv, side));
   document.body.appendChild(root);
@@ -78,7 +78,7 @@ export default function initLayoutEditor(ctx) {
     renderSide(); draw();
   }
   function fixSel() {
-    if (!sel) return; const arr = { seg: L.front, bump: L.insideBumps, room: L.rooms, win: L.wingWindows, col: L.carport.cols }[sel.t];
+    if (!sel) return; const arr = { seg: L.front, bump: L.insideBumps, room: L.rooms, win: L.wingWindows, col: L.carport.cols, door: L.doors }[sel.t];
     if (arr && !(sel.i < arr.length)) sel = null;
   }
   tap(bUndo, () => { if (!undo.length) return; redo.push(clone(L)); L = undo.pop(); fixSel(); auto.checked ? save('undo') : (dirty = true, setStatus()); renderSide(); draw(); });
@@ -92,6 +92,12 @@ export default function initLayoutEditor(ctx) {
     document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000); toast('Layout file downloaded — keep it as a backup, or open it on another device with Import');
   });
   tap(bImp, () => file.click());
+  // plain text you can paste into a chat with Claude (or a text message to yourself)
+  tap(bCopy, async () => {
+    const txt = 'Rose Street layout (paste this to Claude):\n' + JSON.stringify(sanitize(L));
+    try { await navigator.clipboard.writeText(txt); toast('Copied. Paste it into your chat with Claude.'); }
+    catch (e) { sel = { t: 'copy', txt }; renderSide(); toast('Select the text in the panel and copy it'); }
+  });
   file.addEventListener('change', async () => { const f = file.files[0]; file.value = ''; if (!f) return; try { const before = clone(L); L = sanitize(JSON.parse(await f.text())); commit(before, 'imported'); toast('Layout imported'); } catch (e) { toast('That file isn\'t a Rose Street layout'); } });
   tap(bReset, () => { if (!confirm('Go back to the starting layout? (Your current one stays in Versions.)')) return; const before = clone(L); L = clone(DEFAULT_LAYOUT); commit(before, 'reset'); });
   function build() {
@@ -146,6 +152,10 @@ export default function initLayoutEditor(ctx) {
     // rooms (plan marks)
     const hues = [28, 200, 120, 280, 340, 60, 170, 0];
     L.rooms.forEach((r, i) => { const h = hues[i % hues.length]; rectW(r.x0, r.z0, r.x1, r.z1, `hsla(${h},60%,55%,.13)`, isSel('room', i) ? '#ffd27a' : `hsla(${h},70%,70%,.75)`, isSel('room', i) ? 2.5 : 1.2, [5, 3]); text(r.name, (r.x0 + r.x1) / 2, (r.z0 + r.z1) / 2, `hsla(${h},80%,85%,.95)`, 12); });
+    // doorways between rooms (a gap in the walls they sit on)
+    L.doors.forEach((d, i) => { const on = isSel('door', i), horiz = doorHoriz(d), hw = d.w / 2;
+      if (horiz) rectW(d.x - hw, d.z - 0.09, d.x + hw, d.z + 0.09, on ? '#ffd27a' : '#7cffc4', '#0e1013', 1); else rectW(d.x - 0.09, d.z - hw, d.x + 0.09, d.z + hw, on ? '#ffd27a' : '#7cffc4', '#0e1013', 1); });
+    if (!L.buildRooms) text('Rooms are plan marks only (Build rooms in 3D is off)', -10, -4.3, '#ffb070', 11);
     // front wall parts
     L.front.forEach((s, i) => {
       const x1 = segEnd(L, i), on = isSel('seg', i);
@@ -170,6 +180,8 @@ export default function initLayoutEditor(ctx) {
     { const [a, b] = toS(L.houseX0, 0); g.fillStyle = isSel('house') ? '#ffd27a' : '#fff'; g.beginPath(); g.arc(a, b, 7, 0, 7); g.fill(); g.fillStyle = '#000'; g.font = 'bold 10px system-ui'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('↔', a, b + 1); }
     text('↓ the street', W ? toW(W - 60, 0)[0] : 0, 11.8, 'rgba(255,255,255,.55)', 11);
   }
+  // a doorway runs along x if it sits on a room's back/front edge, along z if on a left/right edge
+  const doorHoriz = d => { let bx = 1e9, bz = 1e9; for (const r of L.rooms) { if (d.x > r.x0 - 0.1 && d.x < r.x1 + 0.1) bz = Math.min(bz, Math.abs(d.z - r.z0), Math.abs(d.z - r.z1)); if (d.z > r.z0 - 0.1 && d.z < r.z1 + 0.1) bx = Math.min(bx, Math.abs(d.x - r.x0), Math.abs(d.x - r.x1)); } return bz <= bx; };
   const outAtL = x => { if (x < L.houseX0 || x > X1) return 0; let k = 0; L.front.forEach((s, i) => { if (x >= s.x0) k = i; }); return L.front[k].out; };
 
   // ---------------------------------------------------------------- picking + dragging
@@ -185,11 +197,15 @@ export default function initLayoutEditor(ctx) {
     for (let i = 0; i < L.front.length; i++) { const s = L.front[i], x1 = segEnd(L, i); if (x > s.x0 && x < x1 && Math.abs(z - (Z1 + s.out)) < Math.max(t, 0.12)) return { t: 'seg', i, drag: 'out' }; }
     for (let i = 0; i < L.insideBumps.length; i++) { const b = L.insideBumps[i]; if (in_(b.x0, FIXED.inner - b.depth, b.x1, FIXED.inner)) { if (Math.abs(x - b.x0) < t) return { t: 'bump', i, drag: 'x0' }; if (Math.abs(x - b.x1) < t) return { t: 'bump', i, drag: 'x1' }; return { t: 'bump', i, drag: 'depth' }; } }
     for (let i = 0; i < L.front.length; i++) { const s = L.front[i], x1 = segEnd(L, i); if (x > s.x0 && x < x1 && z > Z1 - 0.15 && z < Z1 + s.out) return { t: 'seg', i, drag: 'out' }; }
+    for (let i = 0; i < L.doors.length; i++) { const d = L.doors[i], hw = d.w / 2 + t, hz = 0.1 + t; if (doorHoriz(d) ? (Math.abs(x - d.x) < hw && Math.abs(z - d.z) < hz) : (Math.abs(x - d.x) < hz && Math.abs(z - d.z) < hw)) return { t: 'door', i, drag: 'move' }; }
     if (in_(C.x0, Z1, C.x1, cz1)) { if (Math.abs(x - C.x0) < t) return { t: 'carport', drag: 'x0' }; if (Math.abs(x - C.x1) < t) return { t: 'carport', drag: 'x1' }; if (Math.abs(z - cz1) < t) return { t: 'carport', drag: 'depth' }; }
     for (let i = L.rooms.length - 1; i >= 0; i--) { const r = L.rooms[i]; if (in_(r.x0, r.z0, r.x1, r.z1)) { const nx = Math.abs(x - r.x0) < t ? 'x0' : Math.abs(x - r.x1) < t ? 'x1' : '', nz = Math.abs(z - r.z0) < t ? 'z0' : Math.abs(z - r.z1) < t ? 'z1' : ''; return { t: 'room', i, drag: (nx || nz) ? nx + nz : 'move' }; } }
     if (in_(C.x0, Z1, C.x1, cz1)) return { t: 'carport', drag: 'none' };
     return null;
   }
+  // pull a doorway onto the nearest room wall (within 0.4 m) so it really opens that wall
+  function snapDoor(d) { let best = null; for (const r of L.rooms) { for (const z of [r.z0, r.z1]) if (d.x > r.x0 && d.x < r.x1) { const k = Math.abs(d.z - z); if (k < 0.4 && (!best || k < best.k)) best = { k, z }; } for (const x of [r.x0, r.x1]) if (d.z > r.z0 && d.z < r.z1) { const k = Math.abs(d.x - x); if (k < 0.4 && (!best || k < best.k)) best = { k, x }; } }
+    if (best) { if (best.z !== undefined) d.z = best.z; else d.x = best.x; } }
   const cursorFor = h => !h ? 'grab' : h.drag === 'move' ? 'move' : /x/.test(h.drag) && !/z/.test(h.drag) ? 'ew-resize' : (h.drag === 'out' || h.drag === 'd' || h.drag === 'depth' || h.drag === 'z0' || h.drag === 'z1') ? 'ns-resize' : h.drag === 'none' ? 'pointer' : 'nwse-resize';
   let drag = null; const ptrs = new Map();
   cv.addEventListener('pointerdown', e => {
@@ -216,6 +232,7 @@ export default function initLayoutEditor(ctx) {
     if (h.t === 'col') L.carport.cols[h.i] = Math.max(L.carport.x0 + 0.21, Math.min(L.carport.x1 - 0.21, snap(B.carport.cols[h.i] + dx)));
     if (h.t === 'win') L.wingWindows[h.i] = Math.max(L.houseX0 + 0.6, Math.min(FIXED.interiorX0 - 0.6, snap(B.wingWindows[h.i] + dx)));
     if (h.t === 'stoop') { const s = L.stoop, o = B.stoop; if (h.drag === 'move') { s.x0 = snap(o.x0 + dx); s.x1 = snap(o.x1 + dx); } if (h.drag === 'x0') s.x0 = Math.min(o.x1 - 0.6, snap(o.x0 + dx)); if (h.drag === 'x1') s.x1 = Math.max(o.x0 + 0.6, snap(o.x1 + dx)); if (h.drag === 'd') s.d = Math.max(0.4, Math.min(2.5, snap(o.d + dz))); }
+    if (h.t === 'door') { const d = L.doors[h.i], o = B.doors[h.i]; d.x = snap(o.x + dx); d.z = snap(o.z + dz); snapDoor(d); }
     if (h.t === 'sitting') { L.sitting.x = snap(B.sitting.x + dx); L.sitting.z = Math.max(3.9, snap(B.sitting.z + dz)); }
     renderSide(true); draw();
   });
@@ -252,10 +269,14 @@ export default function initLayoutEditor(ctx) {
         el('div', {}, '• Drag the carport edges and columns, the step, the sitting area, the wing windows, and the room boxes. The white ↔ dot is the left end of the house.'),
         el('div', {}, '• Drag empty space to move around; scroll or pinch to zoom. Tap anything to type exact numbers (meters).'),
         el('div', {}, '• Everything saves by itself (Autosave). 🕘 Versions goes back to an earlier layout. ⬇ Export makes a backup file you can open on your phone with ⬆ Import.'),
+        el('div', {}, '• The colored boxes are the rooms behind the living room doors. Drag a box to move it, drag its edges to resize. The green bars are doorways: drag one onto a wall to open it.'),
+        el('div', {}, '• 📋 Copy for Claude copies your whole layout as text. Paste it in the chat and Claude can bake it in as the default.'),
         el('div', {}, '• 🏠 Build it rebuilds the 3D house with your layout.')),
+        el('label', { class: 'sw', style: 'margin:6px 0' }, (() => { const c = el('input', { type: 'checkbox' }); c.checked = L.buildRooms; c.addEventListener('change', () => change(c.checked ? 'rooms on' : 'rooms off', () => { L.buildRooms = c.checked; })); return c; })(), 'Build rooms in 3D'),
         el('h4', {}, 'Add'),
         el('div', { class: 'rs-row' },
           btn('＋ Room', () => change('added a room', () => { L.rooms.push({ name: 'New room', x0: view.cx - 1.5, z0: view.cz - 1.2, x1: view.cx + 1.5, z1: view.cz + 1.2 }); sel = { t: 'room', i: L.rooms.length - 1 }; })),
+          btn('＋ Doorway', () => change('added a doorway', () => { const d = { x: snap(view.cx), z: snap(view.cz), w: 0.8 }; snapDoor(d); L.doors.push(d); sel = { t: 'door', i: L.doors.length - 1 }; })),
           btn('＋ Inside bump', () => change('added an inside bump', () => { L.insideBumps.push({ x0: 0, x1: 0.8, depth: 0.3, name: 'Wall bump' }); sel = { t: 'bump', i: L.insideBumps.length - 1 }; })),
           btn('＋ Wing window', () => change('added a window', () => { L.wingWindows.push(snap((L.houseX0 + FIXED.interiorX0) / 2)); sel = { t: 'win', i: L.wingWindows.length - 1 }; }))),
         el('div', { class: 'rs-row' }, btn('Fit to screen', () => { fit(); draw(); })));
@@ -283,11 +304,15 @@ export default function initLayoutEditor(ctx) {
       el('div', { class: 'help' }, 'Built against the inside of the front wall. A clock or photo on that stretch of wall moves out onto the bump.'),
       el('div', { class: 'rs-row' }, btn('Delete', () => change('deleted a bump', () => { L.insideBumps.splice(s.i, 1); sel = null; }), { 'data-del': 1 }))); }
     if (s.t === 'room') { const r = L.rooms[s.i]; side.append(el('h4', {}, 'Room'), f('Name', () => r.name, v => r.name = v), f('Left x (m)', () => r.x0, v => r.x0 = v), f('Right x (m)', () => r.x1, v => r.x1 = v), f('Back z (m)', () => r.z0, v => r.z0 = v), f('Front z (m)', () => r.z1, v => r.z1 = v),
-      el('div', { class: 'help' }, 'Size: ' + (r.x1 - r.x0).toFixed(2) + ' × ' + (r.z1 - r.z0).toFixed(2) + ' m. Room boxes are a plan on the grid; nothing is built from them yet.'),
+      el('div', { class: 'help' }, 'Size: ' + (r.x1 - r.x0).toFixed(2) + ' × ' + (r.z1 - r.z0).toFixed(2) + ' m. Built in 3D behind the living room (walls, floor, ceiling light). Furniture comes from the name: bed(room), kitchen, bath(room), closet, hall(way).'),
       el('div', { class: 'rs-row' }, btn('Delete', () => change('deleted a room', () => { L.rooms.splice(s.i, 1); sel = null; }), { 'data-del': 1 }))); }
     if (s.t === 'carport' || s.t === 'col') { const c = L.carport; side.append(el('h4', {}, 'Carport'), f('Left x (m)', () => c.x0, v => c.x0 = v), f('Right x (m)', () => c.x1, v => c.x1 = v), f('Depth from the house (m)', () => c.depth, v => c.depth = v),
       ...c.cols.map((x, i) => f('Column ' + (i + 1) + ' x (m)', () => c.cols[i], v => c.cols[i] = v)),
       el('div', { class: 'rs-row' }, btn('＋ Column', () => change('added a column', () => c.cols.push(snap((c.x0 + c.x1) / 2)))), c.cols.length > 2 ? btn('－ Column', () => change('removed a column', () => { c.cols.splice(s.t === 'col' ? s.i : c.cols.length - 1, 1); sel = { t: 'carport' }; }), { 'data-del': 1 }) : null)); }
+    if (s.t === 'door') { const d = L.doors[s.i]; side.append(el('h4', {}, 'Doorway'), f('Middle x (m)', () => d.x, v => d.x = v), f('Middle z (m)', () => d.z, v => d.z = v), f('Width (m)', () => d.w, v => d.w = v),
+      el('div', { class: 'help' }, 'Opens the walls it sits on (it snaps onto the nearest room wall when you drag it). The living room\'s Door 1, 2 and 3 are always there.'),
+      el('div', { class: 'rs-row' }, btn('Delete', () => change('deleted a doorway', () => { L.doors.splice(s.i, 1); sel = null; }), { 'data-del': 1 }))); }
+    if (s.t === 'copy') { const ta = el('textarea', { readonly: true, style: 'width:100%;height:220px;background:#0e0a07;color:#f3e6cf;border:1px solid rgba(216,182,122,.5);border-radius:6px;font:11px monospace' }); ta.value = s.txt; side.append(el('h4', {}, 'Copy this to Claude'), ta, el('div', { class: 'help' }, 'Tap the box, select all, copy, and paste it into your chat.')); setTimeout(() => { ta.focus(); ta.select(); }, 50); }
     if (s.t === 'stoop') { const st = L.stoop; side.append(el('h4', {}, 'Step at the front door'), f('Left x (m)', () => st.x0, v => st.x0 = v), f('Right x (m)', () => st.x1, v => st.x1 = v), f('Out from the wall (m)', () => st.d, v => st.d = v), el('div', { class: 'help' }, 'Two steps: the top one this size, the lower one a little wider around it.')); }
     if (s.t === 'sitting') { const sa = L.sitting; side.append(el('h4', {}, 'Sitting area'), f('Middle chair x (m)', () => sa.x, v => sa.x = v), f('Chairs z (m)', () => sa.z, v => sa.z = v), el('div', { class: 'help' }, 'Three chairs, the table and the ice chest move together.')); }
     if (s.t === 'win') { side.append(el('h4', {}, 'Bedroom wing window'), f('Middle at x (m)', () => L.wingWindows[s.i], v => L.wingWindows[s.i] = v), el('div', { class: 'help' }, 'Each wing window gets a window unit.'),

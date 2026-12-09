@@ -129,7 +129,7 @@ export default async function initExterior(ctx) {
     for (const h of w.holes) { const p = new THREE.Path(); p.moveTo(h.u0, h.y0); p.lineTo(h.u0, h.y1); p.lineTo(h.u1, h.y1); p.lineTo(h.u1, h.y0); p.closePath(); shape.holes.push(p); }
     add(new THREE.ShapeGeometry(shape), brick, {}, g);
     for (const h of w.holes) {
-      const cw = h.u1 - h.u0, ch = h.y1 - h.y0, cx = (h.u0 + h.u1) / 2, cy = (h.y0 + h.y1) / 2, depth = (h.kind === 'blind' ? 0.3 : 0.13) + w.extra;
+      const cw = h.u1 - h.u0, ch = h.y1 - h.y0, cx = (h.u0 + h.u1) / 2, cy = (h.y0 + h.y1) / 2, depth = h.kind === 'blind' ? 0.3 : 0.13 + w.extra;   // blind windows stay shallow (rooms are built behind them)
       // jambs + head close the gap between the brick and the window/door frame
       box(0.035, ch, depth, trim, { x: h.u0 + 0.0175, y: cy, z: -depth / 2 }, g); box(0.035, ch, depth, trim, { x: h.u1 - 0.0175, y: cy, z: -depth / 2 }, g);
       box(cw, 0.035, depth, trim, { x: cx, y: h.y1 - 0.0175, z: -depth / 2 }, g);
@@ -624,7 +624,7 @@ export default async function initExterior(ctx) {
   ctx.camera.far = 340; ctx.camera.updateProjectionMatrix();
   ctx.shadowRefresh();
 
-  const inside = (x, z) => x > H.x0 && x < H.x1 && z > H.z0 && z < H.z1;
+  const inside = (x, z) => x > H.x0 && x < H.x1 && z > H.z0 && z < FZ(x);
   const underCarport = (x, z) => x > C.x0 && x < C.x1 && z > H.z1 && z < C.zFront;
   const ext = { EXT, LAY, FZ, root, mats: extMats, wetMats, lights, chairs, things, inside, underCarport, colliders };
   ctx.exterior = ext;
