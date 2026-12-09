@@ -10,6 +10,7 @@ const PARTS = [
   ['pianos', './pianos.js'],    // Part 4: piano pedals + electric piano features
   ['room', './room.js'],        // Part 5: lamp cords, ACs, windows, fans
   ['exterior', './exterior.js'],// Part 6: the outside of 2207 Rose Street (yard, carport, street, neighbors)
+  ['rooms', './rooms.js'],      // Part 6b: closet, hallway, kitchen, bathroom, bedrooms (from the layout)
   ['layout', './layout-editor.js'],// Part 7: 📐 layout editor (shape the house on a grid; autosaves)
 ];
 export default async function loadUpgrades(ctx) {
