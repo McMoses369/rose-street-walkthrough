@@ -28,7 +28,13 @@ export function createEditor(env) {
   const undo = [];
 
   // ---------------------------------------------------------- floors added by rooms + decks
-  function floorAt(x, z) { let best = null; for (const it of items) { if ((it.type === 'room' || it.type === 'deck') && x > Math.min(it.x0, it.x1) && x < Math.max(it.x0, it.x1) && z > Math.min(it.z0, it.z1) && z < Math.max(it.z0, it.z1)) best = Math.max(best ?? -1, it.y); } return best; }
+  // front steps for a raised room: a run of treads outside its door, from the floor down to the ground
+  function stepsOf(it) { if (it.type !== 'room' || !(it.y > .2)) return null; const x0 = Math.min(it.x0, it.x1), x1 = Math.max(it.x0, it.x1), z0 = Math.min(it.z0, it.z1), z1 = Math.max(it.z0, it.z1);
+    const side = it.door || 's', n = Math.max(2, Math.ceil(it.y / .19) - 1), run = .28, w = 1.2, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
+    const o = { s: [cx, z1, 0, 1], n: [cx, z0, 0, -1], e: [x1, cz, 1, 0], w: [x0, cz, -1, 0] }[side]; return { px: o[0], pz: o[1], dx: o[2], dz: o[3], n, run, w, y: it.y }; }
+  function stepHeight(st, x, z) { const along = (x - st.px) * st.dx + (z - st.pz) * st.dz, across = Math.abs((x - st.px) * st.dz - (z - st.pz) * st.dx);
+    if (along < 0 || along > st.n * st.run || across > st.w / 2) return null; const k = Math.floor(along / st.run); return st.y * (st.n - k) / (st.n + 1); }
+  function floorAt(x, z) { let best = null; for (const it of items) { const st = stepsOf(it); if (st) { const h = stepHeight(st, x, z); if (h !== null) best = Math.max(best ?? -1, h); } if ((it.type === 'room' || it.type === 'deck') && x > Math.min(it.x0, it.x1) && x < Math.max(it.x0, it.x1) && z > Math.min(it.z0, it.z1) && z < Math.max(it.z0, it.z1)) best = Math.max(best ?? -1, it.y); } return best; }
   const groundAt = (x, z) => { const f = floorAt(x, z); return f !== null ? f : baseGround(x, z); };
 
   // ---------------------------------------------------------- colliders
@@ -75,7 +81,9 @@ export function createEditor(env) {
         const ov = .35, rise = .35, L = z1 - z0 + ov * 2, ang = Math.atan2(rise, L), roof = new THREE.BoxGeometry(x1 - x0 + ov * 2, .1, Math.hypot(L, rise));
         roof.applyMatrix4(new THREE.Matrix4().makeRotationX(ang).setPosition((x0 + x1) / 2, y + h + .12 + rise / 2, (z0 + z1) / 2)); parts.push([roof, M.shingle]);
         for (const [zz, yy] of [[z0 - ov, y + h + .12 + rise], [z1 + ov, y + h + .12]]) parts.push([BOX(x1 - x0 + ov * 2, .2, .04, (x0 + x1) / 2, yy - .05, zz), M.trim]);
-        parts.push([BOX(.35, .05, .35, (x0 + x1) / 2, y + h - .05, (z0 + z1) / 2), M.bulb || M.trim]); } }
+        parts.push([BOX(.35, .05, .35, (x0 + x1) / 2, y + h - .05, (z0 + z1) / 2), M.bulb || M.trim]);
+        const st = stepsOf(it); if (st) for (let k = 0; k < st.n; k++) { const top = st.y * (st.n - k) / (st.n + 1), a0 = (k + .5) * st.run, sx = st.dz ? st.w : st.run, sz = st.dz ? st.run : st.w;
+          parts.push([BOX(sx, top, sz, st.px + st.dx * a0, top / 2, st.pz + st.dz * a0), M.trim]); parts.push([BOX(sx + .02, .03, sz + .02, st.px + st.dx * a0, top - .015, st.pz + st.dz * a0), M.floor]); } } }
     const g = meshes(parts); return { group: g, cols };
   }
 
