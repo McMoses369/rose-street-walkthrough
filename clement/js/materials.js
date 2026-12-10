@@ -134,7 +134,7 @@ export function makeMaterials({ low = false, ultra = false } = {}) {
 
   // ------------------------------------------------------------ interior surfaces
   // oak strip flooring (1.2 m tile): 8 strips, staggered butt joints, grain, satin finish
-  { const [c, hc] = both(N, N, (g, hg, w, h) => { const nb = 8, bw = w / nb, tone = Array.from({ length: nb * 3 }, () => R(.82, 1.12)), cut = Array.from({ length: nb }, () => R(.1, .9));
+  { const [c, hc] = both(N, N, (g, hg, w, h, c, hc) => { const nb = 8, bw = w / nb, tone = Array.from({ length: nb * 3 }, () => R(.82, 1.12)), cut = Array.from({ length: nb }, () => R(.1, .9));
       pixels(c, (u, v) => { const b = Math.floor(u * nb), p = (u * nb) % 1, seg = v < cut[b] ? 0 : 1, f = tone[b * 3 + seg];
         const gr = pnoise(u * nb * 2 + b * 3.1, v * 40, nb * 2, 40) * 16 + pfbm(u * nb, v * 6 + b, nb, 3, 6) * 18 + Math.sin((v * 90 + pnoise(u * nb, v * 8, nb, 8) * 4) * 1.3) * 5;
         const edge = p < .03 || p > .97 || Math.abs(v - cut[b]) < .004 ? .5 : 1; return [(150 + gr) * f * edge, (102 + gr * .8) * f * edge, (62 + gr * .5) * f * edge]; });
