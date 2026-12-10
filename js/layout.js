@@ -17,7 +17,7 @@ export const FIXED = {
 };
 
 export const DEFAULT_LAYOUT = {
-  v: 1,
+  v: 2,
   houseX0: -16.6,                                   // left end of the bedroom wing
   // the front wall, left to right. `out` = how far that part stands out past the walk-through rooms' wall
   front: [
@@ -32,17 +32,29 @@ export const DEFAULT_LAYOUT = {
   carport: { x0: -5.36, x1: 5.1, depth: 5.33, cols: [-5.1, -0.4, 4.65] },
   stoop: { x0: -5.1, x1: -3.6, d: 0.9 },
   sitting: { x: -2.28, z: 4.78 },
-  // the room plan (marks on the grid only; nothing is built from these yet)
+  // the rooms behind the living room's three doors (built in 3D when buildRooms is on). Provisional: drag them to match.
+  // Door 3 (nearest the front door) = closet, Door 2 = hallway, Door 1 (back, left of the china cabinet) = kitchen.
+  buildRooms: true,
   rooms: [
     { name: 'Closet', x0: -6.88, z0: 1.33, x1: -5.38, z1: 3.03 },
-    { name: 'Hallway', x0: -10.2, z0: -0.14, x1: -5.38, z1: 1.33 },
-    { name: 'Bedroom 1', x0: -10.2, z0: 1.33, x1: -6.88, z1: 3.72 },
-    { name: 'Bedroom 2', x0: -16.6, z0: 0.6, x1: -10.2, z1: 3.72 },
-    { name: 'Bedroom 3', x0: -16.6, z0: -3.72, x1: -10.2, z1: 0.6 },
-    { name: 'Bathroom', x0: -10.2, z0: -3.72, x1: -6.88, z1: -0.14 },
-    { name: 'Kitchen', x0: -5.38, z0: -7.4, x1: -1.6, z1: -3.72 },
+    { name: 'Hallway', x0: -12.0, z0: -0.14, x1: -5.38, z1: 1.33 },
+    { name: 'Kitchen', x0: -10.2, z0: -3.72, x1: -5.38, z1: -0.14 },
+    { name: 'Bathroom', x0: -12.0, z0: -3.72, x1: -10.2, z1: -0.14 },
+    { name: 'Bedroom 1', x0: -12.0, z0: 1.33, x1: -6.88, z1: 4.62 },
+    { name: 'Bedroom 2', x0: -16.6, z0: 0.6, x1: -12.0, z1: 4.62 },
+    { name: 'Bedroom 3', x0: -16.6, z0: -3.72, x1: -12.0, z1: 0.6 },
+  ],
+  // doorways between rooms (the living room's own three doors are always there). A doorway opens the walls it sits on.
+  doors: [
+    { x: -8.6, z: 1.33, w: 0.8 },     // hallway → bedroom 1
+    { x: -7.6, z: -0.14, w: 0.8 },    // hallway → kitchen
+    { x: -11.1, z: -0.14, w: 0.7 },   // hallway → bathroom
+    { x: -12.0, z: 0.97, w: 0.66 },   // hallway → bedroom 2
+    { x: -12.0, z: 0.23, w: 0.66 },   // hallway → bedroom 3
   ],
 };
+// the living room's doors on its left wall (from the model) — the rooms behind them always get these openings
+export const FIXED_DOORS = [{ id: 'Door_1', x: -5.38, z: -2.52, w: 0.92 }, { id: 'Door_2', x: -5.38, z: 0.71, w: 0.92 }, { id: 'Door_3', x: -5.38, z: 2.18, w: 0.92 }];
 
 const num = (v, d, lo = -1e9, hi = 1e9) => { v = Number(v); return Number.isFinite(v) ? Math.max(lo, Math.min(hi, v)) : d; };
 const r2 = v => Math.round(v * 100) / 100;
@@ -50,7 +62,9 @@ export const clone = L => JSON.parse(JSON.stringify(L));
 
 // make any layout safe to build: numbers in range, segments sorted and covering the whole front, etc.
 export function sanitize(src) {
-  const D = DEFAULT_LAYOUT, L = clone(src && typeof src === 'object' ? src : D), out = { v: 1 };
+  const D = DEFAULT_LAYOUT, L = clone(src && typeof src === 'object' ? src : D), out = { v: 2 };
+  // layouts from before the rooms were built in 3D: take the new room plan + doorways
+  if (!(L.v >= 2)) { L.rooms = clone(D.rooms); L.doors = clone(D.doors); L.buildRooms = true; }
   out.houseX0 = r2(num(L.houseX0, D.houseX0, -40, FIXED.interiorX0 - 1));
   let segs = (Array.isArray(L.front) && L.front.length ? L.front : D.front).map(s => ({ x0: r2(num(s.x0, out.houseX0, out.houseX0, FIXED.x1 - 0.3)), out: r2(num(s.out, 0, 0, FIXED.maxOut)), name: String(s.name || 'Wall').slice(0, 60) }));
   segs.sort((a, b) => a.x0 - b.x0); segs[0].x0 = out.houseX0;
@@ -67,6 +81,8 @@ export function sanitize(src) {
   const si = L.sitting || D.sitting; out.sitting = { x: r2(num(si.x, D.sitting.x, -30, 20)), z: r2(num(si.z, D.sitting.z, 3.9, 12)) };
   out.rooms = (Array.isArray(L.rooms) ? L.rooms : D.rooms).slice(0, 40).map(r => { const x0 = num(r.x0, 0), x1 = num(r.x1, x0 + 2), z0 = num(r.z0, 0), z1 = num(r.z1, z0 + 2);
     return { name: String(r.name || 'Room').slice(0, 40), x0: r2(Math.min(x0, x1)), x1: r2(Math.max(x0, x1, Math.min(x0, x1) + 0.3)), z0: r2(Math.min(z0, z1)), z1: r2(Math.max(z0, z1, Math.min(z0, z1) + 0.3)) }; });
+  out.buildRooms = L.buildRooms !== false;
+  out.doors = (Array.isArray(L.doors) ? L.doors : []).slice(0, 60).map(d => ({ x: r2(num(d.x, -8, -40, 20)), z: r2(num(d.z, 0, -20, 20)), w: r2(num(d.w, 0.8, 0.5, 2.4)) }));
   return out;
 }
 
