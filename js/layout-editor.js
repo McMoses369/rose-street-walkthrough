@@ -34,7 +34,10 @@ export default function initLayoutEditor(ctx) {
 #rsLay canvas{flex:1;min-width:0;touch-action:none;cursor:grab;display:block}
 #rsLay .side{width:290px;overflow:auto;padding:10px 12px;background:#15100b;border-left:1px solid rgba(216,182,122,.35)}
 #rsLay.narrow .main{flex-direction:column}
-#rsLay.narrow .side{width:auto;max-height:38vh;border-left:0;border-top:1px solid rgba(216,182,122,.35)}
+#rsLay.narrow .bar{gap:4px;padding-top:calc(6px + env(safe-area-inset-top))}
+#rsLay.narrow .bar button{padding:5px 8px;font-size:12px;min-height:0}
+#rsLay.narrow .bar h3{font-size:13px;width:100%}
+#rsLay.narrow .side{width:auto;max-height:34vh;border-left:0;border-top:1px solid rgba(216,182,122,.35)}
 #rsLay label.f{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:5px 0}
 #rsLay input[type=number],#rsLay input[type=text]{width:110px;background:#0e0a07;color:#f3e6cf;border:1px solid rgba(216,182,122,.5);border-radius:6px;padding:5px 6px;font:13px system-ui}
 #rsLay input[type=text]{width:150px}
@@ -112,8 +115,10 @@ export default function initLayoutEditor(ctx) {
   const view = { cx: -5, cz: 2, sc: 30 }; let W = 0, Hh = 0, dpr = 1;
   const toS = (x, z) => [(x - view.cx) * view.sc + W / 2, (z - view.cz) * view.sc + Hh / 2];
   const toW = (sx, sy) => [(sx - W / 2) / view.sc + view.cx, (sy - Hh / 2) / view.sc + view.cz];
-  function fit() { const r = cv.getBoundingClientRect(); view.cx = (L.houseX0 + Math.max(X1, L.carport.x1)) / 2; view.cz = 3.5; view.sc = Math.max(8, Math.min(r.width / (Math.max(X1, L.carport.x1) - L.houseX0 + 6), r.height / 24)); }
-  function resize() { const r = cv.getBoundingClientRect(); dpr = Math.min(2, devicePixelRatio || 1); W = r.width; Hh = r.height; cv.width = Math.round(W * dpr); cv.height = Math.round(Hh * dpr); root.classList.toggle('narrow', innerWidth < 760); draw(); }
+  function fit() { const r = { width: W || cv.getBoundingClientRect().width, height: Hh || cv.getBoundingClientRect().height }; view.cx = (L.houseX0 + Math.max(X1, L.carport.x1)) / 2; view.cz = 3.5; view.sc = Math.max(8, Math.min(r.width / (Math.max(X1, L.carport.x1) - L.houseX0 + 6), r.height / 24)); }
+  function resize() { root.classList.toggle('narrow', innerWidth < 760); const r = cv.getBoundingClientRect(); if (r.width < 10 || r.height < 10) return false; dpr = Math.min(2, devicePixelRatio || 1); W = r.width; Hh = r.height; cv.width = Math.round(W * dpr); cv.height = Math.round(Hh * dpr); draw(); return true; }
+  // phones: the panel moves under the map, so measure again whenever the map's size changes
+  if (window.ResizeObserver) new ResizeObserver(() => { if (open) { const fresh = !W; if (resize() && fresh) { fit(); draw(); } } }).observe(cv);
   addEventListener('resize', () => { if (open) { resize(); } });
 
   // ---------------------------------------------------------------- drawing
