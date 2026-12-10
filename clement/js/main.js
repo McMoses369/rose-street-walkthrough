@@ -145,7 +145,7 @@ let mode = 'walk', pcCtx = null, walkFov = 70, editorCapture = false;
 const pc = createPC({ sfx, onExit: () => exitPC() });
 const pcKeys = document.getElementById('pcKeys'), bExit = document.getElementById('bExit'), bBuild = document.getElementById('bBuild'), modeTip = document.getElementById('modeTip');
 editor = createEditor({ scene, M, camera, dom: renderer.domElement, colliders, baseGround, toast, isMobile, thing, unthing, pcScreenMat: pc.screenMat,
-  standY: () => groundAt(rig.position.x, rig.position.z), onChange: () => { renderer.shadowMap.needsUpdate = true; emit('layout', { count: editor.items().length }); },
+  standY: () => groundAt(rig.position.x, rig.position.z), onChange: () => { renderer.shadowMap.needsUpdate = true; if (editor) emit('layout', { count: editor.items().length }); },
   onUsePC: (it, group) => enterPC(group), exit: () => exitBuild() });
 const ease = t => t < .5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
 function pcFov() { const d = pcCtx.d, aspect = camera.aspect; const vH = 2 * Math.atan(.17 / d), vW = 2 * Math.atan(Math.tan(Math.atan(.21 / d)) / aspect); return THREE.MathUtils.radToDeg(Math.max(vH, vW)); }
