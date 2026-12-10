@@ -47,17 +47,35 @@
   #info .v{background:#1d4a32;color:#cdeed8}#info .p{background:#4a3a14;color:#f1dfae}#info .e{background:#3a2430;color:#f0cfe0}
   #info button{margin-top:22px;font:600 14px system-ui,sans-serif;color:#f3ead7;background:#173826;border:1px solid #9cc6a8;border-radius:20px;padding:9px 20px}
   #info a{color:#bfe0c8}
+  #build{position:fixed;left:50%;bottom:calc(10px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:6;display:none;width:min(980px,96vw);max-height:46vh;overflow:auto;padding:8px 10px;box-sizing:border-box;background:rgba(10,16,14,.88);border:1px solid rgba(255,210,74,.55);border-radius:8px;font:13px system-ui,sans-serif;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);touch-action:pan-y;user-select:none}
+  .buildmode #build{display:block}.buildmode #cross{display:none}
+  #build .row{display:flex;flex-wrap:wrap;gap:5px;align-items:center;margin:4px 0}
+  #build button,#build select{font:13px system-ui,sans-serif;color:#f3ead7;background:#1b2621;border:1px solid #4d6b5a;border-radius:4px;padding:5px 9px;cursor:pointer}
+  #build button.on{background:#5a4a12;border-color:#ffd24a;color:#fff6d4}#build button.done{background:#1d4a32;border-color:#9cc6a8;margin-left:auto}
+  #build .cats button{background:#141c19;border-radius:12px}#build .items button{background:#22302a}
+  #build .sep{width:1px;height:20px;background:#4d6b5a;margin:0 4px}#build .hint{color:#ffe08a;font-size:12px;opacity:.9}
+  .mobile #build button,.mobile #build select{font-size:14px;padding:8px 11px}
+  #bBuild{left:calc(14px + env(safe-area-inset-left));top:calc(12px + env(safe-area-inset-top));width:auto;height:40px;padding:0 14px;border-radius:20px}
+  #bExit{right:calc(14px + env(safe-area-inset-right));top:calc(64px + env(safe-area-inset-top));width:auto;height:40px;padding:0 16px;border-radius:20px;background:rgba(70,20,20,.7)}
+  #bExit,.mobile.playing #bExit{display:none}.pcmode #bExit,.mobile.playing.pcmode #bExit,.mobile.playing.buildmode #bExit{display:flex}.buildmode #bBuild{display:none!important}
+  .pcmode #cross,.pcmode #joy,.pcmode #bUse,.pcmode #hint,.buildmode #bUse{display:none!important}
+  #modeTip{position:fixed;left:50%;bottom:calc(8px + env(safe-area-inset-bottom));transform:translateX(-50%);font:12px system-ui,sans-serif;opacity:0;z-index:4;pointer-events:none;text-shadow:0 1px 2px #000;transition:opacity .3s}
+  .pcmode #modeTip{opacity:.7}
+  #pcKeys{position:fixed;left:-200px;top:0;width:10px;height:10px;opacity:0;font-size:16px}
 </style>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
 </head>
 <body>
-<div id="overlay"><h1>CLEMENTS STREET</h1><div class="sub">1013 Clements St, Lake Charles: the front yard, on an autumn afternoon</div>
-  <div class="keys mob-only">Left thumb: walk &nbsp;·&nbsp; drag the right side: look around<br>Tap a gate or door to use it &nbsp;·&nbsp; <i>i</i>: layout notes<br>Landscape feels best</div>
-  <div class="keys pc-only">W A S D / arrows: walk &nbsp;·&nbsp; mouse: look &nbsp;·&nbsp; Shift: walk faster<br>Click or E: use what you're looking at (gates, doors, mailbox)<br>I: layout notes &nbsp;·&nbsp; M: sound &nbsp;·&nbsp; Q: shadows &nbsp;·&nbsp; O: ambient occlusion &nbsp;·&nbsp; Esc: pause</div>
+<div id="overlay"><h1>CLEMENTS STREET</h1><div class="sub">1013 Clements St, Lake Charles: the yard and the house, on an autumn afternoon</div>
+  <div class="keys mob-only">Left thumb: walk &nbsp;·&nbsp; drag the right side: look around<br>Tap a gate or door to use it &nbsp;·&nbsp; <i>i</i>: layout notes<br>BUILD: move furniture, add walls &amp; rooms &nbsp;·&nbsp; tap the computer to sit down<br>Landscape feels best</div>
+  <div class="keys pc-only">W A S D / arrows: walk &nbsp;·&nbsp; mouse: look &nbsp;·&nbsp; Shift: walk faster<br>Click or E: use what you're looking at (gates, doors, mailbox)<br>B: build mode (move furniture, add walls, rooms, decks) &nbsp;·&nbsp; E at the desk: sit at the computer (Esc stands up)<br>I: layout notes &nbsp;·&nbsp; M: sound &nbsp;·&nbsp; Q: shadows &nbsp;·&nbsp; O: ambient occlusion &nbsp;·&nbsp; Esc: pause</div>
   <div class="go" id="go">LOADING…</div>
   <a href="../index.html" id="toRose" onclick="event.stopPropagation()" ontouchend="event.stopPropagation()">← back to Rose Street</a></div>
 <div id="cross"></div><div id="joy"><i></i></div><div id="label"></div><div id="toast"></div>
 <div class="tbtn" id="bUse">USE</div>
+<div class="tbtn" id="bBuild">BUILD</div>
+<div class="tbtn" id="bExit">EXIT</div>
+<div id="modeTip"></div><textarea id="pcKeys" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false"></textarea>
 <div class="tbtn" id="bHelp">?</div>
 <div class="tbtn" id="bInfo">i</div>
 <div class="tbtn" id="bSound"><svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path id="wave" d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12"/></svg></div>
@@ -89,6 +107,10 @@
     <li><span class="tag e">estimate</span>A small picket gate and walk to the front steps (I couldn't see one in the photos), the lot width (~31 m), lot depth (~34 m), and the garage size.</li>
     <li><span class="tag e">estimate</span>Porch details that are typical for houses like this but too small to read in the photos: the exact bracket pattern, gutters, the lantern and the mailbox.</li>
     <li><span class="tag e">estimate</span>The houses across the street and down the block are generic stand-ins so the street isn't empty. They aren't the real neighbors.</li></ul>
+  <h3>Inside, the computer and build mode</h3><ul>
+    <li><span class="tag e">estimate</span>The rooms inside (front room, kitchen, where the walls and windows are). There were no inside photos. Tell me the real layout.</li>
+    <li><span class="tag v">new</span>Sit at the computer (E or tap it). Your mouse and keyboard drive the screen, and Esc stands you up. The desktop and websites are original and offline.</li>
+    <li><span class="tag v">new</span>Build mode (B, or BUILD on a phone): move, turn, add or delete furniture, draw walls and doorways, and add rooms and decks. It saves in this browser, and you can save or load a layout file.</li></ul>
   <h3>What I need from you</h3><ul>
     <li>Is there a gate in the picket fence and a walk to the front steps, or do you come in through the driveway gate?</li>
     <li>What does the sign on the oak say, and what are the tall front tree and the big oaks (live oak? cedar? cypress?)</li>

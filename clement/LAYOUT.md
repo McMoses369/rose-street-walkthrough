@@ -48,6 +48,21 @@ The code is split into modules in `clement/js/`: `kit.js` (geometry batching and
 - **Light:** a physical sky and sun with soft shadows. PCs also get ambient occlusion (press **O** to toggle it). Phones use lighter settings.
 - Porch furniture, the door style, the house colours on the back and the houses across the street are *typical-of-the-era* guesses, not taken from the photos. Tell me what's really there and I'll match it.
 
+## Third pass: inside the house, a working computer and build mode
+
+New modules: `furniture.js` (the furniture catalogue), `pc.js` (the computer) and `editor.js` (build mode).
+- **Inside:** the front door opens into a front room with hardwood floors and wallpaper. A cased opening at the back leads to a kitchen with vinyl flooring. There are baseboards, crown moulding, a chair rail, window casings with curtains and two ceiling lights. Your eyes adjust when you walk in: the sky light dims and the exposure rises. **The room layout inside is an estimate.** There are no interior photos, so tell me where the rooms really were and I'll move them. The side wing is still closed off.
+- **The computer:** walk to the desk in the front room and press **E** (or tap it). The camera sits you down. From then on, your real mouse moves the cursor on the screen and your real keyboard types into it. **Esc** stands you up. It's an original late-90s style desktop called "Clements 98" with a painted mountain-lake wallpaper. Apps: Web Browser, Notepad, Paint, Mines, My Computer and Recycle Bin. The websites are original and offline: a family homepage with a guestbook, a fishing page, a gumbo recipe, an arcade with Snake, a weather page (demo, no real data) and more. Notes, drawings, guestbook entries and high scores are saved in your browser. It isn't Microsoft Windows, and it can't reach the real internet.
+- **Build mode:** press **B** (or the BUILD button on a phone).
+  - **Move:** click a piece to select it and drag it to move. The wheel or **R** turns it, and **Delete** removes it.
+  - **Furniture:** add pieces from the categories.
+  - **Walls:** draw plain walls or walls with a doorway, and choose plaster, wallpaper, sage, siding or brick, at half, full or tall height.
+  - **Room:** drag out a new room to extend the house. It gets a floor, piers, walls, windows, a door, a roof and a light.
+  - **Deck:** drag out a deck.
+  - **Saving:** your changes save in the browser automatically. **Save file** and **Load file** move a layout between devices, and **Undo** and **Reset layout** are there too.
+  - The original house walls can't be cut open; new walls and rooms go next to them.
+- **Textures:** PCs now get 1024 px procedural textures with 16x anisotropic filtering. Phones keep 256 px so they stay smooth. Add `?tex512` to the address to use the middle setting.
+
 ## Questions for you
 1. Is there a gate in the picket fence and a walk to the steps (I added one), or did you go in through the driveway gate?
 2. What does the sign on the oak say? What kind of tree is the tall one in front: cedar or cypress?

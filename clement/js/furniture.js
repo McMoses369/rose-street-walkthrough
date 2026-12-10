@@ -1,0 +1,119 @@
+// Movable furniture for the Clements St house and yard. Every piece is built from primitives at load time,
+// merged per material, with its origin on the floor at the centre of its footprint and its front facing +z.
+import { THREE, mergeGeometries, lathe, canvas, tex } from './kit.js';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+
+const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _p = new THREE.Vector3(), _s = new THREE.Vector3(1, 1, 1);
+const at = (x, y, z, ry = 0, rx = 0, rz = 0) => new THREE.Matrix4().compose(_p.set(x, y, z), _q.setFromEuler(_e.set(rx, ry, rz, 'YXZ')), _s);
+
+// collects geometry per material, then merges it into one mesh per material
+class Piece {
+  constructor() { this.parts = new Map(); this.extra = []; }
+  geo(g, mat, m) { const x = (g.index ? g.toNonIndexed() : g.clone()); if (m) x.applyMatrix4(m); for (const k of Object.keys(x.attributes)) if (!['position', 'normal', 'uv'].includes(k)) x.deleteAttribute(k); x.clearGroups(); (this.parts.get(mat) || this.parts.set(mat, []).get(mat)).push(x); return this; }
+  box(w, h, d, mat, x, y, z, ry = 0) { return this.geo(new THREE.BoxGeometry(w, h, d), mat, at(x, y + h / 2, z, ry)); }
+  rbox(w, h, d, r, mat, x, y, z, ry = 0, rx = 0) { return this.geo(new RoundedBoxGeometry(w, h, d, 3, Math.min(r, w / 2, h / 2, d / 2)), mat, at(x, y + h / 2, z, ry, rx)); }
+  cyl(r0, r1, h, mat, x, y, z, seg = 16, rx = 0, rz = 0) { return this.geo(new THREE.CylinderGeometry(r1, r0, h, seg), mat, at(x, y + h / 2, z, 0, rx, rz)); }
+  leg(x, z, h, r, mat, y = 0) { return this.cyl(r, r * .8, h, mat, x, y, z, 10); }
+  done() { const g = new THREE.Group(); for (const [mat, gs] of this.parts) { const mesh = new THREE.Mesh(mergeGeometries(gs), mat); mesh.castShadow = true; mesh.receiveShadow = true; g.add(mesh); } for (const o of this.extra) g.add(o); return g; }
+}
+
+let MM = null;   // extra materials, made once
+function mats(M) {
+  if (MM) return MM;
+  const std = o => new THREE.MeshStandardMaterial(o);
+  const fab = (color) => std({ map: M.T.fabric, normalMap: M.T.fabricN, color, roughness: .95 });
+  MM = {
+    sofa: fab(0x6e4a3a), chair: fab(0x3f5a48), floral: fab(0x9b6a58), bed: fab(0xe9e2d0), blanket: fab(0x34507a), cushionRed: fab(0x7c2a26),
+    oak: std({ map: M.T.wood, normalMap: M.T.woodN, color: 0xe0b88a, roughness: .5 }), walnut: M.wood, white: M.trim, black: M.black,
+    beige: std({ color: 0xd9d0b8, roughness: .55 }), beigeDark: std({ color: 0x9f9680, roughness: .6 }), steel: std({ color: 0xc8ccd0, roughness: .3, metalness: .85 }),
+    chrome: std({ color: 0xe8eaec, roughness: .12, metalness: 1 }), counter: std({ color: 0xd8cfc0, roughness: .35 }), enamel: std({ color: 0xf6f4ee, roughness: .25 }),
+    shade: std({ color: 0xf3e6c8, emissive: 0xffc77a, emissiveIntensity: .9, roughness: .8, side: THREE.DoubleSide }),
+    glassTV: std({ color: 0x0c1410, roughness: .08, metalness: .2, emissive: 0x0a1810, emissiveIntensity: .6 }),
+    leaf: std({ color: 0x3e6e34, roughness: .7, side: THREE.DoubleSide }), soil: M.soil, terracotta: M.terracotta, brass: M.brass,
+    rug: (() => { const c = canvas(512, 340), g = c.getContext('2d'); g.fillStyle = '#7a2a22'; g.fillRect(0, 0, 512, 340); g.strokeStyle = '#d8b46a'; g.lineWidth = 10; g.strokeRect(18, 18, 476, 304); g.strokeStyle = '#1f3a5a'; g.lineWidth = 16; g.strokeRect(40, 40, 432, 260);
+      g.fillStyle = '#d8b46a'; for (let i = 0; i < 6; i++) for (let j = 0; j < 3; j++) { g.save(); g.translate(100 + i * 63, 105 + j * 65); g.rotate(Math.PI / 4); g.fillRect(-16, -16, 32, 32); g.fillStyle = '#1f3a5a'; g.fillRect(-7, -7, 14, 14); g.fillStyle = '#d8b46a'; g.restore(); }
+      const im = g.getImageData(0, 0, 512, 340); for (let i = 0; i < im.data.length; i += 4) { const n = (Math.random() - .5) * 26; im.data[i] += n; im.data[i + 1] += n; im.data[i + 2] += n; } g.putImageData(im, 0, 0);
+      const t = tex(c); t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; return std({ map: t, roughness: 1 }); })(),
+    books: (() => { const c = canvas(256, 64), g = c.getContext('2d'); let x = 0; while (x < 256) { const w = 6 + Math.random() * 10; g.fillStyle = `hsl(${[0, 25, 45, 120, 200, 220, 280][Math.random() * 7 | 0]},${30 + Math.random() * 30}%,${22 + Math.random() * 30}%)`; g.fillRect(x, 64 - (44 + Math.random() * 20), w - 1, 64); g.fillStyle = 'rgba(230,200,120,.6)'; g.fillRect(x + 1, 20 + Math.random() * 10, w - 3, 2); x += w; }
+      const t = tex(c); t.wrapS = THREE.RepeatWrapping; return std({ map: t, roughness: .8, transparent: false }); })(),
+  };
+  return MM;
+}
+
+// ------------------------------------------------------------ the catalogue
+// w/d: footprint (m). solid: blocks walking. cat: palette group.
+export const CATALOG = {
+  sofa: { label: 'Sofa', cat: 'Living', w: 2.1, d: .92, solid: true, build(M, A) { const p = new Piece(); const W = 2.1, D = .92;
+      p.rbox(W, .32, D, .05, A.sofa, 0, .12, 0); p.rbox(W, .58, .24, .08, A.sofa, 0, .38, -D / 2 + .12, 0, -.08);
+      for (const s of [-1, 1]) p.rbox(.22, .58, D, .08, A.sofa, s * (W / 2 - .11), .12, 0);
+      for (let i = 0; i < 3; i++) { const x = -W / 2 + .22 + (W - .44) * (i + .5) / 3; p.rbox((W - .44) / 3 - .02, .16, D - .3, .07, A.sofa, x, .44, .1); p.rbox((W - .44) / 3 - .04, .42, .16, .07, A.sofa, x, .56, -D / 2 + .3, 0, -.15); }
+      for (const [x, z] of [[-W / 2 + .1, -D / 2 + .1], [W / 2 - .1, -D / 2 + .1], [-W / 2 + .1, D / 2 - .1], [W / 2 - .1, D / 2 - .1]]) p.leg(x, z, .12, .03, A.walnut);
+      p.rbox(.42, .38, .14, .06, A.floral, -W / 2 + .45, .6, -D / 2 + .38, .3, -.2); return p.done(); } },
+  armchair: { label: 'Armchair', cat: 'Living', w: .95, d: .9, solid: true, build(M, A) { const p = new Piece(); p.rbox(.95, .3, .88, .05, A.chair, 0, .14, 0); p.rbox(.95, .62, .2, .08, A.chair, 0, .4, -.34, 0, -.1);
+      for (const s of [-1, 1]) p.rbox(.18, .52, .88, .07, A.chair, s * .385, .14, 0); p.rbox(.6, .14, .62, .06, A.chair, 0, .44, .08);
+      for (const [x, z] of [[-.4, -.36], [.4, -.36], [-.4, .36], [.4, .36]]) p.leg(x, z, .14, .025, A.walnut); return p.done(); } },
+  recliner: { label: 'Recliner', cat: 'Living', w: .95, d: 1.0, solid: true, build(M, A) { const p = new Piece(); p.rbox(.9, .34, .9, .08, A.sofa, 0, .08, 0); p.rbox(.9, .8, .26, .1, A.sofa, 0, .3, -.36, 0, -.18); for (const s of [-1, 1]) p.rbox(.2, .56, .9, .08, A.sofa, s * .38, .1, 0); p.rbox(.52, .18, .6, .08, A.sofa, 0, .42, .06); p.box(.86, .08, .06, A.walnut, 0, 0, .42); return p.done(); } },
+  coffee_table: { label: 'Coffee table', cat: 'Living', w: 1.2, d: .6, solid: true, build(M, A) { const p = new Piece(); p.rbox(1.2, .05, .6, .015, A.walnut, 0, .4, 0); p.box(1.06, .03, .48, A.walnut, 0, .12, 0);
+      for (const [x, z] of [[-.55, -.25], [.55, -.25], [-.55, .25], [.55, .25]]) p.box(.05, .4, .05, A.walnut, x, 0, z); p.box(.3, .04, .22, A.books, .25, .45, .05, .2); p.box(.26, .03, .2, A.books, .24, .49, .04, .4); return p.done(); } },
+  side_table: { label: 'Side table + lamp', cat: 'Living', w: .5, d: .5, solid: true, build(M, A) { const p = new Piece(); p.box(.5, .04, .5, A.walnut, 0, .58, 0); p.box(.44, .03, .44, A.walnut, 0, .2, 0); for (const [x, z] of [[-.22, -.22], [.22, -.22], [-.22, .22], [.22, .22]]) p.box(.04, .58, .04, A.walnut, x, 0, z);
+      p.geo(lathe([[.0, 0], [.09, 0], [.1, .03], [.06, .08], [.1, .2], [.08, .3], [.03, .34], [.015, .42]], 16), A.brass, at(0, .62, 0)); p.geo(new THREE.CylinderGeometry(.11, .19, .24, 20, 1, true), A.shade, at(0, 1.08, 0)); return p.done(); } },
+  floor_lamp: { label: 'Floor lamp', cat: 'Living', w: .4, d: .4, solid: true, build(M, A) { const p = new Piece(); p.cyl(.17, .17, .03, A.brass, 0, 0, 0, 24); p.cyl(.015, .015, 1.5, A.brass, 0, .03, 0, 10); p.geo(new THREE.CylinderGeometry(.15, .24, .3, 24, 1, true), A.shade, at(0, 1.6, 0)); return p.done(); } },
+  tv_crt: { label: 'TV (tube) on a stand', cat: 'Living', w: 1.0, d: .5, solid: true, build(M, A) { const p = new Piece(); p.box(1, .5, .48, A.walnut, 0, 0, 0); p.box(.92, .02, .44, A.black, 0, .2, .02);
+      p.rbox(.74, .56, .5, .04, A.black, 0, .5, -.02); p.rbox(.54, .44, .3, .06, A.black, 0, .55, -.3); p.geo(new THREE.PlaneGeometry(.6, .44).translate(0, 0, 0), A.glassTV, at(0, .79, .232)); p.box(.06, .06, .02, A.steel, .3, .58, .23); return p.done(); } },
+  bookshelf: { label: 'Bookshelf', cat: 'Living', w: 1.0, d: .34, solid: true, build(M, A) { const p = new Piece(); p.box(1, 1.9, .03, A.walnut, 0, 0, -.155); for (const s of [-1, 1]) p.box(.03, 1.9, .34, A.walnut, s * .485, 0, 0);
+      for (let i = 0; i < 6; i++) p.box(.94, .025, .32, A.walnut, 0, i * .37, 0); p.box(1.02, .05, .36, A.walnut, 0, 1.9, 0);
+      for (let i = 0; i < 5; i++) p.geo(new THREE.PlaneGeometry(.92, .3), A.books, at(0, i * .37 + .17, .1)); return p.done(); } },
+  rug: { label: 'Rug', cat: 'Living', w: 2.4, d: 1.6, solid: false, build(M, A) { const p = new Piece(); p.geo(new THREE.BoxGeometry(2.4, .012, 1.6), A.rug, at(0, .006, 0)); const g = p.done(); g.children.forEach(m => m.castShadow = false); return g; } },
+  desk_pc: { label: 'Computer desk + PC', cat: 'Office', w: 1.4, d: .7, solid: true, build(M, A, opts) { const p = new Piece();
+      p.box(1.4, .04, .7, A.oak, 0, .72, 0); p.box(.42, .72, .66, A.oak, .47, 0, 0); for (let i = 0; i < 3; i++) { p.box(.38, .2, .02, A.oak, .47, .06 + i * .22, .33); p.box(.1, .015, .02, A.brass, .47, .16 + i * .22, .345); }
+      p.box(.04, .72, .66, A.oak, -.68, 0, 0); p.box(1.3, .5, .02, A.oak, -.02, .2, -.32); p.box(.6, .02, .3, A.oak, -.3, .6, .1);   // keyboard tray
+      // beige tower under the desk
+      p.rbox(.2, .44, .45, .01, A.beige, -.42, .02, -.05); p.box(.14, .03, .01, A.beigeDark, -.42, .38, .175); p.cyl(.012, .012, .01, A.black, -.42, .32, .18, 10, Math.PI / 2);
+      // CRT monitor (17") on the desk
+      const mx = -.12, mz = -.08; p.rbox(.44, .4, .42, .03, A.beige, mx, .78, mz - .02); p.rbox(.32, .3, .3, .06, A.beige, mx, .82, mz - .3); p.cyl(.13, .15, .04, A.beige, mx, .74, mz - .1, 24);
+      p.box(.36, .025, .02, A.beigeDark, mx, .8, mz + .19); p.cyl(.008, .008, .01, A.black, mx + .15, .805, mz + .2, 8, Math.PI / 2);
+      // keyboard + mouse + speakers + mug
+      p.rbox(.44, .03, .15, .01, A.beige, -.3, .62, .14); for (let r = 0; r < 4; r++) p.box(.4, .012, .025, A.beigeDark, -.3, .65, .085 + r * .033);
+      p.rbox(.06, .03, .1, .02, A.beige, .08, .76, .14); p.box(.2, .005, .2, A.blanket || A.chair, .08, .741, .14);
+      for (const s of [-1, 1]) p.rbox(.09, .16, .1, .01, A.black, mx + s * .32, .76, mz); p.cyl(.04, .04, .1, A.enamel, .45, .76, .1, 14);
+      const g = p.done();
+      // the screen: slightly bulged glass showing the PC's live canvas
+      const sg = new THREE.PlaneGeometry(.33, .25, 12, 9); const pos = sg.attributes.position; for (let i = 0; i < pos.count; i++) { const x = pos.getX(i) / .165, y = pos.getY(i) / .125; pos.setZ(i, .012 * (1 - x * x * .5 - y * y * .5)); } sg.computeVertexNormals();
+      const scr = new THREE.Mesh(sg, opts && opts.screenMat ? opts.screenMat : new THREE.MeshBasicMaterial({ color: 0x0a0a0a })); scr.position.set(mx, .78 + .2 + .005, mz + .192); g.add(scr); g.userData.screen = scr;
+      const bez = new THREE.Mesh(new THREE.PlaneGeometry(.37, .29), A.beigeDark); bez.position.set(mx, .985, mz + .1905); g.add(bez);
+      return g; } },
+  office_chair: { label: 'Desk chair', cat: 'Office', w: .6, d: .6, solid: true, build(M, A) { const p = new Piece(); for (let i = 0; i < 5; i++) { const a = i / 5 * 6.283; p.box(.3, .03, .04, A.black, Math.cos(a) * .15, .05, Math.sin(a) * .15, -a); p.cyl(.025, .025, .04, A.black, Math.cos(a) * .3, 0, Math.sin(a) * .3); }
+      p.cyl(.025, .025, .38, A.chrome, 0, .06, 0, 10); p.rbox(.48, .08, .46, .03, A.chair, 0, .44, 0); p.rbox(.44, .5, .06, .03, A.chair, 0, .55, -.24, 0, -.1); return p.done(); } },
+  counter: { label: 'Kitchen counter', cat: 'Kitchen', w: 1.2, d: .62, solid: true, build(M, A) { const p = new Piece(); p.box(1.2, .82, .58, A.white, 0, .08, -.02); p.box(1.16, .08, .52, A.black, 0, 0, -.04); p.box(1.24, .04, .64, A.counter, 0, .9, 0);
+      for (const x of [-.3, .3]) { p.box(.56, .52, .02, A.white, x, .12, .275); p.box(.56, .16, .02, A.white, x, .7, .275); p.box(.12, .015, .02, A.brass, x, .76, .29); p.box(.015, .1, .02, A.brass, x + (x < 0 ? .24 : -.24), .5, .29); } return p.done(); } },
+  sink_counter: { label: 'Sink counter', cat: 'Kitchen', w: 1.2, d: .62, solid: true, build(M, A) { const g = CATALOG.counter.build(M, A); const p = new Piece(); p.box(.6, .02, .42, A.steel, 0, .935, 0); p.box(.52, .015, .34, A.black, 0, .94, 0);
+      p.cyl(.015, .015, .26, A.chrome, 0, .94, -.24, 10); p.geo(new THREE.TorusGeometry(.1, .012, 8, 16, Math.PI), A.chrome, at(0, 1.2, -.14, Math.PI / 2, 0, 0)); g.add(p.done()); return g; } },
+  stove: { label: 'Stove', cat: 'Kitchen', w: .76, d: .66, solid: true, build(M, A) { const p = new Piece(); p.box(.76, .9, .64, A.enamel, 0, 0, 0); p.box(.66, .4, .02, A.black, 0, .2, .32); p.box(.5, .02, .03, A.chrome, 0, .66, .33);
+      p.box(.76, .2, .06, A.enamel, 0, .92, -.29); for (const [x, z] of [[-.18, -.12], [.18, -.12], [-.18, .14], [.18, .14]]) p.geo(new THREE.TorusGeometry(.08, .01, 6, 20), A.black, at(x, .91, z, 0, Math.PI / 2)); for (let i = 0; i < 4; i++) p.cyl(.02, .02, .03, A.black, -.27 + i * .18, .95, -.25, 10, Math.PI / 2); return p.done(); } },
+  fridge: { label: 'Refrigerator', cat: 'Kitchen', w: .8, d: .72, solid: true, build(M, A) { const p = new Piece(); p.rbox(.8, 1.75, .7, .04, A.enamel, 0, 0, 0); p.box(.78, .01, .01, A.black, 0, 1.15, .355); p.box(.03, .4, .04, A.chrome, .33, 1.25, .37); p.box(.03, .6, .04, A.chrome, .33, .45, .37); return p.done(); } },
+  dining_table: { label: 'Dining table', cat: 'Kitchen', w: 1.6, d: .9, solid: true, build(M, A) { const p = new Piece(); p.rbox(1.6, .05, .9, .02, A.oak, 0, .73, 0); p.box(1.44, .1, .74, A.oak, 0, .63, 0);
+      for (const [x, z] of [[-.72, -.37], [.72, -.37], [-.72, .37], [.72, .37]]) p.geo(lathe([[.035, 0], [.03, .1], [.045, .2], [.03, .35], [.04, .5], [.035, .73]], 12), A.oak, at(x, 0, z)); return p.done(); } },
+  dining_chair: { label: 'Dining chair', cat: 'Kitchen', w: .46, d: .48, solid: true, build(M, A) { const p = new Piece(); p.box(.44, .04, .44, A.oak, 0, .44, 0); for (const [x, z] of [[-.19, -.19], [.19, -.19], [-.19, .19], [.19, .19]]) p.box(.035, .44, .035, A.oak, x, 0, z);
+      for (const x of [-.19, .19]) p.box(.035, .5, .035, A.oak, x, .48, -.19); for (let i = 0; i < 3; i++) p.box(.36, .05, .025, A.oak, 0, .62 + i * .14, -.19); return p.done(); } },
+  bed: { label: 'Bed', cat: 'Bedroom', w: 1.5, d: 2.1, solid: true, build(M, A) { const p = new Piece(); p.box(1.5, .3, 2.05, A.walnut, 0, .1, 0); p.rbox(1.42, .24, 1.96, .06, A.bed, 0, .4, .02); p.rbox(1.46, .1, 1.4, .05, A.blanket, 0, .6, .3);
+      for (const s of [-1, 1]) p.rbox(.6, .14, .38, .06, A.bed, s * .34, .64, -.72); p.box(1.56, 1.1, .06, A.walnut, 0, 0, -1.04); p.box(1.56, .6, .05, A.walnut, 0, 0, 1.04); return p.done(); } },
+  dresser: { label: 'Dresser', cat: 'Bedroom', w: 1.2, d: .5, solid: true, build(M, A) { const p = new Piece(); p.box(1.2, .9, .5, A.walnut, 0, .06, 0); p.box(1.24, .03, .54, A.walnut, 0, .96, 0);
+      for (let i = 0; i < 3; i++) { p.box(1.12, .25, .02, A.walnut, 0, .12 + i * .28, .255); for (const x of [-.3, .3]) p.cyl(.02, .02, .03, A.brass, x, .24 + i * .28, .26, 10, Math.PI / 2); } return p.done(); } },
+  plant: { label: 'Potted plant', cat: 'Living', w: .45, d: .45, solid: true, build(M, A) { const p = new Piece(); p.geo(lathe([[.14, 0], [.2, .34], [.22, .36], [.22, .4], [.19, .4]], 18), A.terracotta, at(0, 0, 0)); p.cyl(.19, .19, .02, A.soil, 0, .36, 0, 18);
+      for (let i = 0; i < 16; i++) { const a = i * 2.4, r = .05 + (i % 4) * .04, h = .35 + (i % 5) * .1, lg = new THREE.PlaneGeometry(.1, .42); lg.translate(0, .21, 0); p.geo(lg, A.leaf, at(Math.cos(a) * r, .38, Math.sin(a) * r, -a, .35 + (i % 3) * .2)); } return p.done(); } },
+  porch_bench: { label: 'Porch bench', cat: 'Outdoor', w: 1.6, d: .52, solid: true, build(M, A) { const p = new Piece(); const W = 1.56;
+      for (let i = 0; i < 5; i++) p.box(W, .03, .07, M.doorWood, 0, .42, -.2 + i * .085 + .035);
+      for (let i = 0; i < 4; i++) p.box(W, .08, .03, M.doorWood, 0, .52 + i * .11, -.235);
+      for (const dx of [-.74, .74]) { p.box(.06, .98, .06, M.doorWood, dx, 0, -.23); p.box(.06, .62, .06, M.doorWood, dx, 0, .2); p.box(.06, .04, .48, M.doorWood, dx, .6, -.02); }
+      p.rbox(1.44, .08, .38, .03, A.cushionRed, 0, .45, 0); return p.done(); } },
+  rocker: { label: 'Rocking chair', cat: 'Outdoor', w: .62, d: .8, solid: true, build(M, A) { const p = new Piece();
+      for (const s of [-1, 1]) { p.geo(new THREE.TorusGeometry(.5, .018, 5, 20, 1.2), A.white, at(s * .24, .52, -.05, Math.PI / 2, 0, -Math.PI / 2 - .6)); p.box(.04, .35, .04, A.white, s * .24, .1, -.2); p.box(.04, .52, .04, A.white, s * .24, .1, .2); p.box(.04, .04, .48, A.white, s * .24, .6, .02); p.box(.04, .65, .04, A.white, s * .24, .45, -.24); }
+      for (let i = 0; i < 5; i++) p.box(.44, .03, .07, A.white, 0, .44, -.165 + i * .085); for (let i = 0; i < 7; i++) p.box(.03, .55, .03, A.white, -.185 + i * .066, .5, -.245); p.box(.5, .07, .06, A.white, 0, 1.05, -.24); return p.done(); } },
+  planter: { label: 'Big planter', cat: 'Outdoor', w: .6, d: .6, solid: true, build(M, A) { const p = new Piece(); p.geo(lathe([[.2, 0], [.3, .5], [.32, .52], [.32, .56], [.28, .56]], 20), A.terracotta, at(0, 0, 0)); p.cyl(.28, .28, .02, A.soil, 0, .52, 0, 20);
+      for (let i = 0; i < 24; i++) { const a = i * 2.4, r = .04 + (i % 5) * .045, lg = new THREE.PlaneGeometry(.12, .5); lg.translate(0, .25, 0); p.geo(lg, A.leaf, at(Math.cos(a) * r, .54, Math.sin(a) * r, -a, .4 + (i % 3) * .25)); } return p.done(); } },
+  picnic_table: { label: 'Picnic table', cat: 'Outdoor', w: 1.8, d: 1.6, solid: true, build(M, A) { const p = new Piece(); for (let i = 0; i < 5; i++) p.box(1.8, .04, .14, M.fence, 0, .74, -.32 + i * .16);
+      for (const s of [-1, 1]) { for (let i = 0; i < 2; i++) p.box(1.8, .04, .14, M.fence, 0, .44, s * (.56 + i * .16)); p.geo(new THREE.BoxGeometry(.08, 1.0, .06), M.fence, at(s * .7, .38, -.3, 0, .55)); p.geo(new THREE.BoxGeometry(.08, 1.0, .06), M.fence, at(s * .7, .38, .3, 0, -.55)); p.box(.08, .06, 1.6, M.fence, s * .7, .38, 0); } return p.done(); } },
+};
+export const CATS = ['Living', 'Office', 'Kitchen', 'Bedroom', 'Outdoor'];
+
+export function buildItem(type, M, opts) { const c = CATALOG[type]; if (!c) return null; const g = c.build(M, mats(M), opts); g.userData.type = type; return g; }

@@ -25,7 +25,7 @@ export function pfbm(x, y, px, oct = 4, py = px) { let a = 0, f = 1, s = .5, t =
 
 // ------------------------------------------------------------ canvases + textures
 export function canvas(w, h = w) { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }
-export function tex(c, { repeat = [1, 1], srgb = true, aniso = 8 } = {}) {
+export function tex(c, { repeat = [1, 1], srgb = true, aniso = 16 } = {}) {
   const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(...repeat); t.anisotropy = aniso; if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t;
 }
 // draw something so it wraps across the tile edges (for seamless speckles)

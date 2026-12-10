@@ -8,7 +8,11 @@ export const WING = { x0: 2.2, x1: 5.6, zf: -9.45, zb: -19.4, ridge: 9.4 };
 export const PORCH = { x0: -6.95, x1: 4.45, zf: -3.6, zh: -6.2, wrapX0: 2.2, wrapZ: -9.45, y: .62, deck: 3.05 };
 export const STEPS = { x0: -3.85, x1: -2.15, z0: -3.6, z1: -2.7 };
 export const inPorch = (x, z) => (x > PORCH.x0 && x < PORCH.x1 && z > PORCH.zh - .05 && z < PORCH.zf) || (x > PORCH.wrapX0 - .05 && x < PORCH.x1 && z > PORCH.wrapZ && z <= PORCH.zh);
+// ground floor inside the main block (inner faces of the walls) and the partition between front room and kitchen
+export const IN = { x0: H.x0 + .16, x1: H.x1 - .16, zf: H.zf - .16, zb: H.zb + .16, part: -11.6, ceil: H.floor + 2.85 };
+export const inHouse = (x, z) => x > IN.x0 - .02 && x < IN.x1 + .02 && z > IN.zb - .02 && z < IN.zf + .17;
 export function houseGround(x, z) {
+  if (inHouse(x, z)) return H.floor;
   if (x > STEPS.x0 && x < STEPS.x1 && z > STEPS.z0 - .02 && z < STEPS.z1) return z > -3.0 ? .155 : z > -3.3 ? .31 : .465;
   if (inPorch(x, z)) return PORCH.y; return null;
 }
@@ -118,9 +122,15 @@ function skirt(k, M, xa, za, xb, zb, h, inward) {
 export function buildHouse(ctx) {
   const { k, M } = ctx, low = k.low, PF = H.floor;
   // ---- walls (siding) + foundation skirt with brick piers
-  k.bx(H.x0, PF, H.zb, H.x1, H.eave, H.zf, M.siding);
+  // the main block is hollow now (12 cm siding walls + 4 cm interior finish); the wing stays solid
+  const DXo = -3.0, DWo = .94, DHo = 2.12;
+  k.bx(H.x0, PF, H.zf - .12, DXo - DWo / 2, H.eave, H.zf, M.siding); k.bx(DXo + DWo / 2, PF, H.zf - .12, H.x1, H.eave, H.zf, M.siding); k.bx(DXo - DWo / 2, PF + DHo, H.zf - .12, DXo + DWo / 2, H.eave, H.zf, M.siding);
+  k.bx(H.x0, PF, H.zb, H.x1, H.eave, H.zb + .12, M.siding); k.bx(H.x0, PF, H.zb, H.x0 + .12, H.eave, H.zf, M.siding); k.bx(H.x1 - .12, PF, H.zb, H.x1, H.eave, H.zf, M.siding);
   k.bx(WING.x0 - .01, PF, WING.zb, WING.x1, H.eave, WING.zf, M.siding);
-  k.rectC(H.x0, H.zb, H.x1, H.zf); k.rectC(WING.x0, WING.zb, WING.x1, WING.zf);
+  k.segC(H.x0, H.zf - .08, DXo - DWo / 2, H.zf - .08); k.segC(DXo + DWo / 2, H.zf - .08, H.x1, H.zf - .08); k.segC(H.x0, H.zb + .08, H.x1, H.zb + .08);
+  k.segC(H.x0 + .08, H.zb, H.x0 + .08, H.zf); k.segC(H.x1 - .08, H.zb, H.x1 - .08, H.zf); k.rectC(WING.x0, WING.zb, WING.x1, WING.zf);
+  const doorC = k.rectC(DXo - DWo / 2, H.zf - .16, DXo + DWo / 2, H.zf + .02);
+  buildInterior(ctx);
   k.bx(H.x0 + .3, 0, H.zb + .3, WING.x1 - .3, PF, H.zf - .3, M.crawl);
   const pier = (x, z) => k.bx(x - .2, 0, z - .2, x + .2, PF, z + .2, M.brick);
   for (const z of [H.zf, -10.5, -14.8, H.zb]) pier(H.x0 + .1, z === H.zf ? z - .1 : z);
@@ -299,15 +309,7 @@ export function buildHouse(ctx) {
     const ring = new THREE.Mesh(new THREE.TorusGeometry(.205, .02, 6, 28), M.trim); ring.scale.set(1, 1.55, 1); ring.rotation.y = Math.PI / 2; ring.position.set(.035, 1.42, -.45); side.add(ring);
     const kn = new THREE.Mesh(new THREE.SphereGeometry(.03, 12, 8), M.brass); kn.position.set(.06, .98, -.82); side.add(kn); }
   { const f = k.frame(H.x1, PF, -7.03, FACE.x); f(-.58, 0, 0, -.45, 2.2, .1, M.trim); f(.45, 0, 0, .58, 2.2, .1, M.trim); f(-.6, 2.1, 0, .6, 2.3, .1, M.trim); f(-.64, 2.3, 0, .64, 2.34, .14, M.trim); }
-  // ---- porch furniture (bench with a red cushion, from the photo) + a rocker on the side porch + pots
-  { const x = .2, z = -5.72, y = Y; for (let i = 0; i < 5; i++) k.bx(x - .78, y + .42, z - .2 + i * .085, x + .78, y + .45, z - .2 + i * .085 + .07, M.doorWood);
-    for (let i = 0; i < 4; i++) k.bx(x - .78, y + .52 + i * .11, z - .25, x + .78, y + .6 + i * .11, z - .22, M.doorWood);
-    for (const dx of [-.74, .74]) { k.bx(x + dx - .03, y, z - .26, x + dx + .03, y + .98, z - .2, M.doorWood); k.bx(x + dx - .03, y, z + .17, x + dx + .03, y + .62, z + .23, M.doorWood); k.bx(x + dx - .03, y + .6, z - .24, x + dx + .03, y + .64, z + .24, M.doorWood); }
-    k.bx(x - .72, y + .45, z - .19, x + .72, y + .53, z + .19, M.cushion); k.rectC(x - .8, z - .28, x + .8, z + .25); }
-  { const x = 3.55, z = -8.3, y = Y, f = k.frame(x, y, z, -Math.PI / 2 + .3);
-    for (const s of [-1, 1]) { f.geo(new THREE.TorusGeometry(.5, .018, 5, 20, 1.2), M.trim, mtx(s * .24, .52, -.05, Math.PI / 2, 0, -Math.PI / 2 - .6)); f(s * .24 - .02, .1, -.22, s * .24 + .02, .45, -.18, M.trim); f(s * .24 - .02, .1, .18, s * .24 + .02, .62, .22, M.trim); f(s * .24 - .02, .6, -.22, s * .24 + .02, .64, .26, M.trim); f(s * .24 - .02, .45, -.26, s * .24 + .02, 1.1, -.22, M.trim); }
-    for (let i = 0; i < 5; i++) f(-.22, .44, -.2 + i * .085, .22, .47, -.13 + i * .085, M.trim); for (let i = 0; i < 7; i++) f(-.2 + i * .066, .5, -.26, -.17 + i * .066, 1.05, -.23, M.trim); f(-.25, 1.05, -.27, .25, 1.12, -.21, M.trim);
-    k.circC(x, z, .35); }
+  // porch bench + rocker are movable items now (see furniture.js / editor.js)
   for (const [x, z, y, r] of [[-4.15, -3.38, Y, .2], [-1.75, -3.38, Y, .2], [-3.62, -2.84, .155, .16], [1.7, -4.05, Y, .22], [3.95, -4.05, Y, .22]]) {
     k.add(lathe([[r * .7, 0], [r * .75, .02], [r, r * 1.6], [r * 1.08, r * 1.65], [r * 1.08, r * 1.8], [r * .95, r * 1.8], [r * .9, r * 1.7]], 16), M.terracotta, { matrix: mtx(x, y, z), uv: false });
     k.add(new THREE.CylinderGeometry(r * .9, r * .9, .02, 16), M.soil, { matrix: mtx(x, y + r * 1.66, z) });
@@ -327,10 +329,56 @@ export function buildHouse(ctx) {
 
   // ---- interactables
   let doorOpen = false, mailOpen = false, doorT = 0, mailT = 0;
-  ctx.thing('front_door', 'Front door', door, { verb: () => doorOpen ? 'Close' : 'Open', isOn: () => doorOpen, toggle() { doorOpen = !doorOpen; ctx.sfx.creak(); if (doorOpen) ctx.toast('The inside isn\'t built yet. Tell me the rooms and I\'ll do them next.'); } });
+  ctx.thing('front_door', 'Front door', door, { verb: () => doorOpen ? 'Close' : 'Open', isOn: () => doorOpen, toggle() { doorOpen = !doorOpen; doorC.active = !doorOpen; ctx.sfx.creak(); } });
   ctx.thing('screen_door', 'Screen door (1013)', screen, { verb: () => doorOpen ? 'Close' : 'Open', isOn: () => doorOpen, toggle() { ctx.things.front_door.toggle(); } });
   ctx.thing('side_door', 'Side door', side, { verb: () => 'Knock on', toggle() { ctx.sfx.knock(); ctx.toast('No answer. The inside isn\'t built yet.'); } });
   ctx.thing('mailbox', 'Mailbox', mailLid, { verb: () => mailOpen ? 'Close' : 'Open', isOn: () => mailOpen, toggle() { mailOpen = !mailOpen; ctx.sfx.latch(); if (mailOpen) ctx.toast('Empty.'); } });
   ctx.anims.push(dt => { let moving = false; const e = (c, t) => { const n = c + (t - c) * Math.min(1, dt * 4); if (Math.abs(n - t) > .002) moving = true; return Math.abs(n - t) < .002 ? t : n; };
     doorT = e(doorT, doorOpen ? 1 : 0); door.rotation.y = doorT * 1.25; screen.rotation.y = -doorT * 1.65; mailT = e(mailT, mailOpen ? 1 : 0); mailLid.rotation.x = -mailT * 1.4; return moving; });
+}
+
+// ============================================================ the ground floor inside (layout is an estimate: a front room and a kitchen behind it)
+function buildInterior(ctx) {
+  const { k, M } = ctx, PF = H.floor, C = IN.ceil, P = IN.part;
+  // floors: oak in the front room, checker vinyl in the kitchen
+  k.bx(IN.x0, PF - .03, P, IN.x1, PF + .002, IN.zf, M.hardwood); k.bx(IN.x0, PF - .03, IN.zb, IN.x1, PF + .002, P, M.vinyl);
+  k.bx(-3.47, PF - .03, IN.zf, -2.53, PF + .002, H.zf - .01, M.hardwood);                       // threshold in the doorway
+  k.bx(IN.x0, C, IN.zb, IN.x1, C + .04, IN.zf, M.ceilingIn);
+  // interior finish on the outer walls (wallpaper front, sage plaster kitchen), door gap kept open
+  k.bx(IN.x0 - .04, PF, P, IN.x0, C, IN.zf, M.wallpaper); k.bx(IN.x0 - .04, PF, IN.zb, IN.x0, C, P, M.plasterGreen);
+  k.bx(IN.x1, PF, P, IN.x1 + .04, C, IN.zf, M.wallpaper); k.bx(IN.x1, PF, IN.zb, IN.x1 + .04, C, P, M.plasterGreen);
+  k.bx(IN.x0, PF, IN.zb - .04, IN.x1, C, IN.zb, M.plasterGreen);
+  k.bx(IN.x0, PF, IN.zf, -3.47, C, IN.zf + .04, M.wallpaper); k.bx(-2.53, PF, IN.zf, IN.x1, C, IN.zf + .04, M.wallpaper); k.bx(-3.47, PF + 2.12, IN.zf, -2.53, C, IN.zf + .04, M.wallpaper);
+  // partition with a wide cased opening; wallpaper on the front side, plaster on the kitchen side
+  const oA = -3.7, oB = -1.5, oH = PF + 2.3;
+  for (const [x0, x1] of [[IN.x0, oA], [oB, IN.x1]]) { k.bx(x0, PF, P - .06, x1, C, P, M.plasterGreen); k.bx(x0, PF, P, x1, C, P + .06, M.wallpaper); k.segC(x0, P, x1, P, .07); }
+  k.bx(oA, oH, P - .06, oB, C, P, M.plasterGreen); k.bx(oA, oH, P, oB, C, P + .06, M.wallpaper);
+  for (const x of [oA, oB]) k.bx(x - .07, PF, P - .1, x + .07, oH + .1, P + .1, M.trim); k.bx(oA - .1, oH, P - .1, oB + .1, oH + .16, P + .1, M.trim);
+  k.bx(oA, oH - .02, P - .06, oB, oH, P + .06, M.trim);
+  // baseboards, chair rail (front room), crown moulding all round
+  const run = (xa, za, xb, zb, y0, y1, d, mat = M.trim) => { if (xa === xb) k.bx(xa - d, y0, Math.min(za, zb), xa + d, y1, Math.max(za, zb), mat); else k.bx(Math.min(xa, xb), y0, za - d, Math.max(xa, xb), y1, za + d, mat); };
+  const ring = (y0, y1, d, front = true, back = true) => {
+    if (front) { run(IN.x0, P + .06, IN.x0, IN.zf, y0, y1, d); run(IN.x1, P + .06, IN.x1, IN.zf, y0, y1, d); run(IN.x0, IN.zf, -3.55, IN.zf, y0, y1, d); run(-2.45, IN.zf, IN.x1, IN.zf, y0, y1, d); run(IN.x0, P + .06, oA - .07, P + .06, y0, y1, d); run(oB + .07, P + .06, IN.x1, P + .06, y0, y1, d); }
+    if (back) { run(IN.x0, IN.zb, IN.x0, P - .06, y0, y1, d); run(IN.x1, IN.zb, IN.x1, P - .06, y0, y1, d); run(IN.x0, IN.zb, IN.x1, IN.zb, y0, y1, d); run(IN.x0, P - .06, oA - .07, P - .06, y0, y1, d); run(oB + .07, P - .06, IN.x1, P - .06, y0, y1, d); } };
+  ring(PF, PF + .14, .05); ring(C - .1, C, .06); ring(PF + .86, PF + .92, .05, true, false);
+  // inside door casing
+  for (const x of [-3.55, -2.45]) k.bx(x - .04, PF, IN.zf - .02, x + .04, PF + 2.2, IN.zf + .04, M.trim); k.bx(-3.6, PF + 2.12, IN.zf - .02, -2.4, PF + 2.3, IN.zf + .04, M.trim);
+  // windows seen from inside: casing, sill, a meeting rail, daylight behind, curtains on a rod
+  const iw = (x, z, ry, w, y0, h, curtain) => { const f = k.frame(x, 0, z, ry);
+    f.geo(new THREE.PlaneGeometry(w, h), M.daylight, mtx(0, y0 + h / 2, .002), { uv: false });
+    f(-w / 2 - .1, y0 - .02, 0, -w / 2, y0 + h + .1, .03, M.trim); f(w / 2, y0 - .02, 0, w / 2 + .1, y0 + h + .1, .03, M.trim); f(-w / 2 - .12, y0 + h, 0, w / 2 + .12, y0 + h + .14, .035, M.trim);
+    f(-w / 2 - .13, y0 - .05, 0, w / 2 + .13, y0, .09, M.trim); f(-w / 2 - .08, y0 - .16, 0, w / 2 + .08, y0 - .05, .025, M.trim);
+    f(-w / 2, y0 + h / 2 - .025, 0, w / 2, y0 + h / 2 + .025, .04, M.trim); f(-.012, y0 + h / 2, 0, .012, y0 + h, .02, M.trim); f(-w / 2, y0, 0, -w / 2 + .05, y0 + h, .02, M.trim); f(w / 2 - .05, y0, 0, w / 2, y0 + h, .02, M.trim);
+    if (curtain) { f(-w / 2 - .3, y0 + h + .2, .1, w / 2 + .3, y0 + h + .23, .13, M.brass);
+      for (const sd of [-1, 1]) for (let i = 0; i < 5; i++) { const u = sd * (w / 2 + .12 - i * .065); f(u - .04, y0 - .12, .08 + (i % 2) * .03, u + .04, y0 + h + .2, .1 + (i % 2) * .03, curtain); } } };
+  const cur = ctx.M.curtain || (ctx.M.curtain = new THREE.MeshStandardMaterial({ color: 0x8a2f2a, roughness: .95, map: M.T.fabric })), sheer = ctx.M.sheer || (ctx.M.sheer = new THREE.MeshStandardMaterial({ color: 0xf0ead8, roughness: .95, map: M.T.fabric }));
+  for (const x of [-5.35, -.55]) iw(x, IN.zf, Math.PI, .92, PF + .72, 1.85, cur);
+  iw(IN.x1, -7.95, -Math.PI / 2, .82, PF + .72, 1.75, cur);
+  iw(IN.x0, -8.6, Math.PI / 2, .82, PF + .72, 1.75, cur);
+  for (const z of [-12.8, -17]) iw(IN.x0, z, Math.PI / 2, .82, PF + .72, 1.75, sheer);
+  for (const x of [-5, -1.5]) iw(x, IN.zb, 0, .82, PF + .72, 1.75, sheer);
+  // ceiling lights (one per room) + warm point lights
+  for (const [x, z] of [[-2.2, -8.9], [-2.2, -15.2]]) { k.cyl(x, C - .03, z, .16, .16, .03, M.brass, 20);
+    k.add(new THREE.SphereGeometry(.24, 24, 12, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), ctx.M.bulb || (ctx.M.bulb = new THREE.MeshStandardMaterial({ color: 0xfff4dc, emissive: 0xffd9a0, emissiveIntensity: 2.2, roughness: .4 })), { matrix: mtx(x, C - .03, z), uv: false });
+    const L = new THREE.PointLight(0xffd6a6, ctx.low ? 9 : 12, 11, 1.6); L.position.set(x, C - .35, z); ctx.scene.add(L); (ctx.indoorLights ||= []).push(L); }
 }

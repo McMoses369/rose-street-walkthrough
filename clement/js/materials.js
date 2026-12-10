@@ -7,8 +7,8 @@ function both(w, h, draw) { const c = canvas(w, h), hc = canvas(w, h); const g =
 const clamp = v => Math.max(0, Math.min(255, v));
 const shade = (hex, f) => { const n = parseInt(hex.slice(1), 16); return `rgb(${clamp((n >> 16) * f)},${clamp(((n >> 8) & 255) * f)},${clamp((n & 255) * f)})`; };
 
-export function makeMaterials({ low = false } = {}) {
-  const N = low ? 256 : S, T = {};
+export function makeMaterials({ low = false, ultra = false } = {}) {
+  const N = low ? 256 : ultra ? 1024 : S, T = {};
 
   // ---- painted lap siding: 8 courses per metre (~5" exposure), soft paint grain, a hard shadow lip at each course
   { const [c, hc] = both(N, N, (g, hg, w, h, c, hc) => { const ch = h / 8;
@@ -132,6 +132,38 @@ export function makeMaterials({ low = false } = {}) {
   { const c = canvas(low ? 512 : 1024, low ? 256 : 512); pixels(c, (u, v) => { const n = pfbm(u * 6, v * 3, 6, 5, 3), m = Math.max(0, n * 1.8 + .05 - Math.abs(v - .5) * .3); const a = Math.min(1, m * 1.6) * 255; const l = 240 + n * 15; return [l, l, l + 4, a]; });
     T.clouds = tex(c, { srgb: true }); }
 
+  // ------------------------------------------------------------ interior surfaces
+  // oak strip flooring (1.2 m tile): 8 strips, staggered butt joints, grain, satin finish
+  { const [c, hc] = both(N, N, (g, hg, w, h) => { const nb = 8, bw = w / nb, tone = Array.from({ length: nb * 3 }, () => R(.82, 1.12)), cut = Array.from({ length: nb }, () => R(.1, .9));
+      pixels(c, (u, v) => { const b = Math.floor(u * nb), p = (u * nb) % 1, seg = v < cut[b] ? 0 : 1, f = tone[b * 3 + seg];
+        const gr = pnoise(u * nb * 2 + b * 3.1, v * 40, nb * 2, 40) * 16 + pfbm(u * nb, v * 6 + b, nb, 3, 6) * 18 + Math.sin((v * 90 + pnoise(u * nb, v * 8, nb, 8) * 4) * 1.3) * 5;
+        const edge = p < .03 || p > .97 || Math.abs(v - cut[b]) < .004 ? .5 : 1; return [(150 + gr) * f * edge, (102 + gr * .8) * f * edge, (62 + gr * .5) * f * edge]; });
+      pixels(hc, (u, v) => { const b = Math.floor(u * 8), p = (u * 8) % 1; const k = p < .03 || p > .97 || Math.abs(v - cut[b]) < .004 ? 30 : 200 + pnoise(u * 16, v * 40, 16, 40) * 25; return [k, k, k]; }); });
+    T.hardwood = tex(c, { aniso: 16 }); T.hardwoodN = normalFromHeight(hc, 2); }
+  // wallpaper (0.6 m tile): cream with a faded rose-and-stripe pattern, slightly aged
+  { const c = canvas(N), g = c.getContext('2d'), w = N; pixels(c, (u, v) => { const k = 226 + pfbm(u * 4, v * 4, 4) * 8; const st = ((u * 12) % 1) < .08 ? -10 : 0; return [k + st, k - 8 + st, k - 26 + st]; });
+    for (let i = 0; i < 6; i++) for (let j = 0; j < 6; j++) { const x = (i + (j % 2) * .5) * w / 6 + w / 24, y = j * w / 6 + w / 12; g.save(); g.translate(x % w, y);
+      g.fillStyle = 'rgba(160,82,84,.32)'; for (let a = 0; a < 5; a++) { g.beginPath(); g.ellipse(Math.cos(a * 1.256) * w / 90, Math.sin(a * 1.256) * w / 90, w / 70, w / 110, a * 1.256, 0, 7); g.fill(); }
+      g.fillStyle = 'rgba(84,110,70,.3)'; g.beginPath(); g.ellipse(-w / 50, w / 40, w / 60, w / 160, -.6, 0, 7); g.fill(); g.beginPath(); g.ellipse(w / 50, w / 40, w / 60, w / 160, .6, 0, 7); g.fill(); g.restore(); }
+    T.wallpaper = tex(c, { aniso: 8 }); }
+  // smooth plaster with a faint trowel texture
+  { const [c, hc] = both(256, 256, (g, hg, w, h, c, hc) => { pixels(c, (u, v) => { const k = 236 + pfbm(u * 6, v * 6, 6, 4) * 7; return [k, k - 2, k - 6]; }); pixels(hc, (u, v) => { const k = 128 + pfbm(u * 10, v * 10, 10, 4) * 40; return [k, k, k]; }); });
+    T.plaster = tex(c); T.plasterN = normalFromHeight(hc, .8); }
+  // checker vinyl for the kitchen (0.6 m tile = 2x2 tiles)
+  { const c = canvas(256); pixels(c, (u, v) => { const ch = (Math.floor(u * 2) + Math.floor(v * 2)) % 2, n = pfbm(u * 8, v * 8, 8) * 6, e = (u * 2) % 1 < .01 || (v * 2) % 1 < .01 ? -30 : 0; const k = ch ? 232 + n : 58 + n; return [k + e, k + e, k + e + (ch ? -6 : 4)]; }); T.vinyl = tex(c); }
+  // upholstery weave
+  { const [c, hc] = both(256, 256, (g, hg, w, h, c, hc) => { pixels(c, (u, v) => { const k = 200 + (Math.sin(u * 256) * Math.sin(v * 256)) * 16 + pfbm(u * 8, v * 8, 8) * 14; return [k, k, k]; }); pixels(hc, (u, v) => { const k = 128 + Math.sin(u * 400) * 60 * (Math.sin(v * 400) > 0 ? 1 : -1); return [k, k, k]; }); });
+    T.fabric = tex(c); T.fabricN = normalFromHeight(hc, 1.2); }
+  // furniture wood (walnut-ish, 1 m tile)
+  { const [c, hc] = both(N / 2, N / 2, (g, hg, w, h, c, hc) => { pixels(c, (u, v) => { const n = pfbm(u * 3, v * 18, 3, 4, 18), r = Math.sin((u * 26 + n * 3) * Math.PI) * .5 + .5, k = 1 + n * .25 - r * .18; return [128 * k, 80 * k, 48 * k]; });
+      pixels(hc, (u, v) => { const n = pfbm(u * 3, v * 18, 3, 4, 18); const k = 128 + Math.sin((u * 26 + n * 3) * Math.PI) * 30; return [k, k, k]; }); });
+    T.wood = tex(c); T.woodN = normalFromHeight(hc, 1); }
+  // daylight seen through an inside window: soft sky, trees, a bright haze (unlit)
+  { const c = canvas(256, 384), g = c.getContext('2d'); const gr = g.createLinearGradient(0, 0, 0, 384); gr.addColorStop(0, '#dbe9f4'); gr.addColorStop(.5, '#eef3f0'); gr.addColorStop(.62, '#a8b98e'); gr.addColorStop(1, '#6f8458'); g.fillStyle = gr; g.fillRect(0, 0, 256, 384);
+    g.globalAlpha = .45; for (let i = 0; i < 70; i++) { g.fillStyle = pick(['#5d7a44', '#78925a', '#4c6838']); g.beginPath(); g.arc(R(0, 256), R(120, 260), R(14, 40), 0, 7); g.fill(); } g.globalAlpha = 1;
+    const hz = g.createRadialGradient(128, 160, 10, 128, 160, 260); hz.addColorStop(0, 'rgba(255,252,240,.55)'); hz.addColorStop(1, 'rgba(255,252,240,0)'); g.fillStyle = hz; g.fillRect(0, 0, 256, 384);
+    T.daylight = tex(c, { aniso: 2 }); }
+
   // ------------------------------------------------------------ materials
   const std = o => new THREE.MeshStandardMaterial(o), rep = (t, x, y = x) => { const c = t.clone(); c.repeat.set(x, y); c.needsUpdate = true; return c; };
   const paint = (color, rough = .55) => std({ color, map: T.paint, normalMap: T.paintN, normalScale: new THREE.Vector2(.4, .4), roughness: rough });
@@ -168,6 +200,16 @@ export function makeMaterials({ low = false } = {}) {
     garageDoor: paint(0xf2f0ea, .5), condenser: std({ color: 0xb9b6ad, roughness: .55, metalness: .2 }),
     sign: std({ color: 0xf6f6f2, roughness: .6 }), white: paint(0xf4f3ee, .5), blue: paint(0x2c4f7a, .5),
     rubber: std({ color: 0x1d4a2a, roughness: .7 }),
+    // interior
+    hardwood: std({ map: rep(T.hardwood, 1 / 1.2), normalMap: rep(T.hardwoodN, 1 / 1.2), normalScale: new THREE.Vector2(.6, .6), roughness: .38, envMapIntensity: .7 }),
+    wallpaper: std({ map: rep(T.wallpaper, 1 / .6), roughness: .85 }),
+    plaster: std({ map: T.plaster, normalMap: T.plasterN, color: 0xf3efe4, roughness: .9 }),
+    plasterGreen: std({ map: T.plaster, normalMap: T.plasterN, color: 0xc9d6c2, roughness: .9 }),
+    vinyl: std({ map: rep(T.vinyl, 1 / .6), roughness: .35 }),
+    ceilingIn: std({ map: T.plaster, normalMap: T.plasterN, color: 0xfbf8f0, roughness: .95 }),
+    daylight: new THREE.MeshBasicMaterial({ map: T.daylight, toneMapped: true, color: 0xffffff }),
+    fabric: std({ map: T.fabric, normalMap: T.fabricN, color: 0x7a3b2e, roughness: .95 }),
+    wood: std({ map: T.wood, normalMap: T.woodN, roughness: .5 }),
   };
   M.interiors = T.interiors.map(t => std({ map: t, roughness: .9, color: 0x9a9a9a }));
   // painted siding in other colours for the houses down the street

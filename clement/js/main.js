@@ -6,7 +6,9 @@ import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { Sky } from 'three/addons/objects/Sky.js';
 import { makeMaterials } from './materials.js';
-import { buildHouse, houseGround, H, WING, PORCH } from './house.js';
+import { buildHouse, houseGround, inHouse, H, WING, PORCH } from './house.js';
+import { createPC, PCW, PCH } from './pc.js';
+import { createEditor } from './editor.js';
 import { buildSite, siteGround, SITE } from './site.js';
 import { buildPlants, TREES } from './plants.js';
 
@@ -21,7 +23,7 @@ const nextFrame = () => new Promise(r => requestAnimationFrame(() => setTimeout(
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance', preserveDrawingBuffer: Q.has('capture') });
 let PR = Math.min(devicePixelRatio, parseFloat(Q.get('pr') || (LOW ? '1.5' : '1.5')));
 renderer.setPixelRatio(PR); renderer.setSize(innerWidth, innerHeight);
-renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = parseFloat(Q.get('exposure') || '0.66');
+renderer.toneMapping = THREE.ACESFilmicToneMapping; const EXPO = parseFloat(Q.get('exposure') || '0.66'); renderer.toneMappingExposure = EXPO; let indoor = 0;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.shadowMap.autoUpdate = false;
 document.body.appendChild(renderer.domElement);
@@ -51,10 +53,11 @@ const things = {}, pickables = [], anims = [];
 const toastEl = document.getElementById('toast'); let toastT = 0;
 function toast(m, ms = 3400) { toastEl.textContent = m; toastEl.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => toastEl.classList.remove('show'), ms); }
 function thing(id, label, node, { verb, toggle, isOn = () => false, state }) { things[id] = { id, label, node, verb, toggle, isOn, state: state || (() => isOn() ? 'open' : 'closed') }; node.traverse(o => { if (o.isMesh) { o.userData.thing = id; pickables.push(o); } }); return things[id]; }
+function unthing(id) { const t = things[id]; if (!t) return; for (let i = pickables.length - 1; i >= 0; i--) if (pickables[i].userData.thing === id) pickables.splice(i, 1); delete things[id]; }
 const sfx = {};
 const k = new Kit(scene, { low: LOW });
 setStatus('PAINTING…'); await nextFrame();
-const M = makeMaterials({ low: LOW });
+const M = makeMaterials({ low: LOW, ultra: !LOW && !Q.has('tex512') });
 k.noShadow = new Set([M.gravel, M.concrete, M.asphalt, M.curb, M.crawl, M.mulch, M.lattice, M.interiors[0], M.interiors[1], M.interiors[2], M.interiors[3], M.glass, M.screen, M.lace]);
 const ctx = { k, M, scene, low: LOW, things, pickables, anims, thing, toast, sfx, plantRequests: [], noGrass: [] };
 setStatus('BUILDING THE HOUSE…'); await nextFrame();
@@ -70,7 +73,8 @@ const staticMeshes = k.flush();
 const colliders = k.colliders;
 function setShadows(on) { shadowsOn = on; sun.castShadow = on; renderer.shadowMap.needsUpdate = true; scene.traverse(o => { if (o.material) [].concat(o.material).forEach(m => m.needsUpdate = true); }); }
 renderer.shadowMap.needsUpdate = true;
-const groundAt = (x, z) => { const h = houseGround(x, z); return h !== null ? h : siteGround(x, z); };
+const baseGround = (x, z) => { const h = houseGround(x, z); return h !== null ? h : siteGround(x, z); };
+let editor = null; const groundAt = (x, z) => editor ? editor.groundAt(x, z) : baseGround(x, z);
 
 // ------------------------------------------------------------ post: ambient occlusion on desktop (contact shadows under eaves, in the porch, at the ground)
 let composer = null, gtao = null; const foliage = []; scene.traverse(o => { if (o.userData.foliage) foliage.push(o); });
@@ -112,6 +116,9 @@ function tone(f0, f1, dur, gain, type = 'sawtooth') { if (!soundOn) return; audi
 sfx.latch = () => { burst(2400, .06, .5); setTimeout(() => burst(900, .12, .25), 60); };
 sfx.creak = () => { tone(380, 520, .5, .05); burst(1800, .08, .3); };
 sfx.knock = () => [0, 180, 360].forEach(d => setTimeout(() => burst(260, .1, 1.2, 'lowpass', 1), d));
+sfx.click = () => burst(3800, .025, .25, 'highpass', 1);
+sfx.thud = () => { tone(180, 60, .35, .08, 'square'); };
+sfx.chime = () => { if (!soundOn) return; audio(); [523, 659, 784, 1047].forEach((f, i) => setTimeout(() => { const o = AC.createOscillator(), g2 = AC.createGain(), t = AC.currentTime; o.type = 'triangle'; o.frequency.value = f; g2.gain.setValueAtTime(0, t); g2.gain.linearRampToValueAtTime(.06, t + .03); g2.gain.exponentialRampToValueAtTime(.0005, t + 1.4); o.connect(g2).connect(master); o.start(); o.stop(t + 1.5); }, i * 140)); };
 sfx.ironGate = () => { burst(3200, .5, .25, 'bandpass', 18); tone(700, 980, .8, .03, 'square'); setTimeout(() => burst(1400, .15, .5), 750); };
 
 // ------------------------------------------------------------ API (same shape as Rose Street, for Jarvis / N.O.V.A.)
@@ -124,12 +131,50 @@ const api = {
   interact(id, source = 'api') { const t = things[id]; if (!t) return false; t.toggle(source); emit('interact', { id, label: t.label, state: t.state(), source }); return t.state(); },
   teleport(x, z, yawDeg = 0) { rig.position.set(x, 0, z); yaw = THREE.MathUtils.degToRad(yawDeg); applyLook(); }, pose() { return { x: +rig.position.x.toFixed(2), z: +rig.position.z.toFixed(2), yawDeg: +THREE.MathUtils.radToDeg(yaw).toFixed(1) }; },
   stats() { return { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles, textures: renderer.info.memory.textures, ao: !!composer }; },
+  layout: { get: () => JSON.parse(JSON.stringify(editor.items())), set: list => editor.setItems(list), reset: () => editor.reset(), build: on => on ? enterBuild() : exitBuild() },
+  computer: { open: app => pc.open(app), state: () => ({ power: pc.power, sitting: mode === 'pc' }), stand: () => exitPC() },
   site: { address: '1013 Clements St, Lake Charles, LA 70601', lat: 30.228822, lon: -93.206893, faces: 'south', block: { south: 'Clements St', west: 'Bank St', east: 'Louisiana Ave', north: 'S Division St' } },
 };
 window.clementStreet = api;
 window.addEventListener('message', ev => { const m = ev.data; if (!m || m.target !== 'clement-street') return; let r = null;
   if (m.cmd === 'list') r = api.list(); else if (m.cmd === 'interact') r = api.interact(m.id, 'postMessage'); else if (m.cmd === 'teleport') r = api.teleport(m.x, m.z, m.yawDeg); else if (m.cmd === 'pose') r = api.pose();
   try { ev.source && ev.source.postMessage({ source: 'clement-street', type: 'reply', cmd: m.cmd, reqId: m.reqId, result: r }, '*'); } catch (e) {} });
+
+// ------------------------------------------------------------ the computer + build mode
+let mode = 'walk', pcCtx = null, walkFov = 70, editorCapture = false;
+const pc = createPC({ sfx, onExit: () => exitPC() });
+const pcKeys = document.getElementById('pcKeys'), bExit = document.getElementById('bExit'), bBuild = document.getElementById('bBuild'), modeTip = document.getElementById('modeTip');
+editor = createEditor({ scene, M, camera, dom: renderer.domElement, colliders, baseGround, toast, isMobile, thing, unthing, pcScreenMat: pc.screenMat,
+  standY: () => groundAt(rig.position.x, rig.position.z), onChange: () => { renderer.shadowMap.needsUpdate = true; emit('layout', { count: editor.items().length }); },
+  onUsePC: (it, group) => enterPC(group), exit: () => exitBuild() });
+const ease = t => t < .5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+function pcFov() { const d = pcCtx.d, aspect = camera.aspect; const vH = 2 * Math.atan(.17 / d), vW = 2 * Math.atan(Math.tan(Math.atan(.21 / d)) / aspect); return THREE.MathUtils.radToDeg(Math.max(vH, vW)); }
+function enterPC(group) { if (mode !== 'walk') return; const scr = group.userData.screen; scr.updateWorldMatrix(true, false);
+  const c = new THREE.Vector3().setFromMatrixPosition(scr.matrixWorld), n = new THREE.Vector3(0, 0, 1).applyQuaternion(group.getWorldQuaternion(new THREE.Quaternion())), d = .5;
+  pcCtx = { scr, d, t: 0, dir: 1, from: { x: rig.position.x, z: rig.position.z, yaw, pitch, eye: eyeY, fov: camera.fov }, to: { x: c.x + n.x * d, z: c.z + n.z * d, yaw: Math.atan2(n.x, n.z), pitch: 0, eye: c.y } };
+  // shortest turn
+  while (pcCtx.to.yaw - yaw > Math.PI) pcCtx.to.yaw -= Math.PI * 2; while (pcCtx.to.yaw - yaw < -Math.PI) pcCtx.to.yaw += Math.PI * 2;
+  mode = 'pc'; pcCtx.to.fov = pcFov(); if (document.pointerLockElement) document.exitPointerLock(); pc.touch = isMobile; if (pc.power !== 'on') pc.boot(); sfx.creak && burst(600, .12, .2, 'lowpass', 1);
+  helper.visible = false; labelEl.style.display = 'none'; document.documentElement.classList.add('pcmode'); modeTip.textContent = isMobile ? 'Tap the screen to use the computer. EXIT to stand up.' : 'Your mouse and keyboard now drive the computer. Esc to stand up.'; emit('pc', { state: 'sit' }); }
+function exitPC() { if (mode !== 'pc' || !pcCtx || pcCtx.dir < 0) return; pcCtx.dir = -1; pcCtx.t = 1; renderer.domElement.style.cursor = ''; pcKeys.blur(); document.documentElement.classList.remove('pcmode'); emit('pc', { state: 'stand' }); }
+function pcTween(dt) { const P = pcCtx; P.t = Math.max(0, Math.min(1, P.t + dt / .7 * P.dir)); const k = ease(P.t), a = P.from, b = P.to;
+  rig.position.x = a.x + (b.x - a.x) * k; rig.position.z = a.z + (b.z - a.z) * k; yaw = a.yaw + (b.yaw - a.yaw) * k; pitch = a.pitch + (b.pitch - a.pitch) * k; eyeY = a.eye + (b.eye - a.eye) * k; camera.fov = a.fov + (b.fov - a.fov) * k; camera.updateProjectionMatrix(); applyLook();
+  if (P.dir < 0 && P.t <= 0) { mode = 'walk'; pcCtx = null; camera.fov = walkFov; camera.updateProjectionMatrix(); if (!isMobile) { renderer.domElement.requestPointerLock?.(); toast('Click to look around again.', 1600); } } }
+const pcRay = new THREE.Raycaster(), pcNdc = new THREE.Vector2();
+function pcPointer(type, e) { if (!pcCtx || pcCtx.t < 1) return; const r = renderer.domElement.getBoundingClientRect(); pcNdc.set((e.clientX - r.left) / r.width * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1); pcRay.setFromCamera(pcNdc, camera);
+  const h = pcRay.intersectObject(pcCtx.scr, false)[0]; if (h && h.uv) { pc.pointer(type, h.uv.x * PCW, (1 - h.uv.y) * PCH, e.button); renderer.domElement.style.cursor = 'none'; } else { renderer.domElement.style.cursor = 'default'; if (type === 'up') pc.pointer('up', pc.state.mx, pc.state.my, e.button); }
+  if (type === 'down' && isMobile) { if (pc.wantsText()) pcKeys.focus(); else pcKeys.blur(); } }
+function enterBuild() { if (mode !== 'walk') return; mode = 'build'; if (document.pointerLockElement) document.exitPointerLock(); editor.setOn(true); helper.visible = false; labelEl.style.display = 'none'; document.documentElement.classList.add('buildmode'); emit('build', { on: true }); }
+function exitBuild() { if (mode !== 'build') return; editor.setOn(false); mode = 'walk'; document.documentElement.classList.remove('buildmode'); if (!isMobile) { renderer.domElement.requestPointerLock?.(); } emit('build', { on: false }); }
+const cvs = renderer.domElement;
+cvs.addEventListener('pointerdown', e => { if (mode === 'pc') { pcPointer('down', e); e.preventDefault(); } else if (mode === 'build') { editorCapture = editor.pdown(e); } });
+addEventListener('pointermove', e => { if (mode === 'pc') pcPointer('move', e); else if (mode === 'build') editor.pmove(e); });
+addEventListener('pointerup', e => { if (mode === 'pc') pcPointer('up', e); else if (mode === 'build') { editor.pup(e); editorCapture = false; } });
+cvs.addEventListener('wheel', e => { if (mode === 'pc') { pc.wheel(e.deltaY); e.preventDefault(); } else if (mode === 'build' && editor.wheel(e)) e.preventDefault(); }, { passive: false });
+cvs.addEventListener('contextmenu', e => e.preventDefault());
+pcKeys.addEventListener('input', () => { for (const ch of pcKeys.value) pc.key({ key: ch, preventDefault() {} }); pcKeys.value = ''; });
+if (bExit) bExit.addEventListener('click', e => { e.stopPropagation(); if (mode === 'pc') exitPC(); else if (mode === 'build') exitBuild(); });
+if (bBuild) { const fb = e => { e.preventDefault(); e.stopPropagation(); if (mode === 'walk') enterBuild(); else if (mode === 'build') exitBuild(); }; bBuild.addEventListener('click', fb); bBuild.addEventListener('touchend', fb, { passive: false }); }
 
 // ------------------------------------------------------------ controls
 function closestOnPoly(px, pz, poly) { let inside = true, best = Infinity, bx = 0, bz = 0;
@@ -153,14 +198,17 @@ document.getElementById('infoClose').addEventListener('click', e => { e.stopProp
 function start() { if (!started) { started = true; setSound(true); emit('enter', api.pose()); } audio(); if (!isMobile) renderer.domElement.requestPointerLock?.(); overlay.style.display = 'none'; document.documentElement.classList.add('playing'); }
 overlay.addEventListener('click', e => { if (e.target.id === 'toRose') return; start(); });
 if (isMobile) overlay.addEventListener('touchend', e => { if (e.target.id === 'toRose') return; e.preventDefault(); start(); }, { passive: false });
-if (!isMobile) document.addEventListener('pointerlockchange', () => { locked = document.pointerLockElement === renderer.domElement; if (!locked && !infoOpen() && !Q.has('capture')) overlay.style.display = 'flex'; });
-document.addEventListener('mousemove', e => { if (!locked) return; yaw -= e.movementX * .0022; pitch = Math.max(-1.35, Math.min(1.35, pitch - e.movementY * .0022)); applyLook(); });
+if (!isMobile) document.addEventListener('pointerlockchange', () => { locked = document.pointerLockElement === renderer.domElement; if (!locked && !infoOpen() && !Q.has('capture') && mode === 'walk') overlay.style.display = 'flex'; });
+document.addEventListener('mousemove', e => { if (mode === 'build' && (e.buttons & 2)) { yaw -= e.movementX * .003; pitch = Math.max(-1.35, Math.min(1.35, pitch - e.movementY * .003)); applyLook(); return; } if (!locked || mode !== 'walk') return; yaw -= e.movementX * .0022; pitch = Math.max(-1.35, Math.min(1.35, pitch - e.movementY * .0022)); applyLook(); });
 addEventListener('keydown', e => { if (infoOpen()) { if (e.code === 'Escape' || e.code === 'KeyI') showInfo(false); return; }
+  if (mode === 'pc') { if (e.code === 'Escape') { exitPC(); return; } if (e.target === pcKeys && e.key.length === 1) return; if (pc.key(e) || ['Backspace', 'Tab', ' ', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.key)) e.preventDefault(); return; }
+  if (mode === 'build') { if (e.target && e.target.tagName === 'SELECT') return; if (editor.key(e)) { e.preventDefault(); return; } if (e.code === 'KeyB' || e.code === 'Escape') { exitBuild(); return; } keys[e.code] = true; return; }
+  if (e.code === 'KeyB' && started) { enterBuild(); return; }
   keys[e.code] = true; if (e.code === 'KeyE') tryInteract(); if (e.code === 'KeyM') setSound(!soundOn); if (e.code === 'KeyQ') setShadows(!shadowsOn); if (e.code === 'KeyI') showInfo(true);
   if (e.code === 'KeyO' && gtao) { gtao.enabled = !gtao.enabled; toast('Ambient occlusion ' + (gtao.enabled ? 'on' : 'off'), 1200); } });
 addEventListener('keyup', e => { keys[e.code] = false; });
-renderer.domElement.addEventListener('mousedown', e => { if (locked && e.button === 0) tryInteract(); else if (!locked && started && !isMobile && e.button === 0 && overlay.style.display === 'none' && !infoOpen()) renderer.domElement.requestPointerLock?.(); });
-function fitView() { const w = innerWidth, h = innerHeight; camera.aspect = w / h; camera.fov = camera.aspect >= 1 ? 70 : Math.min(98, THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(78) / 2) / camera.aspect))); camera.updateProjectionMatrix(); renderer.setSize(w, h); if (composer) { composer.setSize(w, h); gtao.setSize(w, h); } }
+renderer.domElement.addEventListener('mousedown', e => { if (mode !== 'walk') return; if (locked && e.button === 0) tryInteract(); else if (!locked && started && !isMobile && e.button === 0 && overlay.style.display === 'none' && !infoOpen()) renderer.domElement.requestPointerLock?.(); });
+function fitView() { const w = innerWidth, h = innerHeight; camera.aspect = w / h; walkFov = camera.aspect >= 1 ? 70 : Math.min(98, THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(78) / 2) / camera.aspect))); if (mode === 'walk') camera.fov = walkFov; else if (mode === 'pc' && pcCtx) camera.fov = pcFov(); camera.updateProjectionMatrix(); renderer.setSize(w, h); if (composer) { composer.setSize(w, h); gtao.setSize(w, h); } }
 addEventListener('resize', fitView); addEventListener('orientationchange', () => setTimeout(fitView, 250)); fitView(); if (window.visualViewport) visualViewport.addEventListener('resize', fitView);
 const ray = new THREE.Raycaster(); ray.far = 4.2; let hoverId = null; const helper = new THREE.BoxHelper(undefined, 0xbfe9cc); helper.visible = false; helper.material.transparent = true; helper.material.opacity = .55; scene.add(helper);
 function idAt(origin, dir) { ray.set(origin, dir); for (const x of ray.intersectObjects(pickables, false)) { if (x.object.userData.thing) return x.object.userData.thing; } return null; }
@@ -168,7 +216,7 @@ function tryInteract(id = hoverId, source = 'user') { if (id) api.interact(id, s
 const ndc = new THREE.Vector2(); let tapId = null, tapUntil = 0, tapX = 0, tapY = 0;
 function tapAt(cx, cy) { ndc.set(cx / innerWidth * 2 - 1, -(cy / innerHeight) * 2 + 1); ray.setFromCamera(ndc, camera); const f = ray.far; ray.far = 6; let id = null; for (const x of ray.intersectObjects(pickables, false)) { id = x.object.userData.thing; if (id) break; } ray.far = f; if (!id) return; tapId = id; tapX = cx; tapY = cy; tapUntil = performance.now() + 2400; api.interact(id, 'touch'); }
 const tmpV = new THREE.Vector3(), tmpD = new THREE.Vector3();
-function updateHover() { if (infoOpen()) { helper.visible = false; labelEl.style.display = 'none'; return; }
+function updateHover() { if (infoOpen() || mode !== 'walk') { helper.visible = false; labelEl.style.display = 'none'; return; }
   camera.getWorldPosition(tmpV); camera.getWorldDirection(tmpD); const centerId = idAt(tmpV, tmpD); const tapped = isMobile && tapId && performance.now() < tapUntil; const id = tapped ? tapId : centerId;
   if (id !== hoverId) { hoverId = id; emit('hover', { id }); } if (isMobile) bUse.classList.toggle('ready', !!centerId);
   if (id) { const t = things[id]; helper.setFromObject(t.node); helper.visible = true; labelEl.style.display = 'block'; labelEl.textContent = `${t.verb()} · ${t.label}` + (isMobile ? '' : '  [E]');
@@ -185,11 +233,11 @@ if (isMobile) {
   btn(bUse, () => { audio(); tryInteract(hoverId, 'touch'); }); btn(bSound, () => setSound(!soundOn)); btn(bInfo, () => showInfo(true));
   btn(bHelp, () => { overlay.style.display = 'flex'; document.documentElement.classList.remove('playing'); });
   const inUI = t => t.target && t.target.closest && (t.target.closest('#overlay') || t.target.closest('.tbtn') || t.target.closest('#info'));
-  document.addEventListener('touchstart', e => { if (overlay.style.display !== 'none' || infoOpen()) return;
+  document.addEventListener('touchstart', e => { if (overlay.style.display !== 'none' || infoOpen() || mode === 'pc' || (mode === 'build' && editorCapture)) return;
     for (const t of e.changedTouches) { if (inUI(t)) continue; e.preventDefault();
       if (joy.id === null && t.clientX < innerWidth * .46) { Object.assign(joy, { id: t.identifier, cx: t.clientX, cy: t.clientY, x: 0, y: 0, t0: e.timeStamp, moved: 0 }); placeJoy(joy.cx, joy.cy); joyEl.style.opacity = 1; }
       else if (look.id === null) Object.assign(look, { id: t.identifier, lx: t.clientX, sx: t.clientX, ly: t.clientY, sy: t.clientY, t0: e.timeStamp, moved: 0 }); } }, { passive: false });
-  document.addEventListener('touchmove', e => { if (overlay.style.display !== 'none' || infoOpen()) return; e.preventDefault();
+  document.addEventListener('touchmove', e => { if (overlay.style.display !== 'none' || infoOpen() || mode === 'pc') return; e.preventDefault(); if (mode === 'build' && editorCapture) return;
     for (const t of e.changedTouches) {
       if (t.identifier === joy.id) { let dx = t.clientX - joy.cx, dy = t.clientY - joy.cy; const l = Math.hypot(dx, dy); joy.moved = Math.max(joy.moved, l); if (l > JOY_R) { dx *= JOY_R / l; dy *= JOY_R / l; } joy.x = dx / JOY_R; joy.y = dy / JOY_R; joyKnob.style.transform = `translate(${dx}px,${dy}px)`; }
       else if (t.identifier === look.id) { const dx = t.clientX - look.lx, dy = t.clientY - look.ly; look.lx = t.clientX; look.ly = t.clientY; look.moved = Math.max(look.moved, Math.hypot(t.clientX - look.sx, t.clientY - look.sy)); yaw -= dx * .0052; pitch = Math.max(-1.35, Math.min(1.35, pitch - dy * .0046)); applyLook(); } } }, { passive: false });
@@ -204,7 +252,7 @@ if (isMobile) {
 const clock = new THREE.Clock(), fwd = new THREE.Vector3(), right = new THREE.Vector3(); let lastPose = 0, slowFrames = 0;
 renderer.setAnimationLoop(() => {
   const dt = Math.min(Q.has('capture') ? 1 : .05, clock.getDelta()), t = clock.elapsedTime;
-  if (!infoOpen()) { const sp = (keys.ShiftLeft || keys.ShiftRight ? 3.2 : isMobile ? 1.9 : 1.7) * dt; let mx = 0, mz = 0;
+  if (!infoOpen() && mode !== 'pc') { const sp = (keys.ShiftLeft || keys.ShiftRight ? 3.2 : isMobile ? 1.9 : 1.7) * dt; let mx = 0, mz = 0;
     if (keys.KeyW || keys.ArrowUp) mz -= 1; if (keys.KeyS || keys.ArrowDown) mz += 1; if (keys.KeyA || keys.ArrowLeft) mx -= 1; if (keys.KeyD || keys.ArrowRight) mx += 1;
     if (isMobile && joy.id !== null) { mx += joy.x; mz += joy.y; }
     if (mx || mz) { const l = Math.max(1, Math.hypot(mx, mz)); fwd.set(-Math.sin(yaw), 0, -Math.cos(yaw)); right.set(Math.cos(yaw), 0, -Math.sin(yaw));
@@ -214,6 +262,11 @@ renderer.setAnimationLoop(() => {
   let moving = false; for (const a of anims) if (a(dt)) moving = true;
   if (moving && shadowsOn) renderer.shadowMap.needsUpdate = true;
   windUpdate(t); updateHover();
+  // stepping indoors: less sky light, eyes adjust (exposure up), lamps matter more
+  { const inside = inHouse(rig.position.x, rig.position.z) || editor.inRoom(rig.position.x, rig.position.z) ? 1 : 0; indoor += (inside - indoor) * Math.min(1, dt * 2.5);
+    hemi.intensity = 1.05 - .62 * indoor; renderer.toneMappingExposure = EXPO + .3 * indoor; scene.environmentIntensity = .5 - .25 * indoor; }
+  if (mode === 'pc' && pcCtx) pcTween(dt);
+  pc.update(dt, mode === 'pc' && pcCtx && pcCtx.t >= 1);
   if (composer && (!gtao || gtao.enabled)) composer.render(dt); else renderer.render(scene, camera);
   // phones: if it's struggling, lower the resolution a step (once)
   if (isMobile && !Q.has('pr')) { slowFrames = dt > .045 ? slowFrames + 1 : Math.max(0, slowFrames - 1); if (slowFrames > 90 && PR > 1) { PR = Math.max(1, PR - .25); renderer.setPixelRatio(PR); slowFrames = 0; } }
