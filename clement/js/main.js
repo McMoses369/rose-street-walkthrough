@@ -258,14 +258,14 @@ renderer.setAnimationLoop(() => {
     if (mx || mz) { const l = Math.max(1, Math.hypot(mx, mz)); fwd.set(-Math.sin(yaw), 0, -Math.cos(yaw)); right.set(Math.cos(yaw), 0, -Math.sin(yaw));
       const p = { x: rig.position.x + (fwd.x * -mz + right.x * mx) / l * sp, z: rig.position.z + (fwd.z * -mz + right.z * mx) / l * sp }; collide(p); rig.position.x = p.x; rig.position.z = p.z;
       if (t - lastPose > .5) { lastPose = t; emit('move', api.pose()); } } }
-  eyeY += (EYE + groundAt(rig.position.x, rig.position.z) - eyeY) * Math.min(1, dt * 9); camera.position.y = eyeY + ((keys.KeyW || joy.id !== null) ? Math.sin(t * 9) * .01 : 0);
+  if (mode !== 'pc') eyeY += (EYE + groundAt(rig.position.x, rig.position.z) - eyeY) * Math.min(1, dt * 9); camera.position.y = eyeY + (mode !== 'pc' && (keys.KeyW || joy.id !== null) ? Math.sin(t * 9) * .01 : 0);
   let moving = false; for (const a of anims) if (a(dt)) moving = true;
   if (moving && shadowsOn) renderer.shadowMap.needsUpdate = true;
   windUpdate(t); updateHover();
   // stepping indoors: less sky light, eyes adjust (exposure up), lamps matter more
   { const inside = inHouse(rig.position.x, rig.position.z) || editor.inRoom(rig.position.x, rig.position.z) ? 1 : 0; indoor += (inside - indoor) * Math.min(1, dt * 2.5);
     hemi.intensity = 1.05 - .62 * indoor; renderer.toneMappingExposure = EXPO + .3 * indoor; scene.environmentIntensity = .5 - .25 * indoor; }
-  if (mode === 'pc' && pcCtx) pcTween(dt);
+  if (mode === 'pc' && pcCtx) { pcTween(dt); camera.position.y = eyeY; }
   pc.update(dt, mode === 'pc' && pcCtx && pcCtx.t >= 1);
   if (composer && (!gtao || gtao.enabled)) composer.render(dt); else renderer.render(scene, camera);
   // phones: if it's struggling, lower the resolution a step (once)
