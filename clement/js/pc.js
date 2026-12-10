@@ -15,17 +15,28 @@ function paintWallpaper() {
   const sun = g.createRadialGradient(W * .68, horizon * .82, 4, W * .68, horizon * .82, 260); sun.addColorStop(0, 'rgba(255,250,225,1)'); sun.addColorStop(.08, 'rgba(255,236,190,.9)'); sun.addColorStop(1, 'rgba(255,220,160,0)'); g.fillStyle = sun; g.fillRect(0, 0, W, horizon);
   // soft clouds
   for (let i = 0; i < 18; i++) { const x = Math.random() * W, y = 40 + Math.random() * horizon * .5, r = 30 + Math.random() * 70; const cg = g.createRadialGradient(x, y, 2, x, y, r); cg.addColorStop(0, 'rgba(255,240,225,.35)'); cg.addColorStop(1, 'rgba(255,240,225,0)'); g.fillStyle = cg; g.beginPath(); g.ellipse(x, y, r * 2.2, r * .5, 0, 0, 7); g.fill(); }
-  // mountain ranges, far to near; ridge lines from summed sines + noise, snow above a line
-  const ridge = (base, amp, seed, rough) => { const pts = []; for (let x = 0; x <= W; x += 4) { let y = 0, a = amp, f = .004; for (let o = 0; o < 6; o++) { y += Math.abs(Math.sin(x * f + seed * (o + 1) * 1.7)) * a; a *= rough; f *= 2.1; } pts.push([x, base - y]); } return pts; };
-  const ranges = [{ base: horizon + 6, amp: 150, seed: 1.3, rough: .48, col: ['#9fb1cf', '#c6d1e3'], snow: .85, haze: .55 },
-    { base: horizon + 10, amp: 190, seed: 2.9, rough: .5, col: ['#6f86ab', '#93a7c7'], snow: .72, haze: .3 },
-    { base: horizon + 14, amp: 120, seed: 4.1, rough: .52, col: ['#3e5677', '#56708f'], snow: .6, haze: .1 }];
-  for (const r of ranges) { const pts = ridge(r.base, r.amp, r.seed, r.rough); const top = Math.min(...pts.map(p => p[1]));
-    const gr = g.createLinearGradient(0, top, 0, r.base); gr.addColorStop(0, r.col[1]); gr.addColorStop(1, r.col[0]); g.fillStyle = gr; g.beginPath(); g.moveTo(0, r.base); pts.forEach(p => g.lineTo(p[0], p[1])); g.lineTo(W, r.base); g.closePath(); g.fill();
-    // snow caps with a lit side
-    g.save(); g.beginPath(); g.moveTo(0, r.base); pts.forEach(p => g.lineTo(p[0], p[1])); g.lineTo(W, r.base); g.closePath(); g.clip(); const snowY = top + (r.base - top) * (1 - r.snow) * .9;
-    for (let i = 1; i < pts.length - 1; i++) { const [x, y] = pts[i]; if (y > snowY + 30) continue; const slope = pts[i + 1][1] - pts[i - 1][1]; g.fillStyle = slope > 0 ? 'rgba(255,250,244,.92)' : 'rgba(200,214,236,.85)'; g.fillRect(x - 2, y, 5, Math.max(4, (snowY + 30 - y) * (.6 + Math.random() * .4))); }
-    g.fillStyle = `rgba(240,226,206,${r.haze})`; g.fillRect(0, r.base - 40, W, 40); g.restore(); }
+  // mountain ranges, far to near. Ridges by 1D midpoint displacement (seeded), so they read as real peaks.
+  let sd = 7; const rand = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
+  const ridge = (base, amp, seed, rough, peaks) => { sd = seed; const n = 257, h = new Float32Array(n); h[0] = rand() * .4; h[n - 1] = rand() * .4;
+    for (let step = n - 1, a = 1; step > 1; step >>= 1, a *= rough) for (let i = step >> 1; i < n; i += step) h[i] = (h[i - (step >> 1)] + h[i + (step >> 1)]) / 2 + (rand() - .4) * a;
+    for (const [px, pw, ph] of peaks) for (let i = 0; i < n; i++) h[i] += ph * Math.max(0, 1 - Math.abs(i / (n - 1) - px) / pw);
+    let mn = Infinity, mx = -Infinity; for (const v of h) { mn = Math.min(mn, v); mx = Math.max(mx, v); }
+    const pts = []; for (let x = 0; x <= W; x += 2) { const f = x / W * (n - 1), i = Math.min(n - 2, f | 0), t = f - i; pts.push([x, base - ((h[i] * (1 - t) + h[i + 1] * t) - mn) / (mx - mn) * amp]); } return pts; };
+  const ranges = [{ base: horizon + 6, amp: 210, seed: 11, rough: .56, peaks: [[.3, .18, .5], [.62, .14, .35]], col: ['#a7b6d2', '#c9d3e6'], snow: .55, haze: .5 },
+    { base: horizon + 10, amp: 170, seed: 23, rough: .55, peaks: [[.12, .16, .45], [.78, .2, .6]], col: ['#6c83a8', '#8ea3c4'], snow: .4, haze: .28 },
+    { base: horizon + 14, amp: 95, seed: 37, rough: .6, peaks: [[.45, .25, .3]], col: ['#3b5273', '#516a8a'], snow: .18, haze: .08 }];
+  for (const r of ranges) { const pts = ridge(r.base, r.amp, r.seed, r.rough, r.peaks); const top = Math.min(...pts.map(p => p[1]));
+    const shape = () => { g.beginPath(); g.moveTo(0, r.base); pts.forEach(p => g.lineTo(p[0], p[1])); g.lineTo(W, r.base); g.closePath(); };
+    const gr = g.createLinearGradient(0, top, 0, r.base); gr.addColorStop(0, r.col[1]); gr.addColorStop(1, r.col[0]); g.fillStyle = gr; shape(); g.fill();
+    g.save(); shape(); g.clip();
+    // snow: one smooth sheet hanging from the ridge above the snow line, ragged lower edge
+    const snowY = top + (r.base - top) * r.snow; sd = r.seed * 3; let jag = 0; const dep = pts.map(([, y]) => { jag += (rand() - .5) * 4; jag *= .93; return y < snowY ? Math.max(0, (snowY - y) * .6 + 4 + jag * 3) : 0; });
+    for (let pass = 0; pass < 3; pass++) for (let i = 1; i < dep.length - 1; i++) dep[i] = (dep[i - 1] + dep[i] * 2 + dep[i + 1]) / 4;
+    g.fillStyle = 'rgba(246,244,240,.96)'; g.beginPath(); pts.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); for (let i = pts.length - 1; i >= 0; i--) g.lineTo(pts[i][0], pts[i][1] + dep[i]); g.closePath(); g.fill();
+    // light from the right (the sun): faces sloping toward it warm and bright, the others cool and shadowed
+    for (let i = 6; i < pts.length - 6; i++) { const [x, y] = pts[i], sl = (pts[i + 6][1] - pts[i - 6][1]) / 24; const k = Math.max(-1, Math.min(1, sl * 1.5));
+      g.fillStyle = k < 0 ? `rgba(255,232,200,${-k * .14})` : `rgba(40,56,100,${k * .26})`; g.fillRect(x, y, 2, (r.base - y)); }
+    g.fillStyle = `rgba(240,226,206,${r.haze})`; const hz = g.createLinearGradient(0, r.base - 60, 0, r.base); hz.addColorStop(0, 'rgba(240,226,206,0)'); hz.addColorStop(1, `rgba(240,226,206,${r.haze})`); g.fillStyle = hz; g.fillRect(0, r.base - 60, W, 60); g.restore(); }
   // pine forest silhouette along the shore
   for (let x = -10; x < W + 10; x += 6 + Math.random() * 7) { const h = 22 + Math.random() * 46, y = horizon + 18; g.fillStyle = Math.random() < .5 ? '#1f3326' : '#243b2c'; g.beginPath(); g.moveTo(x, y - h); g.lineTo(x - h * .22, y); g.lineTo(x + h * .22, y); g.closePath(); g.fill(); }
   g.fillStyle = '#1b2c22'; g.fillRect(0, horizon + 16, W, 6);
@@ -62,8 +73,8 @@ function icon(g, kind, x, y, s = 32) { g.save(); g.translate(x, y); g.scale(s / 
 
 // ------------------------------------------------------------ the offline "internet" (all made up, all local)
 const SITES = {
-  'home.starfield': { title: 'Starfield Portal', bg: '#ffffff', blocks: [
-    { t: 'banner', text: 'STARFIELD', sub: 'your home on the information superhighway', c0: '#14287a', c1: '#5a7bd8' },
+  'home.bayoulink': { title: 'BayouLink Portal', bg: '#ffffff', blocks: [
+    { t: 'banner', text: 'BAYOULINK', sub: 'your home on the information superhighway', c0: '#14287a', c1: '#5a7bd8' },
     { t: 'search' },
     { t: 'h2', text: 'Today on the Web' },
     { t: 'links', items: [['Grandpa\'s Family Homepage', 'clements.family'], ['Lake Charles Fishin\' Hole', 'fishinhole.net'], ['Grandma\'s Recipe Box', 'recipebox.org'], ['The Arcade Zone (play Snake!)', 'arcade.zone'], ['Gulf Coast Weather Desk', 'weather.gulf'], ['N.O.V.A. 369, coming soon', 'nova369.ai']] },
@@ -109,7 +120,7 @@ const SITES = {
     { t: 'p', text: 'PROTECT. BUILD. CREATE.', color: '#b388ff' },
     { t: 'p', text: 'Under construction. This page will connect to the real command centre one day.', color: '#e8dcff' }] },
 };
-const HOME = 'home.starfield';
+const HOME = 'home.bayoulink';
 
 // ------------------------------------------------------------ PC
 export function createPC({ sfx = {}, onExit = () => {} } = {}) {
@@ -121,7 +132,7 @@ export function createPC({ sfx = {}, onExit = () => {} } = {}) {
 
   // ---------- apps
   const APPS = {
-    browser: { title: 'Starfield Navigator', icon: 'browser', w: 760, h: 560, make: () => browserApp() },
+    browser: { title: 'BayouLink Navigator', icon: 'browser', w: 760, h: 560, make: () => browserApp() },
     notepad: { title: 'Notepad', icon: 'notepad', w: 560, h: 420, make: () => notepadApp() },
     paint: { title: 'Paint', icon: 'paint', w: 640, h: 500, make: () => paintApp() },
     mines: { title: 'Mines', icon: 'mines', w: 9 * 26 + 28, h: 9 * 26 + 118, make: () => minesApp() },
@@ -186,7 +197,7 @@ export function createPC({ sfx = {}, onExit = () => {} } = {}) {
       sn.body.unshift(h); if (h[0] === sn.food[0] && h[1] === sn.food[1]) { sn.score++; click(); do { sn.food = [Math.random() * sn.n | 0, Math.random() * sn.n | 0]; } while (sn.body.some(p => p[0] === sn.food[0] && p[1] === sn.food[1])); } else sn.body.pop(); }
     const bar = { back: [6, 4, 56, 26], fwd: [64, 4, 70, 26], home: [136, 4, 56, 26], reload: [194, 4, 64, 26] };
     return {
-      get title() { const s = SITES[B.url]; return (s ? s.title : 'Cannot find server') + ' - Starfield Navigator'; },
+      get title() { const s = SITES[B.url]; return (s ? s.title : 'Cannot find server') + ' - BayouLink Navigator'; },
       animated: () => { const s = SITES[B.url]; return !!(s && s.blocks.some(b => ['marquee', 'blink', 'snake', 'counter'].includes(b.t))) || B.addrFocus || !!B.gbFocus || B.searchFocus; },
       text: () => B.addrFocus || !!B.gbFocus || B.searchFocus,
       update(dt) { const sn = B.snake; if (sn && sn.on && sn.alive) { sn.t += dt; while (sn.t > .11) { sn.t -= .11; stepSnake(sn); } } },
