@@ -162,6 +162,7 @@
       <button data-d="0" style="grid-column:2">0</button>
     </div>
     <div class="extras"><button data-a="full" id="fullBtn">⛶ Full screen</button><button data-a="alt" id="altBtn" disabled>Free ↗</button></div>
+    <div class="extras"><button data-a="sound">Enable TV sound</button><button data-a="picture" id="pictureBtn" aria-pressed="true">Picture: Fill</button></div>
     <div class="cast">📺 Big screen: press ⛶ Full screen. On iPhone the YouTube player has its own AirPlay button (in its controls) to send the show to an Apple TV or smart TV. Pluto TV can be cast from its own app.</div>
     <div class="hint" id="hint">Tap the buttons. On a computer: 0–9 channel · [ ] channel up/down · − = volume · G guide · P power</div>
   </aside>
@@ -177,7 +178,8 @@
 </div>
 <input type="file" id="filePick" accept="video/*,.mp4,.m4v,.mov,.webm,.ogv" multiple hidden>
 
-<script>
+<script type="module">
+import {fitMedia} from "../js/tv-picture.mjs";
 (() => {
   const $ = id => document.getElementById(id);
   const BUILTIN = [{ num: 2, name: 'Color Bars', sources: [{ type: 'builtin', pattern: 'bars' }] }];
@@ -228,6 +230,7 @@
     if (s && s.type === 'youtube') { const o = c.official || ''; el.innerHTML = `Playing from the official YouTube channel: <b></b>` + (c.alt ? ` · <a target="_blank" rel="noopener"></a>` : ''); el.querySelector('b').textContent = o; if (c.alt) { const a = el.querySelector('a'); a.href = c.alt.url; a.textContent = `Free on ${c.alt.service} ↗`; } }
     else el.textContent = ''; }
   function ytPlay(s, c, t) {
+    updatePicture();
     const all = (s.ids || []).filter(Boolean); if (!all.length || !navigator.onLine) return sourceFailed('no YouTube ids');
     const k = Math.floor(Math.random() * all.length), ids = all.slice(k).concat(all.slice(0, k)), id = ids[0];
     const list = ids.length > 1 ? '&playlist=' + ids.slice(1).join(',') + '&loop=1' : '&playlist=' + id + '&loop=1';
@@ -235,7 +238,7 @@
     patMode = 'yt'; pat.hidden = true; ytf.hidden = false;
     ytf.onload = () => { try { ytf.contentWindow.postMessage(JSON.stringify({ event: 'listening', id: 1 }), '*'); } catch (e) {} };
     ytf.src = `https://www.youtube-nocookie.com/embed/${id}?autoplay=1&enablejsapi=1&playsinline=1&rel=0&modestbranding=1&origin=${encodeURIComponent(location.origin)}${list}`;
-    $('loading').style.display = 'block'; credit();
+    updatePicture(); $('loading').style.display = 'block'; credit();
     me.failT = setTimeout(() => { if (yt === me && t === token && !me.ready) sourceFailed('YouTube timeout'); }, 20000);
     me.kick = () => { me.kickT = setTimeout(() => { if (yt !== me || me.state === 1) return; ytCmd('mute'); ytCmd('playVideo'); setTimeout(() => { if (yt !== me) return; msg(me.state === 1 ? 'Started muted — press VOL + for sound' : 'Tap the picture to start the show', 6); }, 2500); }, 3500); };
   }
@@ -264,6 +267,19 @@
   function clearPicture() { try { vid.pause(); } catch (e) {} ytStop(); vid.hidden = true; $('card').classList.remove('on'); $('loading').style.display = 'none'; msg(''); }
   function applyVolume() { vid.volume = (muted ? 0 : vol / 100); vid.muted = muted || vol === 0; if (yt) { ytCmd('setVolume', [muted ? 0 : vol]); ytCmd(muted || vol === 0 ? 'mute' : 'unMute'); } }
 
+  let fillPicture=ls.get('pictureFill',true);
+  function updatePicture(){fitMedia($('screen'),fillPicture);$('pictureBtn').textContent=fillPicture?'Picture: Fill':'Picture: Fit';$('pictureBtn').setAttribute('aria-pressed',String(fillPicture));}
+  new ResizeObserver(updatePicture).observe($('screen'));
+  function enableTVSound(){
+    if(!on)return msg('Turn on the TV first, then enable sound');
+    const s=ch().sources[srcIdx];if(s?.type==='link')return msg('This station opens separately. Use its own sound control.');
+    try{if(navigator.audioSession)navigator.audioSession.type='playback';}catch{}
+    muted=false;if(vol===0)vol=60;applyVolume();
+    if(yt){ytCmd('unMute');ytCmd('playVideo');}
+    else if(!vid.hidden&&vid.getAttribute('src'))vid.play().catch(()=>msg('Tap the video player to allow audio',5));
+    lcd();
+  }
+  updatePicture();
   // ---------- sources
   const myFiles = []; let mineIdx = 0, mineUrl = null;
   function showCardLink(s, c) {
@@ -278,7 +294,7 @@
     $('cardGo').hidden = true; $('cardPick').hidden = false; $('card').classList.add('on'); patMode = 'card';
   }
   function playVideo(url, title, opts = {}) {
-    const t = token; vid.hidden = false; patMode = 'video'; vid.src = url; applyVolume();
+    const t = token; vid.hidden = false; updatePicture(); patMode = 'video'; vid.src = url; applyVolume();
     vid.onloadedmetadata = () => { if (opts.randomStart && vid.duration > 120) vid.currentTime = Math.random() * vid.duration * 0.6; };
     vid.onended = () => { if (t === token) nextItem(); };
     vid.onerror = () => { if (t === token) sourceFailed('video error'); };
@@ -333,6 +349,8 @@
   function action(a) {
     if (a === 'power') return power(!on);
     if (!on && a !== 'guide' && a !== 'alt') power(true);
+    if(a==='sound')return enableTVSound();
+    if(a==='picture'){fillPicture=!fillPicture;ls.set('pictureFill',fillPicture);updatePicture();return;}
     if (a === 'chup') tune(idx + 1, 'up'); else if (a === 'chdn') tune(idx - 1, 'down');
     else if (a === 'last') tune(lastIdx, 'last');
     else if (a === 'volup') { vol = Math.min(100, vol + 5); muted = false; applyVolume(); lcd(); }

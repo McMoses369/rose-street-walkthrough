@@ -3,6 +3,7 @@
 // Inputs (DVD, game consoles) plug in through tvApi.registerInput().
 import { el, toast, tap, store, ProjectedScreen, planeCorners } from './common.js';
 import { pickFiles } from './local-files.js';
+import { pictureRect, fitMedia } from './tv-picture.mjs';
 
 const BUILTIN = [   // always available, even offline or if channels.json fails to load
   { num: 2, name: 'Color Bars', sources: [{ type: 'builtin', pattern: 'bars' }] },
@@ -54,6 +55,19 @@ export default async function initTV(ctx) {
   const ch = () => chList[chIdx];
 
   // ---------------------------------------------------------------- audio helpers
+  let fillPicture = store.get('tv:pictureFill', true);
+  function updatePicture() { if(proj)fitMedia(proj.el,fillPicture); const b=P.querySelector('[data-a=picture]'); b.textContent=fillPicture?'Picture: Fill':'Picture: Fit'; b.setAttribute('aria-pressed',String(fillPicture)); }
+  if(proj)new ResizeObserver(()=>fitMedia(proj.el,fillPicture)).observe(proj.el);
+  function enableTVSound() {
+    if(!on){msgOn('Turn on the TV first, then enable sound',4);return;}
+    if(pic?.info?.siteAudio){siteMode(true);toast('Use the player’s own sound control inside the TV.');return;}
+    if(pic?.info?.link){toast('This station opens separately. Enable sound in its own player.');return;}
+    ctx.api.setSound(true); ctx.audio(); muted=false; if(vol===0)vol=45; applyVolume();
+    const v=pic&&(pic.kind==='video'?pic.video:pic.node?.tagName==='VIDEO'?pic.node:null);
+    if(v)v.play().catch(()=>msgOn('Tap the video player to allow audio',5));
+    if(pic?.info?.yt){ytCmd('unMute');ytCmd('playVideo');siteMode(true);}
+    updateRemote();
+  }
   const effVol = () => (muted || !ctx.soundOn) ? 0 : vol / 100;
   function startStatic(sec = 0.55) { if (!ctx.soundOn) return; stopStatic(); staticSnd = ctx.loopNoise(5000, 0.07 * (0.3 + vol / 100), false, 'highpass'); setTimeout(stopStatic, sec * 1000); }
   function stopStatic() { if (staticSnd) { staticSnd.stop(); staticSnd = null; } }
@@ -80,7 +94,7 @@ export default async function initTV(ctx) {
   function showDom(node, info = {}) {  // put an iframe/video exactly on the glass
     if (!proj) return null; proj.set(node); proj.show(true); proj.osd.textContent = '';
     pic = { kind: 'dom', node, info, stop() { if (node.tagName === 'VIDEO') { try { node.pause(); } catch (e) {} } node.remove(); } };
-    applyVolume(); return pic;
+    fitMedia(proj.el,fillPicture); applyVolume(); return pic;
   }
   function showCanvas(draw, info = {}) { pic = { kind: 'canvas', draw, info }; return pic; }
 
@@ -303,7 +317,7 @@ export default async function initTV(ctx) {
   function nextSource() { if (input !== 'tv') return; tuneToken++; sourceFailed('skipped by remote'); }
 
   // ---------------------------------------------------------------- render loop
-  let acc = 0, glowAcc = 0;
+  let acc = 0, glowAcc = 0, lastSoundOn = ctx.soundOn;
   anims.push({ update(dt) {
     if (!on) return true; t += dt; acc += dt; glowAcc += dt; if (tuning > 0) tuning -= dt;
     if (acc < 1 / 30) return true; acc = 0;
@@ -312,7 +326,7 @@ export default async function initTV(ctx) {
     else if (input !== 'tv' && inputs[input].draw) inputs[input].draw(c, W, H, t, api);
     else if (pic && pic.kind === 'canvas') pic.draw(c, W, H, t);
     else if (pic && pic.kind === 'video') { const v = pic.video; c.fillStyle = '#000'; c.fillRect(0, 0, W, H);
-      if (v.readyState >= 2 && v.videoWidth) { const a = v.videoWidth / v.videoHeight, h = Math.min(H, W / a), w = h * a; try { c.drawImage(v, (W - w) / 2, (H - h) / 2, w, h); } catch (e) {} }
+      if (v.readyState >= 2 && v.videoWidth) { const r = pictureRect(v.videoWidth,v.videoHeight,W,H,fillPicture); try { if(r)c.drawImage(v,r.x,r.y,r.w,r.h); } catch (e) {} }
       else { drawStatic(c, W, H); c.fillStyle = 'rgba(0,0,0,.5)'; c.fillRect(0, H * .42, W, H * .16); c.fillStyle = '#fff'; c.font = `${H * .06}px monospace`; c.fillText('Tuning in…', W * .36, H * .52); } }
     else if (pic && pic.kind === 'dom') { c.fillStyle = '#05070c'; c.fillRect(0, 0, W, H); c.fillStyle = '#8fb3ff'; c.font = `bold ${H * .07}px monospace`; c.fillText((ch() && ch().name || '').slice(0, 22), W * .06, H * .4);
       c.font = `${H * .05}px monospace`; c.fillStyle = '#ccc'; c.fillText(pic.info.site ? 'Website on the TV' : 'Playing', W * .06, H * .52); c.fillText('Walk closer and face the TV to watch', W * .06, H * .62); }
@@ -331,6 +345,7 @@ export default async function initTV(ctx) {
     if (glowAcc > 0.25) { glowAcc = 0; try { tcx.drawImage(cv, 0, 0, 4, 4); const d = tcx.getImageData(0, 0, 4, 4).data; let r = 0, g = 0, b = 0; for (let i = 0; i < d.length; i += 4) { r += d[i]; g += d[i + 1]; b += d[i + 2]; }
       const n = d.length / 4; glow.color.setRGB(r / n / 255 + .15, g / n / 255 + .15, b / n / 255 + .2); glow.intensity = 1.2 + 1.4 * (r + g + b) / (n * 765); } catch (e) { glow.intensity = 1.6; } }
     if (remote.held) syncSeek();
+    if(lastSoundOn!==ctx.soundOn){lastSoundOn=ctx.soundOn;applyVolume();}
     return true; } });
 
   // ---------------------------------------------------------------- the remote (3D object on the coffee table + on-screen panel)
@@ -355,6 +370,7 @@ export default async function initTV(ctx) {
    <input type="range" id="rsSeek" min="0" max="1000" value="0" aria-label="Seek">
    <div class="rs-row"><button data-a="site" style="flex:1">Use site ▸</button><button data-a="tab">↗ tab</button></div>
    <div class="rs-row"><button data-a="full" style="flex:1">⛶ Full screen</button><button data-a="alt" id="rsRAlt">Free on Pluto/Tubi ↗</button></div>
+   <div class="rs-row"><button data-a="sound">Enable TV sound</button><button data-a="picture" aria-pressed="true">Picture: Fill</button></div>
    <div class="rs-row"><button data-a="pick" style="flex:1">📁 My videos…</button></div>
    <div class="rs-note rs-cast">📺 Big screen: ⛶ Full screen fills the display. iPhone: the YouTube player has its own AirPlay button to send the show to an Apple TV or smart TV. Pluto TV can be cast from its own app.</div>
    <div class="rs-note" id="rsRHint"></div></div>
@@ -371,11 +387,12 @@ export default async function initTV(ctx) {
     else if (a === 'last') tune(lastIdx, 'last'); else if (a === 'enter') enterDigits(); else if (a === 'chup') { if (!on) power(true); tune(chIdx + 1, 'up'); } else if (a === 'chdn') { if (!on) power(true); tune(chIdx - 1, 'down'); }
     else if (a === 'volup') volume(5); else if (a === 'voldn') volume(-5); else if (a === 'mute') mute(); else if (a === 'next') nextSource();
     else if (a === 'site') siteMode(true); else if (a === 'tab') { const s = pic && pic.info && pic.info.site; const u = s ? s.url : (pic && pic.node && pic.node.src); if (u) window.open(u, '_blank', 'noopener'); else toast('Nothing to open in a tab on this channel'); }
-    else if (a === 'full') fullscreen(); else if (a === 'alt') openAlt(); else if (a === 'pick') pickMine(); else if (a === 'mini') P.classList.toggle('mini'); else if (a === 'down') holdRemote(false);
+    else if (a === 'sound') enableTVSound(); else if (a === 'picture') {fillPicture=!fillPicture;store.set('tv:pictureFill',fillPicture);updatePicture();} else if (a === 'full') fullscreen(); else if (a === 'alt') openAlt(); else if (a === 'pick') pickMine(); else if (a === 'mini') P.classList.toggle('mini'); else if (a === 'down') holdRemote(false);
   }
   function syncSeek() { const v = pic && (pic.kind === 'video' ? pic.video : (pic.node && pic.node.tagName === 'VIDEO' ? pic.node : null)) || (input !== 'tv' && inputs[input].media && inputs[input].media());
     if (v && v.duration && isFinite(v.duration)) { seek.disabled = false; if (document.activeElement !== seek) seek.value = Math.round(v.currentTime / v.duration * 1000); } else seek.disabled = true; }
   function updateRemote(quick) {
+    updatePicture();
     const c = ch(); const s = c && c.sources[srcIdx];
     lcd.innerHTML = !on ? 'TV OFF' : (digits ? `CH ${digits}-` : (input === 'tv' ? `CH ${String(c.num).padStart(2, '0')} ${c.name}` : inputs[input].label)) + `<br>${muted ? 'MUTE' : 'VOL ' + vol}${input === 'tv' && s ? ' · ' + (TYPE_LABEL[s.type] || s.type) : ''}`;
     const altB = P.querySelector('#rsRAlt'); if (altB) { const a = c && c.alt; altB.disabled = !a; altB.textContent = a ? `Free on ${a.service} ↗` : 'No free link'; }
