@@ -12,7 +12,9 @@ export default async function initAtmos(ctx, ext) {
 
   // ================================================================ lights + sky
   const sun = new THREE.DirectionalLight(0xfff1dc, 0); const sunTarget = new THREE.Object3D(); sunTarget.position.set(-3, 0, 5); scene.add(sunTarget); sun.target = sunTarget; scene.add(sun);
-  const shadows = !isMobile || ctx.Q.has('shadows');
+  let shadows = !isMobile || ctx.Q.has('shadows');
+  function setShadows(on, size = 2048) { shadows = on; sun.castShadow = on; if (sun.shadow.map && sun.shadow.mapSize.x !== size) { sun.shadow.map.dispose(); sun.shadow.map = null; } sun.shadow.mapSize.set(size, size); ctx.shadowRefresh(); }
+  { sun.shadow.mapSize.set(2048, 2048); const sc = sun.shadow.camera; sc.left = -34; sc.right = 34; sc.top = 30; sc.bottom = -30; sc.near = 1; sc.far = 160; sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.04; sun.shadow.radius = 2; }
   if (shadows) { sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); const sc = sun.shadow.camera; sc.left = -34; sc.right = 34; sc.top = 30; sc.bottom = -30; sc.near = 1; sc.far = 160; sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.04; sun.shadow.radius = 2; }
   const hemi = new THREE.HemisphereLight(0xbfd8ff, 0x6b7a4a, 0); scene.add(hemi);
   // the house's own night lights (kept exactly for night mode)
@@ -41,23 +43,55 @@ export default async function initAtmos(ctx, ext) {
     rain:   { label: 'Rain', sun: [dir(10, 70), 0xd5dbe4, 0.3], hemi: [0x9aa4b0, 0x3c4438, 0.62], sky: { turbidity: 20, rayleigh: 0.25, mieCoefficient: 0.05, mieDirectionalG: 0.6 }, gain: 0.32, fog: [0x8a929a, 14, 120], env: 0.45, lights: true, stars: false, rain: true },
     memory: { label: 'Memory', sun: [dir(-48, 24), 0xffc98a, 2.3], hemi: [0xffe0b8, 0x6a5a3a, 0.62], sky: { turbidity: 7, rayleigh: 1.9, mieCoefficient: 0.006, mieDirectionalG: 0.84 }, gain: 0.52, fog: [0xe6c7a2, 40, 230], env: 0.5, lights: false, stars: false },
   };
-  let mode = ctx.Q.get('time') || store.get('outside:time', 'day'); if (!PRESETS[mode] || mode === 'memory') mode = 'day';
+  // ---------------------------------------------------------------- the real sun path: any hour of a June day in north Louisiana
+  // (latitude ~32.5°, the solstice). Which way the front of the house faces is a setting (default east: provisional).
+  const LAT = THREE.MathUtils.degToRad(32.5), DEC = THREE.MathUtils.degToRad(23.44);
+  const lerp = (a, b, t) => a + (b - a) * t, sm = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+  const colAt = (stops, e) => { let i = 0; while (i < stops.length - 2 && e > stops[i + 1][0]) i++; const [e0, c0] = stops[i], [e1, c1] = stops[i + 1]; return new THREE.Color(c0).lerp(new THREE.Color(c1), sm(e0, e1, e)).getHex(); };
+  let facing = store.get('outside:facing', 90);   // compass direction the front of the house looks toward
+  function sunAt(h) {   // h = local solar hour → { d: direction to the sun, e: elevation in degrees }
+    const ha = THREE.MathUtils.degToRad((h - 12) * 15), se = Math.sin(LAT) * Math.sin(DEC) + Math.cos(LAT) * Math.cos(DEC) * Math.cos(ha), e = Math.asin(se);
+    let az = Math.acos(Math.max(-1, Math.min(1, (Math.sin(DEC) - Math.sin(e) * Math.sin(LAT)) / (Math.cos(e) * Math.cos(LAT))))); if (ha > 0) az = 2 * Math.PI - az;   // from north, clockwise
+    const r = az - THREE.MathUtils.degToRad(facing);   // the street side (+z) looks toward `facing`
+    return { d: new THREE.Vector3(-Math.sin(r) * Math.cos(e), Math.sin(e), Math.cos(r) * Math.cos(e)).normalize(), e: THREE.MathUtils.radToDeg(e) };
+  }
+  function presetAt(h, label) {
+    const { d, e } = sunAt(h);
+    if (e < -7) return { ...PRESETS.night, label: label || 'Night', hour: h };
+    const lo = 1 - sm(0, 25, e);   // 1 near the horizon, 0 high up
+    const dd = e < 1 ? new THREE.Vector3(d.x, Math.max(d.y, 0.02), d.z).normalize() : d;
+    return {
+      label: label || 'Clock', hour: h, elev: e,
+      sun: [dd, colAt([[-1, 0xff5a1e], [3, 0xff8a3c], [9, 0xffb878], [22, 0xffe4c4], [50, 0xfff3e4]], e), 2.1 * sm(-1, 5, e) + 0.75 * sm(5, 45, e)],
+      hemi: [colAt([[-7, 0x1b2444], [-1, 0x6a5a8a], [4, 0xffae86], [16, 0xc9d4e8], [40, 0xb6cdea]], e), colAt([[-7, 0x0e0c0a], [6, 0x4a3a2a], [30, 0x5e5a40]], e), 0.14 + 0.5 * sm(-8, 12, e)],
+      sky: { turbidity: lerp(3.4, 8.5, lo), rayleigh: lerp(1.8, 2.6, lo) * (e < 0 ? 1.2 : 1), mieCoefficient: lerp(0.0035, 0.007, lo), mieDirectionalG: lerp(0.8, 0.88, lo) },
+      skySun: d, gain: lerp(0.4, 0.56, lo) * (0.25 + 0.75 * sm(-7, 2, e)),
+      fog: [colAt([[-7, 0x0c1020], [-1, 0x5a5070], [3, 0xd99a74], [14, 0xd6d2cc], [35, 0xbccde0]], e), 40, 240 + 60 * sm(0, 30, e)],
+      env: 0.12 + 0.3 * sm(-6, 15, e), lights: e < 4, stars: e < -3,
+    };
+  }
+  const remakeSunrise = () => { PRESETS.sunrise = presetAt(5.7, 'Sunrise'); }; remakeSunrise();   // about 20 minutes after the sun comes up (it rises ~4:56 solar time here in June)
+  let hour = store.get('outside:hour', 7.5), live = store.get('outside:live', false);
+  const nowHour = () => { const d = new Date(); return d.getHours() + d.getMinutes() / 60; };
+  let mode = ctx.Q.get('time') || store.get('outside:time', 'day');
+  if (/^\d+(\.\d+)?$/.test(mode)) { hour = parseFloat(mode); mode = 'clock'; }
+  if ((!PRESETS[mode] && mode !== 'clock') || mode === 'memory') mode = 'day';
   let memory = false, cur = null, base = { sun: 0, hemi: 0 };
   function apply(name) {
-    const p = PRESETS[name]; cur = p;
+    const p = name === 'clock' ? presetAt(live ? nowHour() : hour) : PRESETS[name]; cur = p;
     if (p.sun) { const [d, c, i] = p.sun; sun.position.copy(sunTarget.position).addScaledVector(d, 80); sun.color.set(c); base.sun = i; } else base.sun = 0;
     if (p.hemi) { hemi.color.set(p.hemi[0]); hemi.groundColor.set(p.hemi[1]); base.hemi = p.hemi[2]; } else base.hemi = 0;
     const night = !p.sky; sky.visible = !night; stars.visible = !!p.stars;
     if (oldHemi) oldHemi.intensity = night ? oldHemiI : 0; if (oldMoon) oldMoon.intensity = night ? oldMoonI : 0;
     scene.background = night ? oldBg.clone() : null;
-    if (p.sky) { const u = sky.material.uniforms; for (const k in p.sky) u[k].value = p.sky[k]; u.sunPosition.value.copy(p.sun[0]); u.skyGain.value = p.gain; makeEnv({ ...p.sky, sunPosition: p.sun[0] }, p.env); }
+    if (p.sky) { const u = sky.material.uniforms; for (const k in p.sky) u[k].value = p.sky[k]; u.sunPosition.value.copy(p.skySun || p.sun[0]); u.skyGain.value = p.gain; makeEnv({ ...p.sky, sunPosition: p.skySun || p.sun[0] }, p.env); }
     else ext.mats.forEach(m => { m.envMapIntensity = p.env; });
     scene.fog = new THREE.Fog(p.fog[0], p.fog[1], p.fog[2]);
     const lightsOn = p.lights; if (ext.lights.porch.manual == null) ext.lights.porch.set(lightsOn); ext.lights.street.set(lightsOn);
     rain.visible = !!p.rain; ext.wetMats.forEach(m => { if (!m.userData.dry) m.userData.dry = { r: m.roughness, c: m.color.clone() }; m.roughness = p.rain ? 0.32 : m.userData.dry.r; m.color.copy(m.userData.dry.c).multiplyScalar(p.rain ? 0.72 : 1); });
     adapt(true); ctx.shadowRefresh(); audioMode(); syncPanel();
   }
-  function setMode(name, save = true) { if (!PRESETS[name] || name === 'memory') return; mode = name; if (save) store.set('outside:time', name); if (!memory) apply(name); else syncPanel(); ctx.emit('outside', { time: name }); }
+  function setMode(name, save = true) { if ((!PRESETS[name] && name !== 'clock') || name === 'memory') return; mode = name; if (save) store.set('outside:time', name); if (!memory) apply(name); else syncPanel(); ctx.emit('outside', { time: name }); }
 
   // ================================================================ rain (falls only outside, not under roofs)
   const RN = isMobile ? 1500 : 5000, rp = new Float32Array(RN * 6);
@@ -232,15 +266,26 @@ export default async function initAtmos(ctx, ext) {
   function syncPanel() {
     if (P.hidden) return; P.innerHTML = '';
     P.append(el('button', { class: 'rs-x' }, '✕'), el('h3', {}, '2207 Rose Street — outside'),
-      el('div', { class: 'rs-row' }, ...['day', 'sunset', 'night', 'rain'].map(m => el('button', { 'data-m': m, class: mode === m && !memory ? 'on' : '' }, PRESETS[m].label))),
+      el('div', { class: 'rs-row' }, ...['sunrise', 'day', 'sunset', 'night', 'rain'].map(m => el('button', { 'data-m': m, class: mode === m && !memory ? 'on' : '' }, PRESETS[m].label))),
+      el('div', { class: 'rs-row', style: 'align-items:center;gap:8px' }, el('span', {}, '🕒'), el('input', { type: 'range', min: 4.5, max: 21.5, step: 0.05, value: live ? nowHour() : hour, 'data-hour': 1, style: 'flex:1' }), el('b', { 'data-hl': 1, style: 'min-width:64px;text-align:right' }, fmtH(live ? nowHour() : hour))),
+      el('div', { class: 'rs-row', style: 'align-items:center;gap:4px' }, el('span', { style: 'font-size:12px;opacity:.85' }, 'Front faces'), ...[['N', 0], ['E', 90], ['S', 180], ['W', 270]].map(([n, a]) => el('button', { 'data-face': a, class: facing === a ? 'on' : '', style: 'padding:4px 9px' }, n))),
+      el('label', { class: 'rs-row', style: 'align-items:center;gap:6px;cursor:pointer' }, (() => { const c = el('input', { type: 'checkbox', 'data-live': 1 }); c.checked = live && mode === 'clock'; return c; })(), 'Match the real time of day'),
       el('div', { class: 'rs-row' }, el('button', { 'data-mem': 1, class: memory ? 'on' : '' }, memory ? '✦ Memory Mode on' : '✦ Memory Mode'), memory ? el('button', { 'data-add': 1 }, '＋ Leave a memory here') : null),
       el('div', { class: 'rs-row' }, el('button', { 'data-cam': 1 }, '📷 June 2014 — Rose Street'), el('button', { 'data-cine': 1 }, '▶ Walk up to the house')),
       el('div', { class: 'rs-row' }, el('button', { 'data-go': 'carport' }, 'Go to the carport'), el('button', { 'data-go': 'in' }, 'Back inside')),
+      el('div', { class: 'rs-row' }, el('button', { 'data-lapse': 1 }, lapse ? '■ Stop the time-lapse' : '🌅 Watch the sun come up'), el('button', { 'data-gfx': 1 }, '✨ Graphics: ' + (ext.gfx ? ext.gfx.label() : '…'))),
       el('div', { class: 'rs-row' }, el('button', { 'data-lay': 1 }, '📐 Layout editor')),
       el('div', { class: 'rs-note' }, isMobile ? 'Open the front door, then the screen door, to walk outside.' : 'O opens this panel. Open the front door, then the screen door, to walk outside.'));
     tap(P.querySelector('.rs-x'), () => panel(false));
     P.querySelectorAll('[data-m]').forEach(b => tap(b, () => { if (memory) setMemory(false); setMode(b.dataset.m); }));
+    P.querySelectorAll('[data-face]').forEach(b => tap(b, () => { facing = +b.dataset.face; store.set('outside:facing', facing); remakeSunrise(); if (!memory && (mode === 'clock' || mode === 'sunrise')) apply(mode); syncPanel(); }));
+    const hs = P.querySelector('[data-hour]'), hl = P.querySelector('[data-hl]'); let tq = 0;
+    hs.addEventListener('input', () => { hour = +hs.value; live = false; store.set('outside:live', false); store.set('outside:hour', hour); hl.textContent = fmtH(hour); if (memory) setMemory(false);
+      const now = performance.now(); if (now - tq > 120) { tq = now; mode = 'clock'; apply('clock'); } });
+    hs.addEventListener('change', () => { setMode('clock'); });
+    P.querySelector('[data-live]').addEventListener('change', e => { live = e.target.checked; store.set('outside:live', live); if (live) { if (memory) setMemory(false); setMode('clock'); } });
     tap(P.querySelector('[data-mem]'), () => setMemory(!memory)); const ad = P.querySelector('[data-add]'); if (ad) tap(ad, () => { panel(false); addMemoryForm(); });
+    tap(P.querySelector('[data-lapse]'), () => { sunriseLapse(); syncPanel(); }); tap(P.querySelector('[data-gfx]'), () => { if (ext.gfx) { ext.gfx.next(); syncPanel(); } });
     tap(P.querySelector('[data-lay]'), () => { panel(false); if (ext.openLayout) ext.openLayout(); else toast('The layout editor is still loading'); });
     tap(P.querySelector('[data-cam]'), () => { panel(false); june2014(); }); tap(P.querySelector('[data-cine]'), () => startCine());
     P.querySelectorAll('[data-go]').forEach(b => tap(b, () => { panel(false); if (seated) stand(); endPhotoView(); if (b.dataset.go === 'in') ctx.api.teleport(ctx.meta.spawn.x, ctx.meta.spawn.z, ctx.meta.spawn.yawDeg); else ctx.api.teleport(-4.6, 6.4, 180, -4); }));
@@ -248,16 +293,23 @@ export default async function initAtmos(ctx, ext) {
   hooks.keydown.push(e => { if (!P.hidden && e.code === 'Escape') { panel(false); return true; } return false; });
 
   // ================================================================ start
+  function fmtH(h) { const H2 = Math.floor(h), m = Math.round((h - H2) * 60) % 60, hh = ((H2 + 11) % 12) + 1; return hh + ':' + String(m).padStart(2, '0') + (H2 < 12 ? ' am' : ' pm'); }
+  setInterval(() => { if (live && mode === 'clock' && !memory) apply('clock'); }, 60000);   // real time: move the sun once a minute
   apply(mode);
   if (store.get('outside:memory', false) || ctx.Q.has('memory')) setMemory(true);
   if (ctx.Q.get('view') === 'june2014') setTimeout(june2014, 300);
   Object.assign(ctx.api, {
     outside: {
-      time: (m) => { if (m) setMode(m); return memory ? 'memory' : mode; }, memory: (on) => { if (on != null) setMemory(!!on); return memory; },
+      time: (m) => { if (typeof m === 'number') { hour = m; live = false; setMode('clock'); } else if (m) setMode(m); return memory ? 'memory' : mode === 'clock' ? hour : mode; },
+      sun: () => cur && cur.elev, memory: (on) => { if (on != null) setMemory(!!on); return memory; },
       camera: (name) => { if (name === 'june2014') june2014(); return !!photoView; }, approach: () => { startCine(); return true; }, stopApproach: () => stopCine(),
       sit: (n) => { const c = ext.chairs[(n || 1) - 1]; if (c) sit(c); return !!seated; }, stand: () => { stand(); return true; }, panel: (v) => { panel(v !== false); return !P.hidden; },
       inside: () => ext.inside(rig.position.x, rig.position.z), memories: () => markers.map(m => ({ title: m.title, x: m.x, z: m.z })),
     },
   });
-  return { apply, setMode, setMemory, june2014, startCine };
+  // a sunrise time-lapse: 4:40 → 8:00 in about 40 seconds
+  let lapse = null;
+  function sunriseLapse() { if (lapse) { clearInterval(lapse); lapse = null; return false; } if (memory) setMemory(false); hour = 4.65; live = false; mode = 'clock';
+    lapse = setInterval(() => { hour += 0.025; apply('clock'); if (hour >= 8) { clearInterval(lapse); lapse = null; store.set('outside:hour', hour); store.set('outside:time', 'clock'); } }, 300); return true; }
+  return { apply, setMode, setMemory, june2014, startCine, sun, sunTarget, hemi, sky, setShadows, sunriseLapse, get preset() { return cur; }, get shadows() { return shadows; }, get indoorK() { return k; } };
 }

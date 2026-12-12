@@ -12,6 +12,7 @@ const PARTS = [
   ['exterior', './exterior.js'],// Part 6: the outside of 2207 Rose Street (yard, carport, street, neighbors)
   ['rooms', './rooms.js'],      // Part 6b: closet, hallway, kitchen, bathroom, bedrooms (from the layout)
   ['layout', './layout-editor.js'],// Part 7: 📐 layout editor (shape the house on a grid; autosaves)
+  ['realism', './realism.js'],  // Part 8: ✨ window daylight, sunbeams, sun flare, eye adjustment, Ultra glow
 ];
 export default async function loadUpgrades(ctx) {
   if (!document.getElementById('rs-ui-css')) {

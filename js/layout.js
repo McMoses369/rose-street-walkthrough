@@ -17,42 +17,45 @@ export const FIXED = {
 };
 
 export const DEFAULT_LAYOUT = {
-  v: 2,
-  houseX0: -16.6,                                   // left end of the bedroom wing
+  v: 3,
+  // the owner's layout (sent from the editor), with wall gaps closed and every doorway on its shared wall
+  houseX0: -18.25,                                  // left end of the bedroom wing
   // the front wall, left to right. `out` = how far that part stands out past the walk-through rooms' wall
   front: [
-    { x0: -16.6, out: 0.9, name: 'Bedroom wing (grass side)' },
+    { x0: -18.25, out: 1.6, name: 'Bedroom wing (grass side)' },
     { x0: -5.38, out: 0, name: 'Porch: door + long window (sitting area)' },
     { x0: 0.08, out: 0, name: 'By the recliner' },
     { x0: 1.18, out: 0.3, name: 'Couch window to the driveway end' },
   ],
   // parts of the front wall that come into the room (the bump by the recliner)
   insideBumps: [{ x0: 0.08, x1: 0.84, depth: 0.3, name: 'Wall bump by the recliner' }],
-  wingWindows: [-13.6, -9.17],
-  carport: { x0: -5.36, x1: 5.1, depth: 5.33, cols: [-5.1, -0.4, 4.65] },
+  wingWindows: [-11.9, -9.17],
+  carport: { x0: -5.36, x1: 5.1, depth: 6.85, cols: [-5.1, -0.4, 4.65] },
   stoop: { x0: -5.1, x1: -3.6, d: 0.9 },
   sitting: { x: -2.28, z: 4.78 },
-  // the rooms behind the living room's three doors (built in 3D when buildRooms is on). Provisional: drag them to match.
+  // the rooms behind the living room's three doors (built in 3D when buildRooms is on).
   // Door 3 (nearest the front door) = closet, Door 2 = hallway, Door 1 (back, left of the china cabinet) = kitchen.
   buildRooms: true,
   rooms: [
-    { name: 'Closet', x0: -6.88, z0: 1.33, x1: -5.38, z1: 3.03 },
-    { name: 'Hallway', x0: -12.0, z0: -0.14, x1: -5.38, z1: 1.33 },
-    { name: 'Kitchen', x0: -10.2, z0: -3.72, x1: -5.38, z1: -0.14 },
-    { name: 'Bathroom', x0: -12.0, z0: -3.72, x1: -10.2, z1: -0.14 },
-    { name: 'Bedroom 1', x0: -12.0, z0: 1.33, x1: -6.88, z1: 4.62 },
-    { name: 'Bedroom 2', x0: -16.6, z0: 0.6, x1: -12.0, z1: 4.62 },
-    { name: 'Bedroom 3', x0: -16.6, z0: -3.72, x1: -12.0, z1: 0.6 },
+    { name: 'Closet', x0: -6.88, z0: 1.55, x1: -5.38, z1: 3.03 },
+    { name: 'Hallway', x0: -13.6, z0: 0.05, x1: -5.38, z1: 1.55 },
+    { name: 'Kitchen', x0: -10.2, z0: -3.72, x1: -5.38, z1: 0.05 },
+    { name: 'Bathroom', x0: -12.3, z0: -3.72, x1: -10.2, z1: 0.05 },
+    { name: 'Bedroom 1', x0: -12.0, z0: 1.55, x1: -6.88, z1: 5.32 },
+    { name: 'Bedroom 2', x0: -18.25, z0: 1.55, x1: -12.0, z1: 5.32 },
+    { name: 'Bedroom 3', x0: -18.25, z0: -3.72, x1: -13.6, z1: 1.55 },
   ],
   // doorways between rooms (the living room's own three doors are always there). A doorway opens the walls it sits on.
   doors: [
-    { x: -8.6, z: 1.33, w: 0.8 },     // hallway → bedroom 1
-    { x: -7.6, z: -0.14, w: 0.8 },    // hallway → kitchen
-    { x: -11.1, z: -0.14, w: 0.7 },   // hallway → bathroom
-    { x: -12.0, z: 0.97, w: 0.66 },   // hallway → bedroom 2
-    { x: -12.0, z: 0.23, w: 0.66 },   // hallway → bedroom 3
+    { x: -7.5, z: 1.55, w: 0.8 },     // hallway → bedroom 1
+    { x: -7.6, z: 0.05, w: 0.8 },     // hallway → kitchen
+    { x: -11.25, z: 0.05, w: 0.7 },   // hallway → bathroom
+    { x: -13.6, z: 0.65, w: 0.7 },    // hallway → bedroom 3
+    { x: -12.9, z: 1.55, w: 0.7 },    // hallway → bedroom 2
   ],
 };
+// the rough version of that layout as it came from the editor: a device that still has it saved gets the tidied one
+const OWNER_V2_ROOMS = '[{"name":"Closet","x0":-6.88,"x1":-5.38,"z0":1.33,"z1":3.03},{"name":"Hallway","x0":-13.45,"x1":-6.85,"z0":0.05,"z1":1.55}';
 // the living room's doors on its left wall (from the model) — the rooms behind them always get these openings
 export const FIXED_DOORS = [{ id: 'Door_1', x: -5.38, z: -2.52, w: 0.92 }, { id: 'Door_2', x: -5.38, z: 0.71, w: 0.92 }, { id: 'Door_3', x: -5.38, z: 2.18, w: 0.92 }];
 
@@ -62,9 +65,10 @@ export const clone = L => JSON.parse(JSON.stringify(L));
 
 // make any layout safe to build: numbers in range, segments sorted and covering the whole front, etc.
 export function sanitize(src) {
-  const D = DEFAULT_LAYOUT, L = clone(src && typeof src === 'object' ? src : D), out = { v: 2 };
+  const D = DEFAULT_LAYOUT, L = clone(src && typeof src === 'object' ? src : D), out = { v: 3 };
   // layouts from before the rooms were built in 3D: take the new room plan + doorways
   if (!(L.v >= 2)) { L.rooms = clone(D.rooms); L.doors = clone(D.doors); L.buildRooms = true; }
+  if (L.v === 2 && JSON.stringify(L.rooms || []).startsWith(OWNER_V2_ROOMS.slice(0, 120))) { L.rooms = clone(D.rooms); L.doors = clone(D.doors); }
   out.houseX0 = r2(num(L.houseX0, D.houseX0, -40, FIXED.interiorX0 - 1));
   let segs = (Array.isArray(L.front) && L.front.length ? L.front : D.front).map(s => ({ x0: r2(num(s.x0, out.houseX0, out.houseX0, FIXED.x1 - 0.3)), out: r2(num(s.out, 0, 0, FIXED.maxOut)), name: String(s.name || 'Wall').slice(0, 60) }));
   segs.sort((a, b) => a.x0 - b.x0); segs[0].x0 = out.houseX0;

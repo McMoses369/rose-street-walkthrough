@@ -63,13 +63,23 @@ Walk out the front door and you're under the carport. It's all one place, with n
 
 You'll hear birds, cicadas, wind, rain and the odd car. All of it is quieter when you're inside.
 
+### 🌅 Real sunlight and time of day
+- **Hour slider (4:30 am to 9:30 pm):** the sun follows its real path over north Louisiana in June. It rises low and orange, climbs high and white at noon, and sets red. Sky color, shadows, fog and the porch lights all follow it.
+- **Sunrise** button and **🌅 Watch the sun come up**, a time-lapse from first light to mid-morning.
+- **Match the real time of day:** uses your device's clock and updates every minute.
+- **Front faces N / E / S / W:** which way the front of the house faces. It's set to east for now as a best guess. Change it if you know, because it decides when sun comes through the long window.
+- **Inside:** daylight comes in through every window, with sun patches on the floor and soft beams of light in the morning and evening. Your eyes adjust when you walk from the bright yard into the house.
+- **✨ Graphics:** Phone (fast, no shadows), High (sharp sun shadows) or Ultra (bigger shadow maps and a soft glow on bright lights; best on a PC). Phones start on Phone and computers on High.
+
+Address options: `?time=7.5` (any hour), `?gfx=phone|high|ultra`.
+
 Address options: `?time=day|sunset|night|rain`, `?memory=1`, `?view=june2014`, `?noexterior`.
 
 **How it's laid out (from the family):** standing in the street, the carport covers the front of the rooms you can walk through. Under it, left to right: the front door with its screen door and a little two-tier step, then the long window behind the piano with the Cowboys signs and the chairs, then the window behind the two-seat couch at the far right. Left of the carport is the bedroom wing with the two window-unit windows, the hose and the bucket. The sage neighbor is on the left and the tan one, with the grill, is on the right.
 
 **What's best guess:** these are easy to change in `EXT` at the top of `js/exterior.js`: the back of the house and the side windows, the siding in the gables, the houses across the street and further down, and the tree positions.
 
-Settings are saved per device in the browser and never sent anywhere. Add `?off=tv,room` (any of tv, discs, consoles, retro-pc, pianos, room, exterior) to the address to switch a part off, or `?noupgrades` to get the original house.
+Settings are saved per device in the browser and never sent anywhere. Add `?off=tv,room` (any of tv, discs, consoles, retro-pc, pianos, room, exterior, rooms, layout, realism) to the address to switch a part off, or `?noupgrades` to get the original house.
 
 ## 📐 Layout editor
 

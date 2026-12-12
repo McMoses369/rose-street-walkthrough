@@ -25,7 +25,7 @@ export default function initRooms(ctx) {
   ctx.world.traverse(o => { if (!o.isMesh) return; const m = [].concat(o.material)[0];
     if (!wood && /WoodFloor/.test(o.name)) wood = m; if (!trim && /WhiteTrim/.test(o.name)) trim = m; if (!ceilM && /Ceiling/.test(o.name)) ceilM = m; });
   const tiled = (src, fallback) => { const m = src ? src.clone() : M(fallback); if (m.map) { m.map = m.map.clone(); m.map.wrapS = m.map.wrapT = THREE.RepeatWrapping; m.map.needsUpdate = true; } return m; };
-  const woodM = tiled(wood, { color: 0x9a6a3e }), trimM = trim || M({ color: 0xf2efe6, roughness: 0.5 }), ceilingM = ceilM || M({ color: 0xece8de, roughness: 1 });
+  const woodM = tiled(wood, { color: 0x9a6a3e }), trimM = trim || M({ color: 0xf2efe6, roughness: 0.5 }), ceilingM = M({ color: 0xf1ede5, roughness: 1 });   // flat white paint
   const canvasTex = (w, h, draw, rep = 1) => { const t = labelTexture(THREE, w, h, draw); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.userData.rep = rep; return t; };
   const carpetTex = canvasTex(128, 128, (x, w, h) => { x.fillStyle = '#8b8378'; x.fillRect(0, 0, w, h); for (let i = 0; i < 2600; i++) { const v = 110 + Math.random() * 60 | 0; x.fillStyle = `rgba(${v},${v - 6},${v - 14},.5)`; x.fillRect(Math.random() * w, Math.random() * h, 1.5, 1.5); } }, 0.6);
   const tileTex = canvasTex(128, 128, (x, w, h) => { x.fillStyle = '#d9d4c8'; x.fillRect(0, 0, w, h); x.fillStyle = '#b9b2a4'; x.fillRect(0, 0, w / 2, h / 2); x.fillRect(w / 2, h / 2, w / 2, h / 2); x.strokeStyle = 'rgba(80,70,60,.35)'; x.lineWidth = 2; x.strokeRect(0, 0, w, h); x.strokeRect(0, 0, w / 2, h / 2); }, 0.6);
@@ -38,7 +38,11 @@ export default function initRooms(ctx) {
 
   // ---------------------------------------------------------------- which part of each room box can be built
   const xMin = LAY.houseX0 + SHELL, xMax = FIXED.interiorX0, zMin = FIXED.back + SHELL;
-  const frontZ = () => FIXED.inner;   // the roof slopes down to ceiling height at the living room's front wall line, so rooms stop there (a wall part standing out just makes that wall thicker)
+  // Under the main roof the ceiling is 2.63 m up to about z 3.85. A wall part that stands out past the roof overhang has
+  // the roof carried out over it, so rooms there run to that wall and get a lower ceiling (a bulkhead) in the front strip.
+  const ZB = 3.85, EAVE_Z = FIXED.front + FIXED.eaveOv, EAVE_Y = 2.607;
+  const bandH = z => Math.min(H, EAVE_Y - 0.1 - Math.max(0, z - EAVE_Z) * 0.12 - 0.04);
+  const frontZ = (x0, x1) => { let z = 99; for (let x = x0; x <= x1 + 1e-6; x += 0.25) { const o = outAt(LAY, Math.min(x, x1)); z = Math.min(z, o > FIXED.eaveOv - 0.02 ? FIXED.front + o - SHELL : FIXED.inner); } return z; };
   const rooms = [];
   LAY.rooms.forEach((r, i) => {
     if ((r.x0 + r.x1) / 2 > xMax) return;                           // that's the living room side
@@ -63,7 +67,7 @@ export default function initRooms(ctx) {
     const out = [];
     for (const d of allDoors) {
       const along = e.axis === 'z' ? d.x : d.z, across = e.axis === 'z' ? d.z : d.x;
-      if (Math.abs(across - e.line) > 0.2 || along < e.lo + 0.1 || along > e.hi - 0.1) continue;
+      if (Math.abs(across - e.line) > 0.3 || along < e.lo + 0.1 || along > e.hi - 0.1) continue;
       const a = e.toU(along - d.w / 2), b = e.toU(along + d.w / 2);
       out.push([Math.max(0.06, Math.min(a, b)), Math.min(e.len - 0.06, Math.max(a, b))]);
     }
@@ -88,16 +92,28 @@ export default function initRooms(ctx) {
   const fixtureM = M({ color: 0xfff6e2, emissive: 0xfff0d0, emissiveIntensity: 1.2, roughness: 0.4 });
   const wallMats = new Map(); const wallMat = c => { if (!wallMats.has(c)) wallMats.set(c, M({ color: c, roughness: 0.92 })); return wallMats.get(c); };
 
+  const roomWins = [];
   for (const r of rooms) {
     const g = new THREE.Group(); g.name = 'Room_' + r.name.replace(/\W+/g, '_'); root.add(g); r.g = g;
     const w = r.x1 - r.x0, d = r.z1 - r.z0, cx = (r.x0 + r.x1) / 2, cz = (r.z0 + r.z1) / 2, wm = wallMat(r.paint);
     const fm = floorFor(r.kind); add(floorGeo(w, d, fm), fm, { x: cx, y: 0.002, z: cz, rx: -Math.PI / 2 }, g);
-    add(new THREE.PlaneGeometry(w, d), ceilingM, { x: cx, y: H - 0.005, z: cz, rx: Math.PI / 2, recv: false }, g);
-    add(new THREE.CylinderGeometry(0.17, 0.2, 0.06, 16), fixtureM, { x: cx, y: H - 0.04, z: cz, recv: false }, g);   // ceiling light
+    const zM = Math.min(r.z1, ZB), hb = r.z1 > ZB ? bandH(r.z1) : H; r.hb = hb;
+    add(new THREE.PlaneGeometry(w, zM - r.z0), ceilingM, { x: cx, y: H - 0.005, z: (r.z0 + zM) / 2, rx: Math.PI / 2, recv: false }, g);
+    if (r.z1 > ZB) {   // the lower ceiling in the front strip + the bulkhead face where it steps down
+      add(new THREE.PlaneGeometry(w, r.z1 - ZB), ceilingM, { x: cx, y: hb - 0.005, z: (ZB + r.z1) / 2, rx: Math.PI / 2, recv: false }, g);
+      add(new THREE.PlaneGeometry(w, H - hb), wallMat(0xece6d8), { x: cx, y: (H + hb) / 2, z: ZB, ry: Math.PI, recv: false }, g);
+    }
+    add(new THREE.CylinderGeometry(0.17, 0.2, 0.06, 16), fixtureM, { x: cx, y: H - 0.04, z: (r.z0 + zM) / 2, recv: false }, g);   // ceiling light
     r.edges = edges(r);
     for (const e of r.edges) {
       const ops = openingsOn(e); e.ops = ops; e.wins = windowsOn(r, e);
-      const piece = (u0, u1, y0, y1) => { if (u1 - u0 < 0.01) return; const [ax, az] = e.at((u0 + u1) / 2);
+      const piece = (u0, u1, y0, y1) => { if (u1 - u0 < 0.01) return;
+        // in the front strip the wall stops at the lower ceiling: split a side wall where the strip starts
+        if (r.z1 > ZB) { const za = e.at(u0)[1], zb = e.at(u1)[1];
+          if (e.side === 'z1') { y1 = Math.min(y1, hb); if (y1 - y0 < 0.01) return; }
+          else if (e.axis === 'x' && (za - ZB) * (zb - ZB) < 0) { const um = u0 + (u1 - u0) * (ZB - za) / (zb - za); piece(u0, um, y0, y1); piece(um, u1, y0, y1); return; }
+          else if (e.axis === 'x' && Math.min(za, zb) >= ZB - 1e-6) { y1 = Math.min(y1, hb); if (y1 - y0 < 0.01) return; } }
+        const [ax, az] = e.at((u0 + u1) / 2);
         const gx = ax + Math.sin(e.ry) * T / 2, gz = az + Math.cos(e.ry) * T / 2;   // pushed half a skin into the room
         box(u1 - u0, y1 - y0, T, wm, { x: gx, y: (y0 + y1) / 2, z: gz, ry: e.ry }, g); };
       let u = 0; const solids = [];
@@ -111,7 +127,7 @@ export default function initRooms(ctx) {
       for (const [a, b] of ops) { for (const uu of [a, b]) { const [ax, az] = e.at(uu); box(0.06, 2.08, 0.02, trimM, { x: ax + Math.sin(e.ry) * (T + 0.01), y: 1.04, z: az + Math.cos(e.ry) * (T + 0.01), ry: e.ry, recv: false }, g); }
         const [ax, az] = e.at((a + b) / 2); box(b - a + 0.12, 0.06, 0.02, trimM, { x: ax + Math.sin(e.ry) * (T + 0.01), y: 2.08, z: az + Math.cos(e.ry) * (T + 0.01), ry: e.ry, recv: false }, g); }
       // windows: frame, a bright pane with mini blinds half down, curtains each side
-      for (const wu of e.wins) { const W = new THREE.Group(); const [ax, az] = e.at(wu); W.position.set(ax + Math.sin(e.ry) * (T + 0.005), 0, az + Math.cos(e.ry) * (T + 0.005)); W.rotation.y = e.ry; g.add(W);
+      for (const wu of e.wins) { const W = new THREE.Group(); const [ax, az] = e.at(wu); roomWins.push({ c: new THREE.Vector3(ax + Math.sin(e.ry) * 0.1, 1.53, az + Math.cos(e.ry) * 0.1), w: 0.86, h: 1.06, inward: new THREE.Vector3(Math.sin(e.ry), 0, Math.cos(e.ry)) }); W.position.set(ax + Math.sin(e.ry) * (T + 0.005), 0, az + Math.cos(e.ry) * (T + 0.005)); W.rotation.y = e.ry; g.add(W);
         add(new THREE.PlaneGeometry(0.86, 1.06), glassM, { y: 1.53, recv: false }, W);
         for (const s of [-1, 1]) box(0.05, 1.16, 0.03, trimM, { x: s * 0.455, y: 1.53, z: 0.01, recv: false }, W);
         box(0.96, 0.05, 0.03, trimM, { y: 2.085, z: 0.01, recv: false }, W); box(1.02, 0.04, 0.12, trimM, { y: 0.97, z: 0.05, recv: false }, W);
@@ -184,17 +200,19 @@ export default function initRooms(ctx) {
     for (const c of ctx.colliders) if (c.id === 'Hall_' + fd.id) c.active = false;
   }
   for (const c of ctx.colliders) if (/^ext_(backrooms|frontwall_w|backwall_w)$/.test(c.id)) c.active = false;
+  // the solid block behind a wall part that stands out: rooms now fill it (only parts left of the living room)
+  LAY.front.forEach((sg, i) => { const x1 = i + 1 < LAY.front.length ? LAY.front[i + 1].x0 : FIXED.x1; if (x1 <= FIXED.interiorX0 + 0.01) for (const c of ctx.colliders) if (c.id === 'ext_bump' + i) c.active = false; });
 
   // one warm ceiling light that follows you from room to room (cheaper than a light per room)
   const lamp = new THREE.PointLight(0xffe2b8, 0, 0, 2); lamp.castShadow = false; ctx.scene.add(lamp);
   let cur = null;
   const hallR = rooms.find(r => r.kind === 'hall');
   const tick = () => { const p = ctx.rig.position, inLiving = p.x > FIXED.interiorX0 && p.x < FIXED.x1 && p.z > FIXED.back && p.z < FIXED.front;
-    const r = inRoom(p.x, p.z) || (p.x < FIXED.interiorX0 - 0.05 ? cur : inLiving ? hallR || null : null);   // from the living room you see down the lit hallway
+    const inHouse = ext.inside(p.x, p.z); const r = inRoom(p.x, p.z) || (inHouse && p.x < FIXED.interiorX0 - 0.05 ? cur : inLiving ? hallR || null : null);   // from the living room you see down the lit hallway
     if (r !== cur) { cur = r; if (r) { lamp.position.set((r.x0 + r.x1) / 2, H - 0.25, (r.z0 + r.z1) / 2); lamp.intensity = 4 + 1.2 * Math.max(r.x1 - r.x0, r.z1 - r.z0); } else lamp.intensity = 0; } };
   let acc = 0; ctx.anims.push({ update(dt) { acc += dt; if (acc > 0.2) { acc = 0; tick(); } return true; } });
 
-  const api = { rooms: rooms.map(r => ({ name: r.name, x0: r.x0, x1: r.x1, z0: r.z0, z1: r.z1 })), goTo(name) { const r = rooms.find(q => q.name.toLowerCase() === String(name).toLowerCase()); if (r) ctx.api.teleport((r.x0 + r.x1) / 2, (r.z0 + r.z1) / 2, 0, 0); return !!r; } };
+  const api = { windows: roomWins, rooms: rooms.map(r => ({ name: r.name, x0: r.x0, x1: r.x1, z0: r.z0, z1: r.z1 })), goTo(name) { const r = rooms.find(q => q.name.toLowerCase() === String(name).toLowerCase()); if (r) ctx.api.teleport((r.x0 + r.x1) / 2, (r.z0 + r.z1) / 2, 0, 0); return !!r; } };
   ctx.api.rooms = api; ext.rooms = api;
   return api;
 }
