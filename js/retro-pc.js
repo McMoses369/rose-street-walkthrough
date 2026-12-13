@@ -10,6 +10,7 @@ import { pickFiles } from './local-files.js';
 // --- where it goes (metres, same coordinates as assets/scene_meta.json). Desk front faces -x (toward the room).
 const DESK = { x: 3.78, z: -0.65, w: 0.54, d: 0.40, h: 0.74 };   // x 3.58..3.98, z -0.92..-0.38
 const CHAIR = { x: 3.27, z: -0.65 };
+const CRT_SCALE = 1.18;   // monitor size (1 = the old 15-inch CRT)
 const JSDOS = 'https://v8.js-dos.com/latest/';
 // Built-in programs: only games that are legal to host or link (freeware / shareware episodes the authors allow
 // anyone to share). Bundles load from the js-dos CDN, never from this repo. Add your own in js/retro-pc-games.json.
@@ -41,7 +42,7 @@ export default async function initRetroPC(ctx) {
   add(caseG, Box(0.006, 0.02, 0.15), dark, -0.185, 0.095, 0.1);                                    // floppy slot
   add(caseG, Box(0.006, 0.035, 0.15), M(0xcfc5ab, .5), -0.185, 0.045, 0.1);                       // CD drive
   const pwrLedM = new THREE.MeshStandardMaterial({ color: 0x113311, emissive: 0x000000 }); add(caseG, Box(0.004, 0.008, 0.008), pwrLedM, -0.185, 0.03, -0.15);
-  const crt = new THREE.Group(); desk.add(crt); crt.position.set(0.04, DH + 0.13, 0);
+  const crt = new THREE.Group(); desk.add(crt); crt.position.set(0.05, DH + 0.13, 0); crt.scale.setScalar(CRT_SCALE);   // 17-inch class tube
   add(crt, Box(0.1, 0.012, 0.22), beige2, 0.02, 0.006, 0);                                          // swivel base
   add(crt, Box(0.08, 0.34, 0.37), beige, -0.13, 0.19, 0);                                           // front bezel block
   const back = add(crt, new THREE.CylinderGeometry(0.12, 0.17, 0.26, 4, 1), beige2, 0.04, 0.19, 0); back.rotation.z = Math.PI / 2; back.rotation.y = Math.PI / 4; back.scale.set(1, 1, 1.25);
@@ -178,13 +179,36 @@ export default async function initRetroPC(ctx) {
   const hud = el('div', { id: 'rsPcHud', class: 'rs-panel rs-ui', hidden: true }); document.body.appendChild(hud);
   hud.append(tap(el('button', {}, '↻ Reboot'), () => { if (desktop) desktop.boot(); }), tap(el('button', {}, '⌨ Keyboard'), () => toggleKb()), tap(el('button', {}, 'Stand up'), () => stand()));
   const tip = el('div', { class: 'rs-note', style: 'width:100%;text-align:center;max-width:none' }); hud.prepend(tip);
+  // Views while seated: 'fill' puts the camera square in front of the glass so the screen fills your display;
+  // 'seat' is the old view from the chair. Saved per device.
+  let view = store.get('pc:view', 'fill');
+  const viewBtn = tap(el('button', {}), () => { view = view === 'fill' ? 'seat' : 'fill'; store.set('pc:view', view); placeCam(); });
+  hud.prepend(viewBtn);
+  function placeCam() {
+    viewBtn.textContent = view === 'fill' ? '🪑 Chair view' : '🔍 Close-up';
+    tip.hidden = isMobile && view === 'fill';   // keep the HUD to one row of buttons so the screen gets the room
+    const sp = new THREE.Vector3(); glass.getWorldPosition(sp);
+    if (view === 'fill') {
+      const c = cornersFn(), sw = c[0].distanceTo(c[1]), sh = c[0].distanceTo(c[2]);
+      const cam = ctx.camera, tv = Math.tan(THREE.MathUtils.degToRad(cam.fov) / 2), th = tv * cam.aspect;
+      const hudH = hud.offsetHeight || 60, kbH = kbPanel.hidden ? 0 : kbPanel.offsetHeight;
+      const usableH = Math.max(0.45, 1 - (hudH + kbH + 16) / innerHeight), p = 0.97;
+      const d = Math.max(sh / (2 * tv * usableH * p), sw / (2 * th * p));
+      // shift the eye down a little so the screen sits above the HUD / keyboard
+      const lift = (1 - usableH) * tv * d;
+      ctx.rig.position.set(sp.x - d, 0, sp.z); ctx.setEye(sp.y - lift); ctx.setLook(-Math.PI / 2, 0);   // face +x, straight at the glass
+    } else {
+      ctx.rig.position.set(CHAIR.x - 0.14, 0, CHAIR.z); ctx.setEye(1.18);
+      const dx = sp.x - ctx.rig.position.x, dz = sp.z - ctx.rig.position.z;
+      ctx.setLook(Math.atan2(-dx, -dz), Math.atan2(sp.y - 1.18, Math.hypot(dx, dz)) + (isMobile ? -0.02 : 0));
+    }
+  }
+  addEventListener('resize', () => { if (seated) setTimeout(placeCam, 80); });
   function sit() {
     if (seated) return; if (ctx.sitting) ctx.stand(false); seated = true; for (const k in ctx.keys) ctx.keys[k] = false;
     const look = ctx.getLook(); preSit = { x: ctx.rig.position.x, z: ctx.rig.position.z, ...look };
-    ctx.rig.position.set(CHAIR.x - 0.14, 0, CHAIR.z); ctx.setEye(1.18);
-    const sp = new THREE.Vector3(); glass.getWorldPosition(sp); const dx = sp.x - ctx.rig.position.x, dz = sp.z - ctx.rig.position.z;
-    ctx.setLook(Math.atan2(-dx, -dz), Math.atan2(sp.y - 1.18, Math.hypot(dx, dz)) + (isMobile ? -0.02 : 0));
     if (!pcOn) power(true); ctx.releaseCursor(); scr.set(shell); scr.show(true); scr.el.classList.add('live'); hud.hidden = false; showDesktop();
+    placeCam(); requestAnimationFrame(placeCam);
     tip.textContent = isMobile ? 'Tap the screen to use the PC.' : 'Click the screen. Keys go to the PC (WASD won\'t walk). In a game, click to trap the mouse — Esc frees it, Esc again stands up.';
     ctx.emit('sit', { instrument: 'pc' });
   }
@@ -223,7 +247,7 @@ export default async function initRetroPC(ctx) {
     const ev = new KeyboardEvent(down ? 'keydown' : 'keyup', { code, key, keyCode, which: keyCode, bubbles: true, cancelable: true });
     target.dispatchEvent(ev);
   }
-  function toggleKb() { kbPanel.hidden = !kbPanel.hidden; }
+  function toggleKb() { kbPanel.hidden = !kbPanel.hidden; if (seated) requestAnimationFrame(placeCam); }
 
   ctx.registerThing('pc', { kind: 'computer', label: "Papa's computer", node: root, isOn: () => seated, state: () => seated ? 'in use' : (pcOn ? 'on' : 'off'),
     verb: () => seated ? 'Stand up' : 'Sit down at the computer', toggle(source) { if (source === 'api' || source === 'postMessage') { power(!pcOn); return; } seated ? stand() : sit(); } });
