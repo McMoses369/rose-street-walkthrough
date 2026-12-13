@@ -63,6 +63,9 @@ Walk out the front door and you're under the carport. It's all one place, with n
 
 You'll hear birds, cicadas, wind, rain and the odd car. All of it is quieter when you're inside.
 
+### 🖥 Papa's PC: bigger screen and close-up
+The CRT is now a 17-inch class monitor. When you sit down, the camera moves right up to the glass so the screen fills your display, sized for a phone held either way or a computer. **🪑 Chair view** goes back to the view from the chair and **🔍 Close-up** returns. Your choice is saved on the device.
+
 ### 🌅 Real sunlight and time of day
 - **Hour slider (4:30 am to 9:30 pm):** the sun follows its real path over north Louisiana in June. It rises low and orange, climbs high and white at noon, and sets red. Sky color, shadows, fog and the porch lights all follow it.
 - **Sunrise** button and **🌅 Watch the sun come up**, a time-lapse from first light to mid-morning.
