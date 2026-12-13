@@ -87,7 +87,7 @@ export default async function initAtmos(ctx, ext) {
     if (p.sky) { const u = sky.material.uniforms; for (const k in p.sky) u[k].value = p.sky[k]; u.sunPosition.value.copy(p.skySun || p.sun[0]); u.skyGain.value = p.gain; makeEnv({ ...p.sky, sunPosition: p.skySun || p.sun[0] }, p.env); }
     else ext.mats.forEach(m => { m.envMapIntensity = p.env; });
     scene.fog = new THREE.Fog(p.fog[0], p.fog[1], p.fog[2]);
-    const lightsOn = p.lights; if (ext.lights.porch.manual == null) ext.lights.porch.set(lightsOn); ext.lights.street.set(lightsOn);
+    const lightsOn = p.lights; if (ext.lights.porch.manual == null) ext.lights.porch.set(lightsOn); ext.lights.street.set(lightsOn); if (ext.traffic) ext.traffic.setLights(lightsOn);
     rain.visible = !!p.rain; ext.wetMats.forEach(m => { if (!m.userData.dry) m.userData.dry = { r: m.roughness, c: m.color.clone() }; m.roughness = p.rain ? 0.32 : m.userData.dry.r; m.color.copy(m.userData.dry.c).multiplyScalar(p.rain ? 0.72 : 1); });
     adapt(true); ctx.shadowRefresh(); audioMode(); syncPanel();
   }

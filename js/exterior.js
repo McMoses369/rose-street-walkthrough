@@ -10,6 +10,10 @@
 // Everything that came from the photo is in EXT below, so measurements can be corrected without touching the code.
 import { makeTextures, labelTexture } from './exterior-tex.js';
 import { loadLayout, layoutBuilt, segEnd, outAt } from './layout.js';
+import { addGrass } from './world-grass.js';
+import { addTrees } from './world-trees.js';
+import { addRoad } from './world-road.js';
+import { addBlockout } from './world-blocks.js';
 
 export const EXT = {
   house: { x0: -16.6, x1: 4.41, z0: -3.72, z1: 3.72, wallTop: 2.49, roofAtWall: 2.85, ridge: 5.0, eaveOv: 0.42, rakeOv: 0.3 },
@@ -55,8 +59,6 @@ export default async function initExterior(ctx) {
   const collide = (id, poly) => colliders.push(ctx.addCollider('ext_' + id, poly));
   const rectC = (id, x0, z0, x1, z1) => collide(id, [[x0, z0], [x1, z0], [x1, z1], [x0, z1]]);
   const circC = (id, x, z, r) => collide(id, Array.from({ length: 8 }, (_, i) => [x + Math.cos(i * Math.PI / 4) * r, z + Math.sin(i * Math.PI / 4) * r]));
-  let seed = 69; const rnd = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
-
   // ---------------------------------------------------------------- materials
   const brick = M({ map: mt(T.brick), bumpMap: mt(T.brickBump), bumpScale: 1.6, roughness: 0.93, color: 0xc4ada0 });
   const shingle = M({ map: mt(T.shingle), bumpMap: mt(T.shingleBump), bumpScale: 1.2, roughness: 0.95 });
@@ -68,9 +70,8 @@ export default async function initExterior(ctx) {
   const drive = M({ map: mt(T.drive), bumpMap: mt(T.driveBump), bumpScale: 0.8, roughness: 0.9, color: 0xb4b0a8 });
   const slab = M({ map: mt(T.slab), bumpMap: mt(T.slabBump), bumpScale: 0.8, roughness: 0.88, color: 0xaaa69e });
   const walk = M({ map: mt(T.walk), bumpMap: mt(T.walkBump), bumpScale: 0.8, roughness: 0.9, color: 0xb8b4ac });
-  const street = M({ map: mt(T.street), bumpMap: mt(T.streetBump), bumpScale: 0.6, roughness: 0.92, color: 0xa8a49c });
   const curbMat = M({ map: mt(T.walk), roughness: 0.9, color: 0xc4c0b8 });
-  wetMats.push(drive, slab, walk, street, curbMat);
+  wetMats.push(drive, slab, walk, curbMat);
   const grassMat = M({ map: mt(T.grass), roughness: 1, vertexColors: true });
   const darkGlass = M({ color: 0x10161c, roughness: 0.06, metalness: 0.1, transparent: true, opacity: 0.55, envMapIntensity: 1.4 });
   const ironMat = M({ color: 0x1d1b19, roughness: 0.55, metalness: 0.6 });
@@ -299,6 +300,7 @@ export default async function initExterior(ctx) {
   }
   // ---------------------------------------------------------------- lights by the door + under the carport
   const lights = {};
+  let traffic = null;
   {
     const lantern = new THREE.Group(); lantern.position.set(EXT.door.x0 - 0.3, 1.86, FZ(EXT.door.x0 - 0.3) + 0.09); root.add(lantern);
     box(0.12, 0.2, 0.02, ironMat, { z: -0.07 }, lantern);
@@ -398,8 +400,9 @@ export default async function initExterior(ctx) {
     const sw = EXT.sidewalk, fw = EXT.farWalk;
     add(planeM(140, sw[1] - sw[0]), walk, { x: 0, y: -0.022, z: (sw[0] + sw[1]) / 2, rx: -Math.PI / 2, cast: false });
     add(planeM(140, fw[1] - fw[0]), walk, { x: 0, y: -0.022, z: (fw[0] + fw[1]) / 2, rx: -Math.PI / 2, cast: false });
-    // the street (concrete roadway) and both curbs; curb cuts at the driveways
-    const st = EXT.street; add(planeM(140, st[1] - st[0]), street, { x: 0, y: -0.13, z: (st[0] + st[1]) / 2, rx: -Math.PI / 2, cast: false });
+    // the street is a crowned asphalt road with lanes (js/world-road.js); both curbs stay here
+    const st = EXT.street;
+    try { traffic = addRoad(ctx, { THREE, root, isMobile, EXT, wetMats }); } catch (e) { console.error('[rose-street] road failed', e); }
     const cuts = [[dx0 - 0.3, 9.1], [-21.8, -18.4]];
     const curbRun = (z, dir, withCuts) => {
       let segs = [[-70, 70]]; if (withCuts) { segs = []; let a = -70; for (const [c0, c1] of cuts.sort((p, q) => p[0] - q[0])) { segs.push([a, c0]); a = c1; } segs.push([a, 70]); }
@@ -560,46 +563,34 @@ export default async function initExterior(ctx) {
     let sl = null; if (!isMobile) { sl = new THREE.SpotLight(0xffd7a0, 0, 26, 1.0, 0.6, 1.4); sl.position.set(9.7, 7.2, z + 1.4); const tg = new THREE.Object3D(); tg.position.set(9.7, 0, z + 2.5); root.add(tg); sl.target = tg; root.add(sl); }
     lights.street = { set(v) { headMat.emissiveIntensity = v ? 3 : 0; if (sl) sl.intensity = v ? 40 : 0; } };
   }
-  // ---------------------------------------------------------------- trees (instanced canopies that sway) + waving grass
+  // ---------------------------------------------------------------- procedural trees + per-blade grass (wind is one shared clock)
   const wind = { value: 0 };
-  const swayShader = (amp) => (sh) => { sh.uniforms.uTime = wind;
-    sh.vertexShader = 'uniform float uTime;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
-      #ifdef USE_INSTANCING
-        vec4 wpS = modelMatrix * instanceMatrix * vec4(transformed, 1.0);
-      #else
-        vec4 wpS = modelMatrix * vec4(transformed, 1.0);
-      #endif
-      float sw = sin(uTime * 1.1 + wpS.x * 0.21 + wpS.z * 0.17) * 0.6 + sin(uTime * 2.7 + wpS.y * 1.3 + wpS.x * 0.5) * 0.25;
-      transformed.x += sw * ${amp.toFixed(3)} * ${amp > 0.05 ? '1.0' : 'uv.y'}; transformed.z += sw * ${(amp * 0.6).toFixed(3)} * ${amp > 0.05 ? '1.0' : 'uv.y'};`); };
-  {
-    const leafMat = M({ map: mt(T.leaves), roughness: 0.9, color: 0xa9b898 });
-    leafMat.onBeforeCompile = swayShader(0.07);
-    const barkMat = M({ map: mt(T.bark), roughness: 0.95 });
-    const puffGeo = new THREE.IcosahedronGeometry(1, 2); { const p = puffGeo.attributes.position, uv = puffGeo.attributes.uv; for (let i = 0; i < p.count; i++) { const v = new THREE.Vector3().fromBufferAttribute(p, i); const n = 1 + 0.18 * Math.sin(v.x * 5.1 + v.y * 3.3) * Math.cos(v.z * 4.7); v.multiplyScalar(n); p.setXYZ(i, v.x, v.y, v.z); uv.setXY(i, uv.getX(i) * 7, uv.getY(i) * 5); } puffGeo.computeVertexNormals(); }
-    const puffs = []; const trunkGeo = new THREE.CylinderGeometry(0.16, 0.3, 1, 8); { const uv = trunkGeo.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 1.5, uv.getY(i) * 4); }
-    const tree = (x, z, s = 1, kind = 'oak') => {
-      const h = (kind === 'pine' ? 11 : 6.5) * s; const t = add(trunkGeo, barkMat, { x, y: h * (kind === 'pine' ? 0.5 : 0.45), z }); t.scale.set(s * (kind === 'pine' ? 0.8 : 1.2), h * (kind === 'pine' ? 1 : 0.9), s * (kind === 'pine' ? 0.8 : 1.2));
-      const n = kind === 'pine' ? 16 : 30;
-      for (let i = 0; i < n; i++) { const a = rnd() * 6.28, r = (kind === 'pine' ? 1.5 : 3.2) * s * Math.sqrt(rnd()), y = kind === 'pine' ? h * (0.72 + rnd() * 0.36) : h * (0.72 + rnd() * 0.6) - (r / s) * 0.35;
-        puffs.push({ x: x + Math.cos(a) * r, y, z: z + Math.sin(a) * r, s: (kind === 'pine' ? 0.8 + rnd() * 0.5 : 1.2 + rnd() * 0.9) * s, c: 0.7 + rnd() * 0.4 }); }
-      if (Math.abs(z) < 26 && Math.abs(x) < 44) circC('tree' + x.toFixed(1) + z.toFixed(1), x, z, 0.32 * s);
-    };
-    // mature trees behind the houses and along the block (photo: oaks and tall pines over the rooftops)
-    [[-3, -10, 1.3, 'pine'], [3.5, -13, 1.1, 'oak'], [-12, -11, 1.4, 'oak'], [22.5, -6, 1.5, 'oak'], [22, -12, 1.2, 'pine'], [-20, -14, 1.3, 'oak'], [8.5, -18, 1.2, 'pine'], [-30, -9, 1.2, 'oak'],
-     [30, -6, 1.3, 'oak'], [-6, -20, 1.4, 'oak'], [-40, -14, 1.3, 'pine'], [40, -12, 1.2, 'oak'], [0, -25, 1.5, 'oak'], [18, -22, 1.4, 'oak'], [-25, -24, 1.4, 'pine'], [22.4, 2.6, 0.9, 'oak'],
-     [-36, 38, 1.2, 'oak'], [-12, 40, 1.4, 'oak'], [10, 39, 1.3, 'pine'], [28, 41, 1.3, 'oak'], [46, 36, 1.2, 'oak'], [-52, 30, 1.1, 'oak'], [52, 4, 1.2, 'oak'], [-58, -2, 1.3, 'oak']].forEach(t => tree(...t));
-    const inst = new THREE.InstancedMesh(puffGeo, leafMat, puffs.length); const mm = new THREE.Matrix4(), col = new THREE.Color();
-    puffs.forEach((p, i) => { mm.compose(new THREE.Vector3(p.x, p.y, p.z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rnd(), rnd() * 6, rnd())), new THREE.Vector3(p.s, p.s * 0.8, p.s)); inst.setMatrixAt(i, mm); inst.setColorAt(i, col.setRGB(p.c * 0.95, p.c, p.c * 0.85)); });
-    inst.castShadow = true; inst.receiveShadow = true; root.add(inst);
-    // waving grass tufts in the yards (fewer on phones)
-    const bladeMat = M({ map: T.blade, alphaTest: 0.45, side: THREE.DoubleSide, roughness: 1, color: 0x9aae84 }); bladeMat.onBeforeCompile = swayShader(0.04);
-    const tuft = new THREE.PlaneGeometry(0.26, 0.13); tuft.translate(0, 0.065, 0); const t2 = tuft.clone().rotateY(Math.PI / 2); const tg = mergeGeos(THREE, [tuft, t2]);
-    const N = isMobile ? 1200 : 5000, tufts = new THREE.InstancedMesh(tg, bladeMat, N); let k = 0;
-    const onConcrete = (x, z) => (x > C.x0 - 0.3 && x < C.x1 + 0.3 && z > H.z1 && z < EXT.curb) || (z > EXT.sidewalk[0] - 0.1 && z < EXT.sidewalk[1] + 0.1) || (x > H.x0 - 0.1 && x < H.x1 + 0.1 && z > H.z0 - 0.1 && z < FZ(x) + 0.25) || (x > -21.9 && x < -18.3 && z > 0 && z < EXT.curb) || (x > 5.4 && x < 9.2 && z > -2.5 && z < EXT.curb) || z > EXT.curb - 0.05;
-    for (let tries = 0; k < N && tries < N * 6; tries++) { const x = -26 + rnd() * 52, z = -8 + rnd() * 20.6; if (onConcrete(x, z)) continue; mm.compose(new THREE.Vector3(x, -0.06, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, rnd() * 6.28, 0)), new THREE.Vector3(0.7 + rnd() * 0.6, 0.6 + rnd() * 0.7, 0.7 + rnd() * 0.6)); tufts.setMatrixAt(k++, mm); }
-    tufts.count = k; tufts.castShadow = false; tufts.receiveShadow = true; root.add(tufts);
-  }
   ctx.anims.push({ update(dt) { wind.value += dt; return true; } });
+  const TREES = [[-3, -10, 1.3, 'pine'], [3.5, -13, 1.1, 'oak'], [-12, -11, 1.4, 'oak'], [22.5, -6, 1.5, 'oak'], [22, -12, 1.2, 'pine'], [-20, -14, 1.3, 'oak'], [8.5, -18, 1.2, 'pine'], [-30, -9, 1.2, 'oak'],
+    [30, -6, 1.3, 'oak'], [-6, -20, 1.4, 'oak'], [-40, -14, 1.3, 'pine'], [40, -12, 1.2, 'oak'], [0, -25, 1.5, 'oak'], [18, -22, 1.4, 'oak'], [-25, -24, 1.4, 'pine'], [22.4, 2.6, 0.9, 'oak'],
+    [-36, 38, 1.2, 'oak'], [-12, 40, 1.4, 'oak'], [10, 39, 1.3, 'pine'], [28, 41, 1.3, 'oak'], [46, 36, 1.2, 'oak'], [-52, 30, 1.1, 'oak'], [52, 4, 1.2, 'oak'], [-58, -2, 1.3, 'oak']];
+  const housesOff = [[-32.5, -17.5, -7.6, 1.5], [9.5, 20.8, -12.2, -0.6], [25.4, 35.1, -8.7, 0.8], [40.4, 50.1, -7.7, 1.8], [-46.6, -36.9, -8.4, 1.1], [-61.1, -50.9, -8.2, 1.3]];
+  const grassBlocked = (x, z) => {
+    if (x > H.x0 - 0.35 && x < H.x1 + 0.35 && z > H.z0 - 0.45 && z < FZ(x) + 0.35) return true;
+    if (x > C.x0 - 0.25 && x < C.x1 + 0.25 && z > H.z1 - 0.2 && z < C.zFront + 0.3) return true;
+    if (x > C.x0 - 0.35 && x < C.x1 + 0.45 && z > C.zFront && z < EXT.street[0] + 0.2) return true;
+    if (z > EXT.sidewalk[0] - 0.12 && z < EXT.sidewalk[1] + 0.12) return true;
+    if (z > EXT.farWalk[0] - 0.12 && z < EXT.farWalk[1] + 0.12) return true;
+    if (z > EXT.curb - 0.08 && z < EXT.street[1] + 0.3) return true;
+    if (x > -22.1 && x < -18.2 && z > 0.15 && z < EXT.street[0]) return true;
+    if (x > 5.3 && x < 9.4 && z > -2.7 && z < EXT.street[0]) return true;
+    for (const r of housesOff) if (x > r[0] && x < r[1] && z > r[2] && z < r[3]) return true;
+    for (const t of TREES) { const dx = t[0] - x, dz = t[1] - z, rad = 0.34 * t[2]; if (dx * dx + dz * dz < rad * rad) return true; }
+    return false;
+  };
+  try { addTrees(ctx, { THREE, root, isMobile, wind, trees: TREES, collide: (x, z, r) => circC('tree' + x.toFixed(1) + z.toFixed(1), x, z, r) }); }
+  catch (e) { console.error('[rose-street] trees failed', e); }
+  try {
+    addGrass(ctx, { THREE, root, isMobile, wind, blocked: grassBlocked, zones: [
+      { x0: -62, x1: 62, z0: -8, z1: EXT.curb - 0.15, n: isMobile ? 1800 : 5600 },
+      { x0: -62, x1: 62, z0: EXT.street[1] + 0.25, z1: 27.2, n: isMobile ? 500 : 1800, far: true },
+    ] });
+  } catch (e) { console.error('[rose-street] grass failed', e); }
 
   // ---------------------------------------------------------------- inside: parts of the front wall that come into the room (layout)
   if (LAY.insideBumps.length) {
@@ -626,18 +617,11 @@ export default async function initExterior(ctx) {
 
   const inside = (x, z) => x > H.x0 && x < H.x1 && z > H.z0 && z < FZ(x);
   const underCarport = (x, z) => x > C.x0 && x < C.x1 && z > H.z1 && z < C.zFront;
-  const ext = { EXT, LAY, FZ, root, mats: extMats, wetMats, lights, chairs, things, inside, underCarport, colliders };
+  try { addBlockout(ctx, { THREE, root, blocks: LAY.blocks || [] }); } catch (e) { console.error('[rose-street] blockout failed', e); }
+  const ext = { EXT, LAY, FZ, root, mats: extMats, wetMats, lights, chairs, things, inside, underCarport, colliders, traffic };
   ctx.exterior = ext;
   // atmosphere (sky, sun, weather, sound, Memory Mode, camera presets, outdoor UI)
   try { const atm = await import('./exterior-atmos.js'); ext.atmos = await atm.default(ctx, ext); } catch (e) { console.error('[rose-street] exterior atmosphere failed', e); }
   layoutBuilt(LAY);   // this layout loads fine: remember it as the last good one
   return ext;
-}
-
-// tiny geometry merge (positions, normals, uvs; non-indexed output) so the grass tuft is one draw
-function mergeGeos(THREE, geos) {
-  const parts = geos.map(g => g.index ? g.toNonIndexed() : g); const n = parts.reduce((a, g) => a + g.attributes.position.count, 0);
-  const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), uv = new Float32Array(n * 2); let o = 0;
-  for (const g of parts) { pos.set(g.attributes.position.array, o * 3); nor.set(g.attributes.normal.array, o * 3); uv.set(g.attributes.uv.array, o * 2); o += g.attributes.position.count; }
-  const out = new THREE.BufferGeometry(); out.setAttribute('position', new THREE.BufferAttribute(pos, 3)); out.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); out.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); return out;
 }

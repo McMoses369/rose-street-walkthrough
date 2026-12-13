@@ -10,7 +10,8 @@ import { pickFiles } from './local-files.js';
 // --- where it goes (metres, same coordinates as assets/scene_meta.json). Desk front faces -x (toward the room).
 const DESK = { x: 3.78, z: -0.65, w: 0.54, d: 0.40, h: 0.74 };   // x 3.58..3.98, z -0.92..-0.38
 const CHAIR = { x: 3.27, z: -0.65 };
-const CRT_SCALE = 1.18;   // monitor size (1 = the old 15-inch CRT)
+const CRT_SCALE = 1.30;   // monitor size (1 = the old 15-inch CRT). 1.30 keeps the tube on the desk and clear of the wall.
+const SCREEN = { w: 0.32, h: 0.245 };   // glass, a larger share of the bezel so the picture itself is bigger
 const JSDOS = 'https://v8.js-dos.com/latest/';
 // Built-in programs: only games that are legal to host or link (freeware / shareware episodes the authors allow
 // anyone to share). Bundles load from the js-dos CDN, never from this repo. Add your own in js/retro-pc-games.json.
@@ -46,9 +47,9 @@ export default async function initRetroPC(ctx) {
   add(crt, Box(0.1, 0.012, 0.22), beige2, 0.02, 0.006, 0);                                          // swivel base
   add(crt, Box(0.08, 0.34, 0.37), beige, -0.13, 0.19, 0);                                           // front bezel block
   const back = add(crt, new THREE.CylinderGeometry(0.12, 0.17, 0.26, 4, 1), beige2, 0.04, 0.19, 0); back.rotation.z = Math.PI / 2; back.rotation.y = Math.PI / 4; back.scale.set(1, 1, 1.25);
-  const crtCv = el('canvas'); crtCv.width = 400; crtCv.height = 300; const ccx = crtCv.getContext('2d'); const crtTex = new THREE.CanvasTexture(crtCv); crtTex.colorSpace = THREE.SRGBColorSpace;
+  const crtCv = el('canvas'); crtCv.width = 640; crtCv.height = 480; const ccx = crtCv.getContext('2d'); const crtTex = new THREE.CanvasTexture(crtCv); crtTex.colorSpace = THREE.SRGBColorSpace;
   const glassMat = new THREE.MeshStandardMaterial({ color: 0x050805, roughness: .15, metalness: .1, emissive: 0xffffff, emissiveMap: crtTex, emissiveIntensity: 0 });
-  const glass = add(crt, new THREE.PlaneGeometry(0.29, 0.22), glassMat, -0.171, 0.2, 0); glass.rotation.y = -Math.PI / 2; glass.castShadow = false; glass.name = 'PC_Screen';
+  const glass = add(crt, new THREE.PlaneGeometry(SCREEN.w, SCREEN.h), glassMat, -0.171, 0.2, 0); glass.rotation.y = -Math.PI / 2; glass.castShadow = false; glass.name = 'PC_Screen';
   const kb = new THREE.Group(); trayG.add(kb); kb.position.set(-0.03, 0.006, 0);
   const kbCv = el('canvas'); kbCv.width = 256; kbCv.height = 96; const kcx = kbCv.getContext('2d'); kcx.fillStyle = '#d8cfb8'; kcx.fillRect(0, 0, 256, 96);
   for (let r = 0; r < 5; r++) for (let k = 0; k < 15; k++) { kcx.fillStyle = r === 4 && k > 3 && k < 11 ? '#efe7d4' : '#f2ecdc'; if (r === 4 && k > 4 && k < 11) continue; kcx.fillRect(6 + k * 16.5, 8 + r * 17, 14, 14); kcx.strokeStyle = '#9d9480'; kcx.strokeRect(6 + k * 16.5, 8 + r * 17, 14, 14); }
@@ -82,18 +83,18 @@ export default async function initRetroPC(ctx) {
   // ---------------------------------------------------------------- idle screen (DOS prompt) drawn on the glass
   let pcOn = false, bootT = 0, needBoot = true;
   function drawIdle(t) {
-    ccx.fillStyle = '#000'; ccx.fillRect(0, 0, 400, 300); ccx.fillStyle = '#bbb'; ccx.font = '15px "Courier New", monospace';
+    ccx.fillStyle = '#000'; ccx.fillRect(0, 0, 640, 480); ccx.fillStyle = '#c8c8c8'; ccx.font = '22px "Courier New", monospace';
     const lines = ['Rose Street PC  640K OK', '', 'C:\\> dir /w', ' GAMES      WINDOWS    DOS', ' PAPA       AUTOEXEC.BAT', '', 'C:\\> ' + (Math.floor(t * 2) % 2 ? '_' : ' ')];
-    lines.slice(0, Math.min(lines.length, 1 + Math.floor(t * 3))).forEach((l, i) => ccx.fillText(l, 14, 26 + i * 20));
-    ccx.fillStyle = 'rgba(0,0,0,.25)'; for (let y = 0; y < 300; y += 3) ccx.fillRect(0, y, 400, 1); crtTex.needsUpdate = true;
+    lines.slice(0, Math.min(lines.length, 1 + Math.floor(t * 3))).forEach((l, i) => ccx.fillText(l, 22, 40 + i * 32));
+    ccx.fillStyle = 'rgba(0,0,0,.22)'; for (let y = 0; y < 480; y += 3) ccx.fillRect(0, y, 640, 1); crtTex.needsUpdate = true;
   }
   function power(v) { pcOn = v; if (!v) needBoot = true; glassMat.emissiveIntensity = v ? 1.1 : 0; pwrLedM.emissive.set(v ? 0x22ff44 : 0); pwrLedM.emissiveIntensity = v ? 2 : 0; bootT = 0; if (v) drawIdle(0); ctx.click(0.2); }
   let acc = 0; ctx.anims.push({ update(dt) { if (!pcOn || seated) return true; bootT += dt; acc += dt; if (acc > 0.25) { acc = 0; drawIdle(bootT); } return true; } });
 
   // ---------------------------------------------------------------- the projected monitor (what you use while seated)
   glass.userData.front = new THREE.Vector3(-1, 0, 0);
-  const cornersFn = () => { glass.updateWorldMatrix(true, false); const hw = 0.145, hh = 0.11; return [[-hw, hh], [hw, hh], [-hw, -hh], [hw, -hh]].map(([x, y]) => new THREE.Vector3(x, y, 0.001).applyMatrix4(glass.matrixWorld)); };
-  const scr = new ProjectedScreen(ctx, () => { const c = cornersFn(); return c; }, { w: 640, h: 480, maxDist: 2 });
+  const cornersFn = () => { glass.updateWorldMatrix(true, false); const hw = SCREEN.w / 2, hh = SCREEN.h / 2; return [[-hw, hh], [hw, hh], [-hw, -hh], [hw, -hh]].map(([x, y]) => new THREE.Vector3(x, y, 0.001).applyMatrix4(glass.matrixWorld)); };
+  const scr = new ProjectedScreen(ctx, () => cornersFn(), { w: 960, h: 720, maxDist: 6 });
   const shell = el('div', { style: 'position:absolute;inset:0;background:#008080;font:16px "MS Sans Serif",Tahoma,system-ui;color:#000;overflow:hidden' });
 
   let seated = false, preSit = null, app = null, dosProps = null, jsdosLoaded = null, games = null, pcLock = false;
@@ -177,33 +178,65 @@ export default async function initRetroPC(ctx) {
 
   // ---------------------------------------------------------------- sitting down / standing up
   const hud = el('div', { id: 'rsPcHud', class: 'rs-panel rs-ui', hidden: true }); document.body.appendChild(hud);
-  hud.append(tap(el('button', {}, '↻ Reboot'), () => { if (desktop) desktop.boot(); }), tap(el('button', {}, '⌨ Keyboard'), () => toggleKb()), tap(el('button', {}, 'Stand up'), () => stand()));
-  const tip = el('div', { class: 'rs-note', style: 'width:100%;text-align:center;max-width:none' }); hud.prepend(tip);
-  // Views while seated: 'fill' puts the camera square in front of the glass so the screen fills your display;
-  // 'seat' is the old view from the chair. Saved per device.
+  const tip = el('div', { class: 'rs-note', style: 'width:100%;text-align:center;max-width:none' });
+  // Views while seated: 'fill' sits the camera on the glass normal so the tube is dead-on and fills the free area;
+  // 'seat' is the view from the chair. Saved per device.
   let view = store.get('pc:view', 'fill');
   const viewBtn = tap(el('button', {}), () => { view = view === 'fill' ? 'seat' : 'fill'; store.set('pc:view', view); placeCam(); });
-  hud.prepend(viewBtn);
+  hud.append(tip, viewBtn, tap(el('button', {}, '↻ Reboot'), () => { if (desktop) desktop.boot(); }), tap(el('button', {}, '⌨ Keyboard'), () => toggleKb()), tap(el('button', {}, 'Stand up'), () => stand()));
+  function clearFrame() { try { ctx.camera.clearViewOffset(); } catch (e) {} }
+  function syncChrome() {
+    const kbH = kbPanel.hidden ? 0 : kbPanel.offsetHeight;
+    document.documentElement.style.setProperty('--pc-kb-h', kbH + 'px');
+    document.body.classList.toggle('pc-kb', kbH > 0);
+    tip.hidden = view === 'fill' && !pcLock;
+    viewBtn.textContent = view === 'fill' ? (isMobile ? '🪑 Chair' : '🪑 Chair view') : '🔍 Close-up';
+  }
   function placeCam() {
-    viewBtn.textContent = view === 'fill' ? '🪑 Chair view' : '🔍 Close-up';
-    tip.hidden = isMobile && view === 'fill';   // keep the HUD to one row of buttons so the screen gets the room
+    syncChrome();
     const sp = new THREE.Vector3(); glass.getWorldPosition(sp);
-    if (view === 'fill') {
-      const c = cornersFn(), sw = c[0].distanceTo(c[1]), sh = c[0].distanceTo(c[2]);
-      const cam = ctx.camera, tv = Math.tan(THREE.MathUtils.degToRad(cam.fov) / 2), th = tv * cam.aspect;
-      const hudH = hud.offsetHeight || 60, kbH = kbPanel.hidden ? 0 : kbPanel.offsetHeight;
-      const usableH = Math.max(0.45, 1 - (hudH + kbH + 16) / innerHeight), p = 0.97;
-      const d = Math.max(sh / (2 * tv * usableH * p), sw / (2 * th * p));
-      // shift the eye down a little so the screen sits above the HUD / keyboard
-      const lift = (1 - usableH) * tv * d;
-      ctx.rig.position.set(sp.x - d, 0, sp.z); ctx.setEye(sp.y - lift); ctx.setLook(-Math.PI / 2, 0);   // face +x, straight at the glass
-    } else {
+    const cam = ctx.camera;
+    if (view !== 'fill') {
+      clearFrame();
       ctx.rig.position.set(CHAIR.x - 0.14, 0, CHAIR.z); ctx.setEye(1.18);
       const dx = sp.x - ctx.rig.position.x, dz = sp.z - ctx.rig.position.z;
-      ctx.setLook(Math.atan2(-dx, -dz), Math.atan2(sp.y - 1.18, Math.hypot(dx, dz)) + (isMobile ? -0.02 : 0));
+      ctx.setLook(Math.atan2(-dx, -dz), Math.atan2(sp.y - 1.18, Math.hypot(dx, dz)));
+      fitScreenPixels();
+      return;
     }
+    const c = cornersFn();
+    const center = c[0].clone().add(c[3]).multiplyScalar(0.5);
+    const sw = c[0].distanceTo(c[1]), sh = c[0].distanceTo(c[2]);
+    clearFrame();
+    const W = innerWidth, H = innerHeight;
+    cam.aspect = W / Math.max(1, H);
+    const topGap = 6, hudH = hud.offsetHeight || 48, kbH = kbPanel.hidden ? 0 : kbPanel.offsetHeight;
+    const bottomGap = hudH + kbH + 10;
+    const usable = Math.max(90, H - topGap - bottomGap);
+    const usableFrac = Math.min(0.96, usable / H);
+    const tv = Math.tan(THREE.MathUtils.degToRad(cam.fov) / 2);
+    const th = tv * cam.aspect;
+    const pad = 0.94;
+    const d = Math.max(sh / (2 * tv * usableFrac * pad), sw / (2 * th * pad), 0.18);
+    // camera sits on the glass normal (-X, into the room) and looks straight at the center of the tube
+    ctx.rig.position.set(center.x - d, 0, center.z);
+    ctx.setEye(center.y);
+    ctx.setLook(-Math.PI / 2, 0);
+    const freeMid = topGap + usable / 2;
+    const shift = H / 2 - freeMid;
+    if (Math.abs(shift) > 1) cam.setViewOffset(W, H, 0, shift, W, H);
+    else cam.updateProjectionMatrix();
+    fitScreenPixels();
+  }
+  function fitScreenPixels() {
+    const cam = ctx.camera, cs = cornersFn();
+    const pts = cs.map(p => { const v = p.clone().project(cam); return [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight]; });
+    const w = Math.hypot(pts[1][0] - pts[0][0], pts[1][1] - pts[0][1]);
+    const h = Math.hypot(pts[2][0] - pts[0][0], pts[2][1] - pts[0][1]);
+    if (w > 40 && h > 30) scr.resize(Math.max(320, Math.min(1400, w)), Math.max(240, Math.min(1050, h)));
   }
   addEventListener('resize', () => { if (seated) setTimeout(placeCam, 80); });
+  if (window.visualViewport) visualViewport.addEventListener('resize', () => { if (seated) setTimeout(placeCam, 80); });
   function sit() {
     if (seated) return; if (ctx.sitting) ctx.stand(false); seated = true; for (const k in ctx.keys) ctx.keys[k] = false;
     const look = ctx.getLook(); preSit = { x: ctx.rig.position.x, z: ctx.rig.position.z, ...look };
@@ -213,7 +246,7 @@ export default async function initRetroPC(ctx) {
     ctx.emit('sit', { instrument: 'pc' });
   }
   function stand() {
-    if (!seated) return; stopDos(); seated = false; scr.show(false); scr.set(null); scr.el.classList.remove('live'); hud.hidden = true; kbPanel.hidden = true;
+    if (!seated) return; stopDos(); seated = false; clearFrame(); scr.show(false); scr.set(null); scr.el.classList.remove('live'); hud.hidden = true; kbPanel.hidden = true; document.body.classList.remove('pc-kb');
     if (preSit) { ctx.rig.position.set(preSit.x, 0, preSit.z); ctx.setLook(preSit.yaw, preSit.pitch); } ctx.setEye(ctx.eye); drawIdle(bootT);
     ctx.recapture(); ctx.emit('stand', { instrument: 'pc' });
   }
@@ -226,7 +259,7 @@ export default async function initRetroPC(ctx) {
   });
   hooks.keyup.push(() => seated);
   document.addEventListener('pointerlockchange', () => { pcLock = !!document.pointerLockElement && document.pointerLockElement !== ctx.renderer.domElement;
-    if (seated) tip.textContent = pcLock ? 'Mouse is inside the monitor — Esc to free it.' : (isMobile ? 'Tap the screen to use the PC.' : 'Esc again to stand up. Click the game to grab the mouse.'); });
+    if (seated) { tip.textContent = pcLock ? 'Mouse is inside the monitor — Esc to free it.' : (isMobile ? 'Tap the screen to use the PC.' : 'Esc again to stand up. Click the game to grab the mouse.'); placeCam(); } });
 
   // ---------------------------------------------------------------- on-screen keyboard (phones; same look as the piano keys)
   const kbPanel = el('div', { id: 'rsPcKb', class: 'rs-panel rs-ui', hidden: true }); document.body.appendChild(kbPanel);
@@ -244,8 +277,13 @@ export default async function initRetroPC(ctx) {
     try { if (fr && fr.contentDocument) { doc = fr.contentDocument; target = doc.activeElement && /INPUT|TEXTAREA/.test(doc.activeElement.tagName) ? doc.activeElement : doc; } } catch (e) {}
     const inp2 = doc.querySelector && doc.querySelector('[data-url]');
     if (inp2 && doc !== document) { if (!down) return; if (key === 'Backspace') inp2.value = inp2.value.slice(0, -1); else if (key === 'Enter') { const g = doc.querySelector('[data-go]'); g && g.click(); } else if (key.length === 1) inp2.value += key; return; }
-    const ev = new KeyboardEvent(down ? 'keydown' : 'keyup', { code, key, keyCode, which: keyCode, bubbles: true, cancelable: true });
-    target.dispatchEvent(ev);
+    const fire = (node) => {
+      const ev = new KeyboardEvent(down ? 'keydown' : 'keyup', { code, key, bubbles: true, cancelable: true });
+      try { Object.defineProperty(ev, 'keyCode', { get: () => keyCode }); Object.defineProperty(ev, 'which', { get: () => keyCode }); } catch (e) {}
+      node.dispatchEvent(ev);
+    };
+    fire(target);
+    try { if (fr && fr.contentWindow && fr.contentWindow !== target) fire(fr.contentWindow); } catch (e) {}
   }
   function toggleKb() { kbPanel.hidden = !kbPanel.hidden; if (seated) requestAnimationFrame(placeCam); }
 

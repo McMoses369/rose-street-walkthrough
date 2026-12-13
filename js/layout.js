@@ -87,6 +87,13 @@ export function sanitize(src) {
     return { name: String(r.name || 'Room').slice(0, 40), x0: r2(Math.min(x0, x1)), x1: r2(Math.max(x0, x1, Math.min(x0, x1) + 0.3)), z0: r2(Math.min(z0, z1)), z1: r2(Math.max(z0, z1, Math.min(z0, z1) + 0.3)) }; });
   out.buildRooms = L.buildRooms !== false;
   out.doors = (Array.isArray(L.doors) ? L.doors : []).slice(0, 60).map(d => ({ x: r2(num(d.x, -8, -40, 20)), z: r2(num(d.z, 0, -20, 20)), w: r2(num(d.w, 0.8, 0.5, 2.4)) }));
+  const kinds = { box: 1, cyl: 1, ramp: 1, plank: 1 };
+  out.blocks = (Array.isArray(L.blocks) ? L.blocks : []).slice(0, 80).map(b => {
+    const kind = kinds[b.kind] ? b.kind : 'box';
+    const w = r2(num(b.w, kind === 'cyl' ? 0.4 : 1, 0.12, 16));
+    const color = /^#[0-9a-fA-F]{6}$/.test(b.color || '') ? b.color : '#c4a574';
+    return { kind, name: String(b.name || 'Block').slice(0, 40), x: r2(num(b.x, 0, -70, 70)), z: r2(num(b.z, 4, -30, 40)), y: r2(num(b.y, 0, -0.5, 6)), w, d: r2(num(kind === 'cyl' ? w : b.d, w, 0.12, 16)), h: r2(num(b.h, kind === 'plank' ? 0.08 : 0.8, 0.04, 8)), rot: r2(num(b.rot, 0, -360, 360)), color };
+  });
   return out;
 }
 

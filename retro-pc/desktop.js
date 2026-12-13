@@ -6,12 +6,12 @@
 (function () {
   'use strict';
   var CSS = [
-    '.rd{position:relative;width:100%;height:100%;overflow:hidden;background:#008080;color:#000;font:11px "MS Sans Serif",Tahoma,"Segoe UI",Verdana,sans-serif;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;touch-action:none}',
+    '.rd{position:relative;width:100%;height:100%;overflow:hidden;background:#3d7ec8 center bottom / cover no-repeat;color:#000;font:12px "MS Sans Serif",Tahoma,"Segoe UI",Verdana,sans-serif;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;touch-action:none}',
     '.rd *{box-sizing:border-box}',
     '.rd-icons{position:absolute;left:4px;top:4px;bottom:34px;display:grid;grid-auto-flow:column;grid-template-rows:repeat(auto-fill,76px);grid-auto-columns:80px;gap:2px 4px;align-content:start;z-index:1}',
     '.rd-ico{width:80px;height:76px;overflow:hidden;padding:3px 2px;display:flex;flex-direction:column;align-items:center;gap:2px;cursor:default;text-align:center;border:1px dotted transparent}',
     '.rd-ico .g{width:32px;height:32px;display:flex;align-items:center;justify-content:center;font-size:26px;line-height:1;filter:drop-shadow(1px 1px 0 rgba(0,0,0,.5))}',
-    '.rd-ico .t{color:#fff;padding:1px 2px;line-height:1.15;text-shadow:1px 1px 1px #000;word-break:break-word}',
+    '.rd-ico .t{color:#fff;background:rgba(0,0,30,.62);padding:1px 4px;border-radius:2px;line-height:1.2;text-shadow:0 1px 0 #000,1px 0 0 #000,-1px 0 0 #000,0 0 2px #000;word-break:break-word}',
     '.rd-ico.sel{border-color:#fff}.rd-ico.sel .t{background:#000080}',
     '.rd-ico.sel .g{opacity:.75}',
     '.rd-task{position:absolute;left:0;right:0;bottom:0;height:30px;background:#c0c0c0;border-top:1px solid #fff;box-shadow:inset 0 1px 0 #dfdfdf;display:flex;align-items:center;gap:3px;padding:2px 3px;z-index:9000}',
@@ -40,7 +40,7 @@
     '.rd-tt{height:20px;margin:2px;background:linear-gradient(90deg,#000080,#1084d0);color:#fff;font-weight:bold;display:flex;align-items:center;gap:4px;padding:0 2px 0 4px;cursor:default;touch-action:none}',
     '.rd-win.inactive .rd-tt{background:linear-gradient(90deg,#808080,#b5b5b5)}',
     '.rd-tt .g{font-size:13px}.rd-tt .n{flex:1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}',
-    '.rd-wb{width:18px;height:16px;padding:0;font:bold 10px Arial,sans-serif;line-height:12px;display:flex;align-items:center;justify-content:center;box-shadow:none}',
+    '.rd-wb{width:22px;height:18px;padding:0;font:bold 11px Arial,sans-serif;line-height:14px;display:flex;align-items:center;justify-content:center;box-shadow:none}',
     '.rd-wb.x{margin-left:2px}',
     '.rd-body{flex:1;position:relative;margin:0 3px 3px;overflow:hidden;background:#c0c0c0}',
     '.rd-body iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:#008080}',
@@ -64,7 +64,7 @@
     '.rd-list{background:#fff;border:2px solid;border-color:#808080 #fff #fff #808080;overflow:auto;flex:1}',
     '.rd-list div{padding:5px 6px;border-bottom:1px solid #ddd;cursor:default}',
     '.rd-list div:hover{background:#000080;color:#fff}',
-    '.rd.compact .rd-icons{grid-template-rows:repeat(auto-fill,70px);grid-auto-columns:72px}.rd.compact .rd-ico{width:72px;height:70px}.rd.compact .rd-mi{padding:7px 16px 7px 8px}'
+    '.rd.compact{font-size:13px}.rd.compact .rd-icons{grid-template-rows:repeat(auto-fill,74px);grid-auto-columns:76px}.rd.compact .rd-ico{width:76px;height:74px}.rd.compact .rd-mi{padding:10px 16px 10px 8px}.rd.compact .rd-wb{width:28px;height:24px;font-size:13px}.rd.compact .rd-start{height:28px}'
   ].join('\n');
 
   function h(tag, cls, html) { var e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; }
@@ -91,12 +91,65 @@
     { id: 'credits', name: 'Credits & Licenses', glyph: '📄', url: 'credits.html', group: 'tools' }
   ];
 
+  // Original late-90s mountain wallpaper: blue sky, soft clouds, snowy ridges, green hills.
+  // Painted here so the desktop has a default picture without shipping a photo.
+  function mountainWallpaper() {
+    var c = document.createElement('canvas'); c.width = 960; c.height = 540;
+    var g = c.getContext('2d');
+    var sky = g.createLinearGradient(0, 0, 0, 340);
+    sky.addColorStop(0, '#3d78c4'); sky.addColorStop(0.45, '#7eb0e4'); sky.addColorStop(1, '#d5e7f6');
+    g.fillStyle = sky; g.fillRect(0, 0, 960, 540);
+    var glow = g.createRadialGradient(700, 150, 8, 700, 150, 120);
+    glow.addColorStop(0, 'rgba(255,244,214,.95)'); glow.addColorStop(1, 'rgba(255,244,214,0)');
+    g.fillStyle = glow; g.beginPath(); g.arc(700, 148, 120, 0, 7); g.fill();
+    g.fillStyle = '#fff6d4'; g.beginPath(); g.arc(700, 148, 26, 0, 7); g.fill();
+    function cloud(x, y, s) {
+      g.fillStyle = 'rgba(255,255,255,.9)';
+      g.beginPath();
+      g.ellipse(x, y, 54 * s, 20 * s, 0, 0, 7);
+      g.ellipse(x + 36 * s, y + 6, 40 * s, 16 * s, 0, 0, 7);
+      g.ellipse(x - 34 * s, y + 8, 32 * s, 14 * s, 0, 0, 7);
+      g.fill();
+    }
+    cloud(180, 90, 1.15); cloud(430, 58, 0.85); cloud(820, 100, 0.7); cloud(300, 140, 0.5);
+    function ridge(baseline, peaks, fill, snow) {
+      g.fillStyle = fill; g.beginPath(); g.moveTo(0, baseline);
+      peaks.forEach(function (p) { g.lineTo(p[0], p[1]); });
+      g.lineTo(960, baseline + 30); g.lineTo(960, 540); g.lineTo(0, 540); g.fill();
+      if (snow) peaks.forEach(function (p) {
+        if (p[1] > baseline - 36) return;
+        g.fillStyle = 'rgba(244,248,252,.92)';
+        g.beginPath(); g.moveTo(p[0], p[1]); g.lineTo(p[0] - 28, p[1] + 34); g.lineTo(p[0] + 22, p[1] + 30); g.fill();
+      });
+    }
+    ridge(300, [[0, 290], [90, 250], [160, 278], [250, 210], [340, 255], [430, 188], [520, 240], [640, 170], [760, 230], [860, 200], [960, 250]], '#7e97b4', true);
+    ridge(360, [[0, 350], [120, 310], [220, 340], [360, 280], [500, 330], [660, 270], [820, 320], [960, 300]], '#5d7c68', false);
+    var hill = g.createLinearGradient(0, 300, 0, 540);
+    hill.addColorStop(0, '#8fbf62'); hill.addColorStop(0.45, '#6ea24a'); hill.addColorStop(1, '#3f7a34');
+    g.fillStyle = hill; g.beginPath();
+    g.moveTo(0, 430);
+    g.bezierCurveTo(160, 360, 280, 400, 420, 370);
+    g.bezierCurveTo(560, 340, 700, 410, 960, 360);
+    g.lineTo(960, 540); g.lineTo(0, 540); g.fill();
+    g.fillStyle = '#2f6a32';
+    [[150, 400], [190, 392], [230, 408], [610, 390], [650, 398]].forEach(function (p) {
+      g.beginPath(); g.moveTo(p[0], p[1] - 28); g.lineTo(p[0] - 14, p[1]); g.lineTo(p[0] + 14, p[1]); g.fill();
+      g.fillRect(p[0] - 2, p[1], 4, 8);
+    });
+    return c.toDataURL('image/jpeg', 0.82);
+  }
+
   function mount(container, opts) {
     opts = opts || {};
     var base = opts.base || './'; if (!/\/$/.test(base)) base += '/';
     var mobile = !!opts.mobile;
     if (!document.getElementById('rd-css')) { var st = h('style'); st.id = 'rd-css'; st.textContent = CSS; document.head.appendChild(st); }
     var root = h('div', 'rd'); root.setAttribute('tabindex', '-1'); container.appendChild(root);
+    var wall = mountainWallpaper();
+    root.style.backgroundColor = '#3d7ec8';
+    root.style.backgroundImage = 'url(' + wall + ')';
+    root.style.backgroundSize = 'cover';
+    root.style.backgroundPosition = 'center bottom';
     var state = { wins: [], z: 10, booted: false, off: false, menuOpen: false, timers: [] };
     var api = {};
 
@@ -361,7 +414,17 @@
     }
 
     // ------------------------------------------------------------ sizing class
-    function resize() { root.classList.toggle('compact', root.clientWidth < 520); }
+    function resize() {
+      root.classList.toggle('compact', root.clientWidth < 520);
+      state.wins.forEach(function (w) {
+        if (w.max) { w.el.style.width = root.clientWidth + 'px'; w.el.style.height = Math.max(60, root.clientHeight - 30) + 'px'; return; }
+        var l = parseFloat(w.el.style.left) || 0, t = parseFloat(w.el.style.top) || 0;
+        w.el.style.left = Math.max(0, Math.min(l, Math.max(0, root.clientWidth - 48))) + 'px';
+        w.el.style.top = Math.max(0, Math.min(t, Math.max(0, root.clientHeight - 56))) + 'px';
+        if (w.el.offsetWidth > root.clientWidth - 4) w.el.style.width = Math.max(120, root.clientWidth - 8) + 'px';
+        if (w.el.offsetHeight > root.clientHeight - 34) w.el.style.height = Math.max(80, root.clientHeight - 36) + 'px';
+      });
+    }
     if (window.ResizeObserver) new ResizeObserver(resize).observe(root); on(window, 'resize', resize); resize();
 
     api = {
