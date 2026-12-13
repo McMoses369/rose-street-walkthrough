@@ -3,7 +3,7 @@
 // Drag things around, type exact numbers, add rooms and wall bumps. Every change saves itself on this device
 // (Autosave), the last 30 versions are kept (Versions), and Export/Import moves a layout between devices.
 // "Build it" rebuilds the 3D house with your layout and brings you back to where you were.
-import { el, tap, toast } from './common.js';
+import { el, tap, toast, store as saved } from './common.js';
 import { FIXED, DEFAULT_LAYOUT, sanitize, saveLayout, history, prefs, segEnd, clone } from './layout.js';
 
 export default function initLayoutEditor(ctx) {
@@ -12,6 +12,8 @@ export default function initLayoutEditor(ctx) {
   const Z1 = FIXED.front, X1 = FIXED.x1;
   const built = JSON.stringify(ext.LAY);
   let L = clone(ext.LAY), sel = null, undo = [], redo = [], dirty = false, open = false;
+  let grid = saved.get('layout:blockGrid', 0.25);
+  const SWATCH = ['#c4a574', '#a5523c', '#d9d4c6', '#6b5344', '#3f6b3a', '#4a5560', '#c0392b', '#e8d5a3', '#2c3e50', '#f4f1ea'];
   let _aoc = true;
   try { const v = localStorage.getItem('rosestreet:layout:applyOnClose'); if (v != null) _aoc = JSON.parse(v); } catch (e) {}
 
@@ -45,6 +47,10 @@ export default function initLayoutEditor(ctx) {
 #rsLay h4{margin:4px 0 6px;font:600 13px Georgia,serif;color:#e8c98f}
 #rsLay .ver{display:block;width:100%;text-align:left;margin:3px 0}
 #rsLay .help{font-size:12px;opacity:.82;line-height:1.45}
+#rsLay select{background:#0e0a07;color:#f3e6cf;border:1px solid rgba(216,182,122,.5);border-radius:6px;padding:4px 6px;font:13px system-ui}
+#rsLay .swatches{display:flex;flex-wrap:wrap;gap:5px;margin:6px 0}
+#rsLay .swatches button{width:26px;height:26px;padding:0;border-radius:5px;border:2px solid #1a120c}
+#rsLay .swatches button.on{outline:2px solid #ffd27a}
 `);
   document.head.appendChild(css);
   const root = el('div', { id: 'rsLay', class: 'rs-ui', hidden: true });
@@ -81,7 +87,7 @@ export default function initLayoutEditor(ctx) {
     renderSide(); draw();
   }
   function fixSel() {
-    if (!sel) return; const arr = { seg: L.front, bump: L.insideBumps, room: L.rooms, win: L.wingWindows, col: L.carport.cols, door: L.doors }[sel.t];
+    if (!sel) return; const arr = { seg: L.front, bump: L.insideBumps, room: L.rooms, win: L.wingWindows, col: L.carport.cols, door: L.doors, block: L.blocks }[sel.t];
     if (arr && !(sel.i < arr.length)) sel = null;
   }
   tap(bUndo, () => { if (!undo.length) return; redo.push(clone(L)); L = undo.pop(); fixSel(); auto.checked ? save('undo') : (dirty = true, setStatus()); renderSide(); draw(); });
@@ -124,6 +130,9 @@ export default function initLayoutEditor(ctx) {
   // ---------------------------------------------------------------- drawing
   const g = cv.getContext('2d');
   const snap = v => Math.round(v * 20) / 20;
+  const gsnap = v => Math.round(v / grid) * grid;
+  const rsnap = deg => { const step = grid >= 0.5 ? 15 : 5; let d = ((deg % 360) + 360) % 360; return Math.round(d / step) * step % 360; };
+  const toLocal = (b, x, z) => { const th = b.rot * Math.PI / 180, c = Math.cos(th), s = Math.sin(th), dx = x - b.x, dz = z - b.z; return { x: dx * c - dz * s, z: dx * s + dz * c }; };
   function rectW(x0, z0, x1, z1, fill, stroke, lw = 1, dash) { const [a, b] = toS(x0, z0), [c, d] = toS(x1, z1); if (fill) { g.fillStyle = fill; g.fillRect(a, b, c - a, d - b); } if (stroke) { g.setLineDash(dash || []); g.strokeStyle = stroke; g.lineWidth = lw; g.strokeRect(a, b, c - a, d - b); g.setLineDash([]); } }
   function text(t, x, z, color = '#f3e6cf', size = 12, align = 'center') { const [a, b] = toS(x, z); g.fillStyle = color; g.font = `600 ${size}px system-ui`; g.textAlign = align; g.textBaseline = 'middle'; g.fillText(t, a, b); }
   const isSel = (t, i) => sel && sel.t === t && (i === undefined || sel.i === i);
@@ -184,13 +193,49 @@ export default function initLayoutEditor(ctx) {
     // house end handle
     { const [a, b] = toS(L.houseX0, 0); g.fillStyle = isSel('house') ? '#ffd27a' : '#fff'; g.beginPath(); g.arc(a, b, 7, 0, 7); g.fill(); g.fillStyle = '#000'; g.font = 'bold 10px system-ui'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('↔', a, b + 1); }
     text('↓ the street', W ? toW(W - 60, 0)[0] : 0, 11.8, 'rgba(255,255,255,.55)', 11);
+    (L.blocks || []).forEach((b, i) => drawBlock(b, i));
+  }
+  function drawBlock(b, i) {
+    const on = isSel('block', i);
+    const [sx, sy] = toS(b.x, b.z);
+    g.save();
+    g.translate(sx, sy);
+    g.rotate(b.rot * Math.PI / 180);
+    const bw = b.w * view.sc, bd = (b.kind === 'cyl' ? b.w : b.d) * view.sc;
+    g.fillStyle = on ? 'rgba(255,210,122,.78)' : b.color;
+    g.globalAlpha = on ? 1 : 0.82;
+    g.strokeStyle = on ? '#ffd27a' : '#1a120c';
+    g.lineWidth = on ? 2.5 : 1.25;
+    if (b.kind === 'cyl') { g.beginPath(); g.arc(0, 0, bw / 2, 0, Math.PI * 2); g.fill(); g.stroke(); }
+    else { g.fillRect(-bw / 2, -bd / 2, bw, bd); g.strokeRect(-bw / 2, -bd / 2, bw, bd); if (b.kind === 'ramp') { g.beginPath(); g.moveTo(-bw / 2, bd / 2); g.lineTo(0, -bd / 2); g.lineTo(bw / 2, bd / 2); g.stroke(); } }
+    const hy = bd / 2 + 0.65 * view.sc;
+    g.globalAlpha = 1; g.beginPath(); g.moveTo(0, bd / 2); g.lineTo(0, hy); g.stroke();
+    g.beginPath(); g.arc(0, hy, 5.5, 0, Math.PI * 2); g.fillStyle = '#ffd27a'; g.fill(); g.stroke();
+    g.restore();
+    if (bw > 28) text(b.name, b.x, b.z, '#1a120c', 11);
   }
   // a doorway runs along x if it sits on a room's back/front edge, along z if on a left/right edge
   const doorHoriz = d => { let bx = 1e9, bz = 1e9; for (const r of L.rooms) { if (d.x > r.x0 - 0.1 && d.x < r.x1 + 0.1) bz = Math.min(bz, Math.abs(d.z - r.z0), Math.abs(d.z - r.z1)); if (d.z > r.z0 - 0.1 && d.z < r.z1 + 0.1) bx = Math.min(bx, Math.abs(d.x - r.x0), Math.abs(d.x - r.x1)); } return bz <= bx; };
   const outAtL = x => { if (x < L.houseX0 || x > X1) return 0; let k = 0; L.front.forEach((s, i) => { if (x >= s.x0) k = i; }); return L.front[k].out; };
 
   // ---------------------------------------------------------------- picking + dragging
+  function hitBlock(x, z) {
+    const t = Math.max(0.12, 9 / view.sc);
+    for (let i = (L.blocks || []).length - 1; i >= 0; i--) {
+      const b = L.blocks[i], loc = toLocal(b, x, z);
+      const hw = b.w / 2, hd = (b.kind === 'cyl' ? b.w : b.d) / 2;
+      if (Math.hypot(loc.x, loc.z - (hd + 0.65)) < Math.max(0.32, 12 / view.sc)) return { t: 'block', i, drag: 'rot' };
+      if (Math.abs(loc.x) <= hw + t && Math.abs(loc.z) <= hd + t) {
+        if (b.kind === 'cyl') return { t: 'block', i, drag: Math.hypot(loc.x, loc.z) > hw - t ? 'x1' : 'move' };
+        const ex = Math.abs(Math.abs(loc.x) - hw) < t, ez = Math.abs(Math.abs(loc.z) - hd) < t;
+        if (ex || ez) return { t: 'block', i, drag: (ex ? (loc.x > 0 ? 'x1' : 'x0') : '') + (ez ? (loc.z > 0 ? 'z1' : 'z0') : '') };
+        return { t: 'block', i, drag: 'move' };
+      }
+    }
+    return null;
+  }
   function hit(x, z) {
+    const blk = hitBlock(x, z); if (blk) return blk;
     const t = 9 / view.sc, C = L.carport, cz1 = Z1 + C.depth, in_ = (x0, z0, x1, z1) => x >= x0 - t && x <= x1 + t && z >= z0 - t && z <= z1 + t;
     for (let i = 0; i < C.cols.length; i++) if (in_(C.cols[i] - 0.21, cz1 - 0.53, C.cols[i] + 0.21, cz1 - 0.07)) return { t: 'col', i, drag: 'colx' };
     const sa = L.sitting, saz = Math.max(sa.z, Z1 + outAtL(sa.x) + 0.75); if (in_(sa.x - 1.0, saz - 0.8, sa.x + 2.4, saz + 0.3)) return { t: 'sitting', drag: 'move' };
@@ -211,7 +256,7 @@ export default function initLayoutEditor(ctx) {
   // pull a doorway onto the nearest room wall (within 0.4 m) so it really opens that wall
   function snapDoor(d) { let best = null; for (const r of L.rooms) { for (const z of [r.z0, r.z1]) if (d.x > r.x0 && d.x < r.x1) { const k = Math.abs(d.z - z); if (k < 0.4 && (!best || k < best.k)) best = { k, z }; } for (const x of [r.x0, r.x1]) if (d.z > r.z0 && d.z < r.z1) { const k = Math.abs(d.x - x); if (k < 0.4 && (!best || k < best.k)) best = { k, x }; } }
     if (best) { if (best.z !== undefined) d.z = best.z; else d.x = best.x; } }
-  const cursorFor = h => !h ? 'grab' : h.drag === 'move' ? 'move' : /x/.test(h.drag) && !/z/.test(h.drag) ? 'ew-resize' : (h.drag === 'out' || h.drag === 'd' || h.drag === 'depth' || h.drag === 'z0' || h.drag === 'z1') ? 'ns-resize' : h.drag === 'none' ? 'pointer' : 'nwse-resize';
+  const cursorFor = h => !h ? 'grab' : h.drag === 'rot' ? 'crosshair' : h.drag === 'move' ? 'move' : /x/.test(h.drag) && !/z/.test(h.drag) ? 'ew-resize' : (h.drag === 'out' || h.drag === 'd' || h.drag === 'depth' || h.drag === 'z0' || h.drag === 'z1') ? 'ns-resize' : h.drag === 'none' ? 'pointer' : 'nwse-resize';
   let drag = null; const ptrs = new Map();
   cv.addEventListener('pointerdown', e => {
     cv.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, { x: e.offsetX, y: e.offsetY });
@@ -239,6 +284,24 @@ export default function initLayoutEditor(ctx) {
     if (h.t === 'stoop') { const s = L.stoop, o = B.stoop; if (h.drag === 'move') { s.x0 = snap(o.x0 + dx); s.x1 = snap(o.x1 + dx); } if (h.drag === 'x0') s.x0 = Math.min(o.x1 - 0.6, snap(o.x0 + dx)); if (h.drag === 'x1') s.x1 = Math.max(o.x0 + 0.6, snap(o.x1 + dx)); if (h.drag === 'd') s.d = Math.max(0.4, Math.min(2.5, snap(o.d + dz))); }
     if (h.t === 'door') { const d = L.doors[h.i], o = B.doors[h.i]; d.x = snap(o.x + dx); d.z = snap(o.z + dz); snapDoor(d); }
     if (h.t === 'sitting') { L.sitting.x = snap(B.sitting.x + dx); L.sitting.z = Math.max(3.9, snap(B.sitting.z + dz)); }
+    if (h.t === 'block') {
+      const b = L.blocks[h.i], o = B.blocks[h.i];
+      const th = o.rot * Math.PI / 180, c = Math.cos(th), s = Math.sin(th);
+      const lx = dx * c - dz * s, lz = dx * s + dz * c;
+      if (h.drag === 'move') { b.x = gsnap(o.x + dx); b.z = gsnap(o.z + dz); }
+      else if (h.drag === 'rot') b.rot = rsnap(Math.atan2(x - o.x, z - o.z) * 180 / Math.PI);
+      else {
+        const fit = v => Math.max(0.15, gsnap(v));
+        let nw = o.w, nd = o.d, sx = 0, sz = 0;
+        if (h.drag.includes('x1')) { nw = fit(o.w + lx); sx += (nw - o.w) / 2; }
+        if (h.drag.includes('x0')) { nw = fit(o.w - lx); sx -= (nw - o.w) / 2; }
+        if (h.drag.includes('z1')) { nd = fit(o.d + lz); sz += (nd - o.d) / 2; }
+        if (h.drag.includes('z0')) { nd = fit(o.d - lz); sz -= (nd - o.d) / 2; }
+        if (o.kind === 'cyl') { nw = nd = Math.max(nw, nd); sx = 0; sz = 0; b.x = o.x; b.z = o.z; }
+        b.w = nw; b.d = nd;
+        if (o.kind !== 'cyl') { b.x = o.x + sx * c + sz * s; b.z = o.z - sx * s + sz * c; }
+      }
+    }
     renderSide(true); draw();
   });
   const up = e => { ptrs.delete(e.pointerId); if (!drag) return; const d = drag; drag = null;
@@ -263,10 +326,24 @@ export default function initLayoutEditor(ctx) {
   }
   const btn = (txt, fn, attrs = {}) => { const b = el('button', attrs, txt); tap(b, fn); return b; };
   const change = (why, fn) => { const before = clone(L); fn(); commit(before, why); };
+  function addBlock(kind) {
+    if (!L.blocks) L.blocks = [];
+    const spec = { box: { w: 1, d: 1, h: 0.8, name: 'Block' }, cyl: { w: 0.45, d: 0.45, h: 2.2, name: 'Column' }, ramp: { w: 1.2, d: 1.8, h: 0.55, name: 'Ramp' }, plank: { w: 1.6, d: 0.35, h: 0.08, name: 'Plank' } }[kind];
+    let x = gsnap(view.cx), z = gsnap(view.cz);
+    if (z < 4.2 && z > -4 && x > L.houseX0 && x < X1) z = gsnap(6.4);
+    change('added a ' + spec.name.toLowerCase(), () => { L.blocks.push({ kind, x, z, y: 0, rot: 0, color: '#c4a574', ...spec }); sel = { t: 'block', i: L.blocks.length - 1 }; });
+  }
+  function gridRow() {
+    const selEl = el('select');
+    [[0.1, '10 cm'], [0.25, '25 cm'], [0.5, '50 cm'], [1, '1 m']].forEach(([v, lab]) => { const o = el('option', { value: String(v) }, lab); if (Math.abs(grid - v) < 1e-6) o.selected = true; selEl.append(o); });
+    selEl.addEventListener('change', () => { grid = parseFloat(selEl.value) || 0.25; saved.set('layout:blockGrid', grid); });
+    return el('label', { class: 'f' }, 'Block grid', selEl);
+  }
   function renderSide(live) {
     if (live && sel) { side.querySelectorAll('input[type=number]').forEach(i => { if (i._get) i.value = i._get(); }); return; }
     side.innerHTML = '';
     const s = sel;
+    if (!s || (s.t !== 'versions' && s.t !== 'copy')) side.append(gridRow());
     if (!s) {
       side.append(el('h4', {}, 'How it works'), el('div', { class: 'help' },
         el('div', {}, '• Drag the brick-colored front wall parts toward the street to make them stand out. Drag the white tick between two parts to move where one ends.'),
@@ -276,6 +353,7 @@ export default function initLayoutEditor(ctx) {
         el('div', {}, '• Everything saves by itself (Autosave). 🕘 Versions goes back to an earlier layout. ⬇ Export makes a backup file you can open on your phone with ⬆ Import.'),
         el('div', {}, '• The colored boxes are the rooms behind the living room doors. Drag a box to move it, drag its edges to resize. The green bars are doorways: drag one onto a wall to open it.'),
         el('div', {}, '• 📋 Copy for Claude copies your whole layout as text. Paste it in the chat and Claude can bake it in as the default.'),
+        el('div', {}, '• Blockout: add a block, column, ramp, or plank. Drag it to move, drag an edge to resize, drag the gold handle to rotate. The block grid snaps those. Pick a color, then 🏠 Build it to see it in the yard. Undo works for blocks too.'),
         el('div', {}, '• 🏠 Build it rebuilds the 3D house with your layout.')),
         el('label', { class: 'sw', style: 'margin:6px 0' }, (() => { const c = el('input', { type: 'checkbox' }); c.checked = L.buildRooms; c.addEventListener('change', () => change(c.checked ? 'rooms on' : 'rooms off', () => { L.buildRooms = c.checked; })); return c; })(), 'Build rooms in 3D'),
         el('h4', {}, 'Add'),
@@ -284,6 +362,12 @@ export default function initLayoutEditor(ctx) {
           btn('＋ Doorway', () => change('added a doorway', () => { const d = { x: snap(view.cx), z: snap(view.cz), w: 0.8 }; snapDoor(d); L.doors.push(d); sel = { t: 'door', i: L.doors.length - 1 }; })),
           btn('＋ Inside bump', () => change('added an inside bump', () => { L.insideBumps.push({ x0: 0, x1: 0.8, depth: 0.3, name: 'Wall bump' }); sel = { t: 'bump', i: L.insideBumps.length - 1 }; })),
           btn('＋ Wing window', () => change('added a window', () => { L.wingWindows.push(snap((L.houseX0 + FIXED.interiorX0) / 2)); sel = { t: 'win', i: L.wingWindows.length - 1 }; }))),
+        el('h4', {}, 'Blockout'),
+        el('div', { class: 'rs-row' },
+          btn('＋ Block', () => addBlock('box')),
+          btn('＋ Column', () => addBlock('cyl')),
+          btn('＋ Ramp', () => addBlock('ramp')),
+          btn('＋ Plank', () => addBlock('plank'))),
         el('div', { class: 'rs-row' }, btn('Fit to screen', () => { fit(); draw(); })));
       return;
     }
@@ -323,6 +407,20 @@ export default function initLayoutEditor(ctx) {
     if (s.t === 'win') { side.append(el('h4', {}, 'Bedroom wing window'), f('Middle at x (m)', () => L.wingWindows[s.i], v => L.wingWindows[s.i] = v), el('div', { class: 'help' }, 'Each wing window gets a window unit.'),
       el('div', { class: 'rs-row' }, btn('Delete', () => change('deleted a window', () => { L.wingWindows.splice(s.i, 1); sel = null; }), { 'data-del': 1 }))); }
     if (s.t === 'house') side.append(el('h4', {}, 'Left end of the house'), f('x (m)', () => L.houseX0, v => { L.houseX0 = v; L.front[0].x0 = v; }), el('div', { class: 'help' }, 'Makes the bedroom wing longer or shorter.'));
+    if (s.t === 'block') {
+      const b = L.blocks[s.i];
+      const sw = el('div', { class: 'swatches' });
+      SWATCH.forEach(hex => { const bt = el('button', { style: 'background:' + hex, title: hex }); if (b.color.toLowerCase() === hex) bt.className = 'on'; tap(bt, () => change('recolored a block', () => { b.color = hex; })); sw.append(bt); });
+      side.append(el('h4', {}, b.kind === 'cyl' ? 'Column' : b.kind === 'ramp' ? 'Ramp' : b.kind === 'plank' ? 'Plank' : 'Block'),
+        f('Name', () => b.name, v => b.name = v), f('x (m)', () => b.x, v => b.x = v), f('z (m)', () => b.z, v => b.z = v), f('Height off the ground (m)', () => b.y, v => b.y = v),
+        f(b.kind === 'cyl' ? 'Diameter (m)' : 'Width (m)', () => b.w, v => { b.w = v; if (b.kind === 'cyl') b.d = v; }),
+        ...(b.kind === 'cyl' ? [] : [f('Depth (m)', () => b.d, v => b.d = v)]),
+        f('Tall (m)', () => b.h, v => b.h = v), f('Rotation (degrees)', () => b.rot, v => b.rot = v, 5),
+        el('div', { class: 'rs-row' }, btn('↺ −15°', () => change('rotated a block', () => { b.rot = rsnap(b.rot - 15); })), btn('+15° ↻', () => change('rotated a block', () => { b.rot = rsnap(b.rot + 15); }))),
+        el('div', {}, 'Color'), sw,
+        el('div', { class: 'help' }, 'Drag the shape to move it. Drag an edge to resize. Drag the gold handle to turn it. Snaps to the block grid. Build it to place the shape in the 3D yard.'),
+        el('div', { class: 'rs-row' }, btn('Delete', () => change('deleted a block', () => { L.blocks.splice(s.i, 1); sel = null; }), { 'data-del': 1 })));
+    }
     side.append(el('div', { class: 'rs-row' }, btn('Done', () => { sel = null; renderSide(); draw(); })));
   }
 

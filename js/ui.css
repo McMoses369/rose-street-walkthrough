@@ -47,6 +47,7 @@
 #rsEP .lcd{background:#a9c48c;color:#1d2614;font:bold 13px 'Courier New',monospace;border-radius:4px;padding:3px 8px;min-width:170px;text-align:center}
 #rsEP button{background:#55585c;border-color:#888;border-radius:7px;min-height:32px;padding:4px 8px}
 #rsPcHud{left:0;right:0;margin:0 auto;width:fit-content;bottom:calc(8px + env(safe-area-inset-bottom));display:flex;gap:6px;flex-wrap:wrap;justify-content:center;max-width:96vw;padding:6px 8px}
+body.pc-kb #rsPcHud{bottom:calc(var(--pc-kb-h, 220px) + 6px + env(safe-area-inset-bottom))}
 #rsPcHud button{white-space:nowrap}
 @media (max-width:820px),(max-height:500px){#rsPcHud{gap:4px;padding:4px 6px}#rsPcHud button{padding:5px 9px;font-size:13px;min-height:0}}
 #rsPcKb{left:0;right:0;bottom:0;border-radius:12px 12px 0 0;padding:6px;display:grid;gap:4px}

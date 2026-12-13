@@ -40,6 +40,7 @@ export class ProjectedScreen {
     ctx.anims.push({ update: () => { this.update(); return true; } });
   }
   set(node) { this.el.innerHTML = ''; this.content = node; if (node) this.el.append(node); this.el.append(this.osd, this.msg); }
+  resize(w, h) { this.w = Math.max(160, Math.round(w)); this.h = Math.max(120, Math.round(h)); this.el.style.width = this.w + 'px'; this.el.style.height = this.h + 'px'; }
   show(on) { this.active = on; if (!on) this.el.style.display = 'none'; }
   update() {
     if (!this.active) return; const { camera, renderer } = this.ctx; const cs = this.corners(); camera.getWorldPosition(this.cam);
