@@ -1195,6 +1195,20 @@
      "pattern": "oldshow"
     }
    ]
+  },
+  {
+   "num": 28,
+   "name": "Spelunkr TV — retro cable simulator ↗",
+   "official": "Spelunkr TV (official website; opens in Safari)",
+   "sources": [
+    {
+     "type": "link",
+     "service": "Spelunkr TV",
+     "title": "Spelunkr — Cable TV, but weirder",
+     "url": "https://spelunkr.tv/",
+     "blurb": "Open the original Spelunkr channel simulator in Safari: scheduled Internet Archive channels and its retro guide. Spelunkr blocks other websites from embedding it, so this opens a separate tab; it does not play inside this 3D TV."
+    }
+   ]
   }
  ]
 }
