@@ -1,0 +1,136 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><link rel="icon" href="data:,">
+<title>Gem Swap</title><link rel="stylesheet" href="xp.css">
+<!-- Gem Swap - original match-three game, code and art written for this site (MIT). -->
+</head><body>
+<canvas id="game"></canvas>
+<div class="bar" id="tbar"><button class="b" id="bhint">💡 Hint</button><button class="b" id="bnew">↻ New game</button></div>
+<div class="toast" id="toast"></div>
+<div class="panel" id="start"><div class="card"><h1>💎 GEM SWAP</h1><p>Swap two side-by-side gems to line up 3 or more of a kind. Match 4 for a Flame Gem, 5 for a Star Gem. Fill the bar to reach the next level.</p>
+<p class="keys" id="keys"></p><button class="b green" id="play">▶ Play</button> <button class="b" id="snd">🔊 Sound on</button></div></div>
+<script type="module">
+import { touch, $, tone, chord, best, saveBest, loop, tapBtn, toast, setMuted, isMuted } from './common.js';
+const cv = $('#game'), g = cv.getContext('2d'), N = 8, T = 7;
+const COLS = [['#ff2d4a', '#ffb3bd', '#8a0016'], ['#ff8c1a', '#ffd9a8', '#8a3d00'], ['#ffe11a', '#fff7b3', '#8a7400'], ['#2fe36a', '#b9ffd0', '#0a6b2b'], ['#2f8cff', '#b9dcff', '#0a3a8a'], ['#b04dff', '#e6c4ff', '#4a0a8a'], ['#f2f6ff', '#ffffff', '#7a88a8']];
+let CS = 50, OX = 0, OY = 0, sprites = [], grid = [], state = 'menu', score = 0, level = 1, lvScore = 0, combo = 1, sel = null, swap = null, idleT = 0, hintCells = null, parts = [], busy = 0, flashT = 0;
+const target = () => 1200 + level * 600;
+
+// ---- gem art (pre-drawn per size: faceted shapes with a highlight)
+function shape(q, t, r) { q.beginPath(); const P = (n, rot = 0, rr = r) => { for (let i = 0; i < n; i++) { const a = rot + i / n * Math.PI * 2; q.lineTo(Math.cos(a) * rr, Math.sin(a) * rr); } q.closePath(); };
+  if (t === 0) { const s = r * .82; q.moveTo(-s, -s * .6); q.lineTo(-s * .6, -s); q.lineTo(s * .6, -s); q.lineTo(s, -s * .6); q.lineTo(s, s * .6); q.lineTo(s * .6, s); q.lineTo(-s * .6, s); q.lineTo(-s, s * .6); q.closePath(); }
+  else if (t === 1) P(6, Math.PI / 6); else if (t === 2) P(4, -Math.PI / 2, r * 1.02); else if (t === 3) P(8, Math.PI / 8, r * .92); else if (t === 4) q.arc(0, 0, r * .86, 0, 7); else if (t === 5) P(3, -Math.PI / 2, r * 1.05);
+  else if (t === 6) P(5, -Math.PI / 2, r * .95);
+  else { for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i / 10 * Math.PI * 2, rr = i % 2 ? r * .45 : r * 1.0; q.lineTo(Math.cos(a) * rr, Math.sin(a) * rr); } q.closePath(); } }
+function makeSprites() { sprites = COLS.map(([c, hi, lo], t) => { const s = document.createElement('canvas'); s.width = s.height = CS * 2; const q = s.getContext('2d'); q.translate(CS, CS); const r = CS * .4;
+  q.shadowColor = c; q.shadowBlur = CS * .22; shape(q, t, r); const gr = q.createRadialGradient(-r * .3, -r * .35, r * .1, 0, 0, r * 1.1); gr.addColorStop(0, hi); gr.addColorStop(.45, c); gr.addColorStop(1, lo); q.fillStyle = gr; q.fill(); q.shadowBlur = 0;
+  q.save(); shape(q, t, r); q.clip(); q.globalAlpha = .35; q.fillStyle = '#fff'; q.beginPath(); q.moveTo(-r, -r); q.lineTo(r * .2, -r); q.lineTo(-r * .2, 0); q.lineTo(-r, r * .1); q.fill(); q.globalAlpha = .18; q.fillStyle = '#000'; q.beginPath(); q.moveTo(r, r); q.lineTo(-r * .1, r); q.lineTo(r * .3, 0); q.lineTo(r, -r * .1); q.fill(); q.restore();
+  q.lineWidth = Math.max(1, CS * .03); q.strokeStyle = 'rgba(255,255,255,.7)'; shape(q, t, r); q.stroke(); q.fillStyle = 'rgba(255,255,255,.9)'; q.beginPath(); q.ellipse(-r * .3, -r * .42, r * .16, r * .08, -.6, 0, 7); q.fill(); return s; }); }
+function layout() { const dpr = Math.min(devicePixelRatio || 1, 2), w = innerWidth, h = innerHeight; cv.width = w * dpr; cv.height = h * dpr; cv.style.width = w + 'px'; cv.style.height = h + 'px'; g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const portrait = h > w; const top = portrait ? 78 : 12, bottom = 58; CS = Math.floor(Math.min((h - top - bottom) / N, (portrait ? w - 12 : w - 220) / N)); OX = Math.round(portrait ? (w - CS * N) / 2 : Math.max(200, (w - CS * N) / 2 + 90)); OY = top; makeSprites(); }
+addEventListener('resize', layout); layout();
+
+// ---- board logic
+const rnd = () => Math.random() * T | 0, gem = (t = rnd(), sp = 0) => ({ t, sp, dy: 0, vy: 0, dx: 0, sc: 1, dying: 0 });
+function fresh() { grid = []; for (let r = 0; r < N; r++) { grid.push([]); for (let c = 0; c < N; c++) { let t; do t = rnd(); while ((c > 1 && grid[r][c - 1].t === t && grid[r][c - 2].t === t) || (r > 1 && grid[r - 1][c].t === t && grid[r - 2][c].t === t)); grid[r].push(gem(t)); } }
+  if (!findMove()) fresh(); }
+function runs() { const out = []; for (let r = 0; r < N; r++) { let c = 0; while (c < N) { let e = c + 1; while (e < N && grid[r][e] && grid[r][c] && grid[r][e].t === grid[r][c].t && grid[r][c].sp !== 2) e++; if (e - c >= 3) out.push({ cells: Array.from({ length: e - c }, (_, k) => [r, c + k]), dir: 'h' }); c = e; } }
+  for (let c = 0; c < N; c++) { let r = 0; while (r < N) { let e = r + 1; while (e < N && grid[e][c] && grid[r][c] && grid[e][c].t === grid[r][c].t && grid[r][c].sp !== 2) e++; if (e - r >= 3) out.push({ cells: Array.from({ length: e - r }, (_, k) => [r + k, c]), dir: 'v' }); r = e; } } return out; }
+function swapCells(a, b) { const t = grid[a[0]][a[1]]; grid[a[0]][a[1]] = grid[b[0]][b[1]]; grid[b[0]][b[1]] = t; }
+function findMove() { for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) for (const [dr, dc] of [[0, 1], [1, 0]]) { const r2 = r + dr, c2 = c + dc; if (r2 >= N || c2 >= N) continue;
+  if (grid[r][c].sp === 2 || grid[r2][c2].sp === 2) return [[r, c], [r2, c2]]; swapCells([r, c], [r2, c2]); const ok = runs().length > 0; swapCells([r, c], [r2, c2]); if (ok) return [[r, c], [r2, c2]]; } return null; }
+
+function trySwap(a, b) { if (busy || state !== 'play') return; swap = { a, b, t: 0, back: false }; busy = 1; idleT = 0; hintCells = null; tone(500, .04, 'sine', .1); }
+function afterSwap() { const { a, b } = swap; swapCells(a, b); const A = grid[a[0]][a[1]], B2 = grid[b[0]][b[1]];
+  if (A.sp === 2 || B2.sp === 2) { const star = A.sp === 2 ? a : b, other = A.sp === 2 ? B2 : A; swap = null; starBlast(star, other.sp === 2 ? -1 : other.t); return; }
+  const rs = runs(); if (!rs.length) { swap = { a, b, t: 0, back: true }; swapCells(a, b); tone(180, .12, 'square', .1); return; } swap = null; resolve(rs, [a, b]); }
+function starBlast(at, t) { const kill = new Set([at[0] * N + at[1]]); for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) if (t < 0 || grid[r][c].t === t) kill.add(r * N + c); chord([784, 988, 1175, 1568], .2, 'sine', .15); flashT = .3; toast('STAR GEM!', 900); clearCells(kill, null); }
+function resolve(rs, swapped) {
+  const kill = new Set(), make = [];
+  for (const run of rs) { run.cells.forEach(([r, c]) => kill.add(r * N + c));
+    if (run.cells.length >= 4) { let at = run.cells[Math.floor(run.cells.length / 2)]; if (swapped) for (const s of swapped) if (run.cells.some(([r, c]) => r === s[0] && c === s[1])) at = s; make.push({ at, t: grid[run.cells[0][0]][run.cells[0][1]].t, sp: run.cells.length >= 5 ? 2 : 1 }); } }
+  // L and T shapes (a cell in both a row and a column run) also make a flame gem
+  const hs = new Set(), vs = new Set(); rs.forEach((run) => run.cells.forEach(([r, c]) => (run.dir === 'h' ? hs : vs).add(r * N + c)));
+  for (const k of hs) if (vs.has(k) && !make.some((m) => m.at[0] * N + m.at[1] === k)) make.push({ at: [k / N | 0, k % N], t: grid[k / N | 0][k % N].t, sp: 1 });
+  clearCells(kill, make);
+}
+function clearCells(kill, make) {
+  // flame gems caught in the blast explode 3x3, star gems clear their color
+  let grew = true; while (grew) { grew = false; for (const k of [...kill]) { const r = k / N | 0, c = k % N, gm = grid[r][c]; if (gm && gm.sp === 1 && !gm.boomed) { gm.boomed = true; flashT = .2; tone(120, .25, 'sawtooth', .15, -60);
+        for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) { const rr = r + dr, cc = c + dc; if (rr >= 0 && rr < N && cc >= 0 && cc < N && !kill.has(rr * N + cc)) { kill.add(rr * N + cc); grew = true; } } } } }
+  const pts = kill.size * 10 * combo * level; score += pts; lvScore += pts;
+  for (const k of kill) { const r = k / N | 0, c = k % N, gm = grid[r][c]; if (!gm) continue; gm.dying = .001; const col = COLS[gm.t] ? COLS[gm.t][0] : '#fff';
+    for (let i = 0; i < 6; i++) parts.push({ x: OX + (c + .5) * CS, y: OY + (r + .5) * CS, vx: (Math.random() - .5) * 300, vy: (Math.random() - .8) * 300, life: .6, c: col, s: 2 + Math.random() * 3 }); }
+  if (make) for (const m of make) { const k = m.at[0] * N + m.at[1]; kill.delete(k); grid[m.at[0]][m.at[1]] = gem(m.sp === 2 ? -1 : m.t, m.sp); grid[m.at[0]][m.at[1]].sc = 1.6; tone(m.sp === 2 ? 1568 : 1046, .2, 'triangle', .15); }
+  pendingKill = kill; const n = [0, 523, 587, 659, 698, 784, 880, 988, 1047][Math.min(8, combo)]; tone(n, .12, 'triangle', .18); tone(n * 1.5, .12, 'sine', .1, 0, .05);
+  if (combo >= 3) toast(['', '', '', 'GOOD!', 'GREAT!', 'AMAZING!', 'INCREDIBLE!'][Math.min(6, combo)] || 'UNREAL!', 800);
+  busy = 2; dieT = .22;
+}
+let pendingKill = null, dieT = 0;
+function collapse() {
+  for (const k of pendingKill) grid[k / N | 0][k % N] = null; pendingKill = null;
+  for (let c = 0; c < N; c++) { let w = N - 1; for (let r = N - 1; r >= 0; r--) if (grid[r][c]) { if (w !== r) { grid[w][c] = grid[r][c]; grid[w][c].dy -= (w - r) * CS; grid[r][c] = null; } w--; }
+    let spawned = 0; for (let r = w; r >= 0; r--) { spawned++; const gm = gem(); gm.dy = -(w + 1 + 0) * CS - spawned * 0; gm.dy = -(w + 1) * CS; grid[r][c] = gm; } }
+  busy = 3;
+}
+function settleCheck() { const rs = runs(); if (rs.length) { combo++; resolve(rs, null); return; }
+  combo = 1; busy = 0;
+  if (lvScore >= target()) { level++; lvScore = 0; chord([523, 659, 784, 1047, 1319], .25, 'triangle', .15); toast('LEVEL ' + level + '!', 1500); }
+  if (!findMove()) { toast('NO MOVES · SHUFFLE', 1200); setTimeout(() => { fresh(); grid.forEach((row, r) => row.forEach((gm) => gm.dy = -(N + 2) * CS - r * 10)); busy = 3; }, 900); busy = 4; }
+  if (score > best('gems')) saveBest('gems', score);
+}
+
+// ---- input: tap one gem then a neighbor, or drag a gem toward a neighbor
+let down = null;
+const cellAt = (x, y) => { const c = Math.floor((x - OX) / CS), r = Math.floor((y - OY) / CS); return r >= 0 && r < N && c >= 0 && c < N ? [r, c] : null; };
+cv.addEventListener('pointerdown', (e) => { if (state !== 'play' || busy) return; const p = cellAt(e.clientX, e.clientY); if (!p) { sel = null; return; }
+  if (sel && Math.abs(sel[0] - p[0]) + Math.abs(sel[1] - p[1]) === 1) { trySwap(sel, p); sel = null; return; } sel = p; down = { x: e.clientX, y: e.clientY, p }; tone(700, .03, 'sine', .08); });
+cv.addEventListener('pointermove', (e) => { if (!down || busy) return; const dx = e.clientX - down.x, dy = e.clientY - down.y; if (Math.max(Math.abs(dx), Math.abs(dy)) < CS * .35) return;
+  const [r, c] = down.p, q = Math.abs(dx) > Math.abs(dy) ? [r, c + Math.sign(dx)] : [r + Math.sign(dy), c]; down = null; if (q[0] < 0 || q[0] >= N || q[1] < 0 || q[1] >= N) return; sel = null; trySwap([r, c], q); });
+addEventListener('pointerup', () => down = null);
+tapBtn($('#bhint'), () => { if (state === 'play' && !busy) { hintCells = findMove(); score = Math.max(0, score - 50 * level); } });
+tapBtn($('#bnew'), () => { if (state === 'play') start(); });
+$('#keys').textContent = touch ? 'Drag a gem toward its neighbor, or tap one and then the other.' : 'Drag a gem toward its neighbor, or click one and then the other.';
+function start() { $('#start').hidden = true; score = 0; level = 1; lvScore = 0; combo = 1; sel = null; busy = 0; parts = []; fresh(); grid.forEach((row, r) => row.forEach((gm, c) => gm.dy = -(N + 1) * CS - (N - r) * 18 - c * 6)); busy = 3; state = 'play'; chord([523, 659, 784], .15); }
+tapBtn($('#play'), start);
+const sndB = $('#snd'); const sndUI = () => sndB.textContent = isMuted() ? '🔇 Sound off' : '🔊 Sound on'; sndUI(); tapBtn(sndB, () => { setMuted(!isMuted()); sndUI(); });
+fresh();
+
+// ---- frame
+let tt = 0;
+loop((dt) => {
+  tt += dt; flashT = Math.max(0, flashT - dt); idleT += dt;
+  if (swap) { swap.t += dt / .16; if (swap.t >= 1) { if (swap.back) { swap = null; busy = 0; } else afterSwap(); } }
+  if (busy === 2) { dieT -= dt; for (const row of grid) for (const gm of row) if (gm && gm.dying) gm.dying += dt; if (dieT <= 0) collapse(); }
+  if (busy === 3) { let moving = false; for (const row of grid) for (const gm of row) { if (!gm) continue; if (gm.dy < 0) { gm.vy += 2600 * dt; gm.dy = Math.min(0, gm.dy + gm.vy * dt); moving = true; if (gm.dy === 0) { gm.vy = 0; } } }
+    if (!moving) { tone(260, .03, 'sine', .05); settleCheck(); } }
+  if (state === 'play' && !busy && idleT > 7 && !hintCells) hintCells = findMove();
+  for (const p of parts) { p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 600 * dt; p.life -= dt; } parts = parts.filter((p) => p.life > 0);
+  // draw
+  const w = innerWidth, h = innerHeight; const hue = (level * 47) % 360;
+  let gr = g.createLinearGradient(0, 0, w, h); gr.addColorStop(0, `hsl(${hue},55%,10%)`); gr.addColorStop(1, `hsl(${(hue + 60) % 360},60%,6%)`); g.fillStyle = gr; g.fillRect(0, 0, w, h);
+  for (let i = 0; i < 5; i++) { const x = w * (.5 + .45 * Math.sin(tt * .1 + i * 1.7)), y = h * (.5 + .45 * Math.cos(tt * .13 + i * 2.3)), r = Math.max(w, h) * .35; const q = g.createRadialGradient(x, y, 0, x, y, r); q.addColorStop(0, `hsla(${(hue + i * 50) % 360},80%,50%,.12)`); q.addColorStop(1, 'transparent'); g.fillStyle = q; g.fillRect(0, 0, w, h); }
+  // board well
+  g.fillStyle = 'rgba(0,0,0,.45)'; g.strokeStyle = 'rgba(200,220,255,.5)'; g.lineWidth = 2; g.beginPath(); g.roundRect(OX - 6, OY - 6, CS * N + 12, CS * N + 12, 12); g.fill(); g.stroke();
+  for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) { if ((r + c) % 2) { g.fillStyle = 'rgba(255,255,255,.04)'; g.fillRect(OX + c * CS, OY + r * CS, CS, CS); } }
+  g.save(); g.beginPath(); g.rect(OX - 4, OY - 4, CS * N + 8, CS * N + 8); g.clip();
+  for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) { const gm = grid[r] && grid[r][c]; if (!gm) continue; let x = OX + c * CS, y = OY + r * CS + gm.dy;
+    if (swap) { const k = Math.min(1, swap.t), e = swap.back ? 1 - k : k, [A, B2] = [swap.a, swap.b]; if (r === A[0] && c === A[1]) { x += (B2[1] - A[1]) * CS * (swap.back ? 1 - k : k); y += (B2[0] - A[0]) * CS * (swap.back ? 1 - k : k); } else if (r === B2[0] && c === B2[1]) { x += (A[1] - B2[1]) * CS * (swap.back ? 1 - k : k); y += (A[0] - B2[0]) * CS * (swap.back ? 1 - k : k); } }
+    gm.sc += (1 - gm.sc) * Math.min(1, dt * 8); let s = gm.sc; if (gm.dying) s = Math.max(0, 1 - gm.dying / .22);
+    const isSel = sel && sel[0] === r && sel[1] === c, isHint = hintCells && hintCells.some(([a, b]) => a === r && b === c);
+    if (isSel) { s *= 1 + Math.sin(tt * 10) * .06; g.fillStyle = 'rgba(255,255,255,.18)'; g.fillRect(x + 1, y + 1, CS - 2, CS - 2); }
+    if (isHint) s *= 1 + Math.abs(Math.sin(tt * 6)) * .15;
+    const cx = x + CS / 2, cy = y + CS / 2, sz = CS * 2 * s;
+    if (gm.sp === 2) { g.save(); g.translate(cx, cy); g.rotate(tt * 2); const rg = g.createRadialGradient(0, 0, 2, 0, 0, CS * .55 * s); rg.addColorStop(0, '#fff'); rg.addColorStop(.4, `hsl(${tt * 200 % 360},100%,70%)`); rg.addColorStop(1, 'transparent'); g.fillStyle = rg; g.beginPath(); shape(g, 7, CS * .45 * s); g.fill(); g.restore(); continue; }
+    if (gm.sp === 1) { const fl = g.createRadialGradient(cx, cy, 2, cx, cy, CS * .6); fl.addColorStop(0, `rgba(255,${160 + Math.sin(tt * 12) * 60 | 0},40,.8)`); fl.addColorStop(1, 'transparent'); g.fillStyle = fl; g.fillRect(x - CS * .1, y - CS * .1, CS * 1.2, CS * 1.2); }
+    g.drawImage(sprites[gm.t], cx - sz / 2, cy - sz / 2, sz, sz);
+    if (Math.random() < .002) parts.push({ x: cx + (Math.random() - .5) * CS * .5, y: cy - CS * .2, vx: 0, vy: -20, life: .5, c: '#fff', s: 2, tw: 1 }); }
+  g.restore();
+  for (const p of parts) { g.globalAlpha = Math.max(0, p.life * 1.6); g.fillStyle = p.c; if (p.tw) { g.fillRect(p.x - 4, p.y - .5, 8, 1); g.fillRect(p.x - .5, p.y - 4, 1, 8); } else { g.beginPath(); g.arc(p.x, p.y, p.s, 0, 7); g.fill(); } } g.globalAlpha = 1;
+  if (flashT > 0) { g.fillStyle = `rgba(255,255,255,${flashT})`; g.fillRect(0, 0, w, h); }
+  // score + level bar
+  const portrait = h > w, bx = portrait ? 12 : 16, by = portrait ? 10 : OY + 10, bw = portrait ? w - 24 : Math.min(180, OX - 40);
+  g.fillStyle = '#fff'; g.font = `bold ${portrait ? 22 : 26}px Tahoma, sans-serif`; g.textAlign = 'left'; g.shadowColor = '#000'; g.shadowBlur = 6; g.fillText(score.toLocaleString(), bx, by + 22);
+  g.font = 'bold 13px Tahoma, sans-serif'; g.fillStyle = '#cde'; g.fillText('LEVEL ' + level + '   BEST ' + best('gems').toLocaleString(), bx, by + 42); g.shadowBlur = 0;
+  g.fillStyle = 'rgba(255,255,255,.15)'; g.beginPath(); g.roundRect(bx, by + 50, bw, 12, 6); g.fill(); const k = Math.min(1, lvScore / target()); const lg = g.createLinearGradient(bx, 0, bx + bw, 0); lg.addColorStop(0, '#2fe36a'); lg.addColorStop(.5, '#ffe11a'); lg.addColorStop(1, '#ff2d4a');
+  g.fillStyle = lg; g.beginPath(); g.roundRect(bx, by + 50, Math.max(12, bw * k), 12, 6); g.fill();
+});
+</script></body></html>

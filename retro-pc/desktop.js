@@ -80,6 +80,12 @@
     { id: 'pinball', name: 'Pinball', glyph: '🎯', url: 'games/pinball.html', group: 'games' },
     { id: 'bowling', name: 'Bowling', glyph: '🎳', url: 'games/bowling.html', group: 'games' },
     { id: 'invaders', name: 'Space Raiders', glyph: '👾', url: 'games/invaders.html', group: 'games' },
+    { id: 'nebula', name: 'Nebula Pinball 3D', glyph: '🌌', url: 'xp/pinball.html', group: 'xp', max: true },
+    { id: 'neon', name: 'Neon Stack', glyph: '🟪', url: 'xp/neon.html', group: 'xp', max: true },
+    { id: 'polarski', name: 'Polar Ski', glyph: '🐻‍❄️', url: 'xp/ski.html', group: 'xp', max: true },
+    { id: 'polarbowl', name: 'Polar Bowl', glyph: '🎳', url: 'xp/bowl.html', group: 'xp', max: true },
+    { id: 'gems', name: 'Gem Swap', glyph: '💎', url: 'xp/gems.html', group: 'xp', max: true },
+    { id: 'fate', name: 'FATE', glyph: '⚔️', url: 'xp/fate.html', group: 'xp' },
     { id: 'keen', name: 'Commander Keen', glyph: '🚀', url: 'dos.html?g=keen', group: 'games' },
     { id: 'wolf', name: 'Wolfenstein 3D', glyph: '🔫', url: 'dos.html?g=wolf', group: 'games' },
     { id: 'freedos', name: 'FreeDOS PC (v86)', glyph: '🖥️', url: 'v86.html', group: 'dos' },
@@ -192,6 +198,7 @@
     }
     var byGroup = function (g) { return APPS.filter(function (a) { return a.group === g; }); };
     mi('🎮', 'Games', null, byGroup('games'));
+    mi('✨', '2000s Games', null, byGroup('xp'));
     mi('🖥️', 'DOS & Emulators', null, byGroup('dos'));
     mi('🌐', 'Internet', null, byGroup('net'));
     mi('🌌', 'Screensavers', null, byGroup('tools').filter(function (a) { return a.id === 'ss'; }));
@@ -239,7 +246,7 @@
       on(bMax, 'click', function (e) { e.stopPropagation(); toggleMax(); });
       on(tt, 'dblclick', toggleMax);
       on(bX, 'click', function (e) { e.stopPropagation(); closeWin(w); });
-      if (mobile && W < 700) toggleMax();   // phones: open maximized so games have room
+      if ((mobile && W < 700) || o.max) toggleMax();   // phones, and the 2000s games, open maximized so games have room   // phones: open maximized so games have room
       // dragging (pointer events, mapped into the desktop's own coordinate space even when it is projected in 3D)
       var dg = null;
       on(tt, 'pointerdown', function (e) {
@@ -357,7 +364,7 @@
       if (saver) stopSaver();
       var a = APPS.filter(function (x) { return x.id === id; })[0]; if (!a) return null;
       closeMenu();
-      if (a.url) return openWindow({ id: a.id, title: a.name, glyph: a.glyph, url: base + a.url });
+      if (a.url) return openWindow({ id: a.id, title: a.name, glyph: a.glyph, url: base + a.url, max: a.max });
       if (a.app === 'dosgames') return openWindow({ id: a.id, title: a.name, glyph: a.glyph, build: buildDosGames, w: 460, h: 320 });
       if (a.app === 'mine') return openWindow({ id: a.id, title: a.name, glyph: a.glyph, build: buildMine, w: 420, h: 280 });
       if (a.app === 'browser') return openWindow({ id: a.id, title: 'Web Browser', glyph: a.glyph, build: buildBrowser(false) });

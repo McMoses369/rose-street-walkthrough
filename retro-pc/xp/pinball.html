@@ -1,0 +1,307 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><link rel="icon" href="data:,">
+<title>Nebula Pinball 3D</title><link rel="stylesheet" href="xp.css">
+<!-- Nebula Pinball 3D - original table, code and art written for this site (MIT). Not affiliated with any Microsoft product. -->
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<style>
+#side{position:absolute;right:8px;top:8px;width:min(220px,34vw);padding:8px 10px;border-radius:10px;background:linear-gradient(#0b0f2a,#05071a);border:1px solid #3a4cff66;box-shadow:0 0 18px #2a3cff55,inset 0 0 12px #000;font-family:"Courier New",monospace;color:#ffb347;z-index:5;pointer-events:none}
+#side .sc{font-size:24px;font-weight:bold;letter-spacing:1px;text-shadow:0 0 8px #ff8a00;text-align:right}
+#side .ln{display:flex;justify-content:space-between;font-size:12px;color:#9cf;margin-top:3px}
+#side .ms{font-size:12px;color:#7fffd4;margin-top:6px;min-height:30px;line-height:1.3;text-shadow:0 0 6px #0f8}
+@media (max-aspect-ratio:4/5){#side{left:6px;right:6px;width:auto;top:6px;display:grid;grid-template-columns:1.3fr 1fr;gap:0 10px;padding:5px 8px}#side .sc{font-size:20px;grid-row:span 2;align-self:center;text-align:left}#side .ms{grid-column:span 2;min-height:0;margin-top:2px}}
+#launch{display:none}
+</style></head><body>
+<canvas id="game"></canvas>
+<div id="side"><div class="sc" id="score">0</div><div class="ln"><span id="ball">BALL 1</span><span id="mult">1x</span></div><div class="ln"><span id="rank">Rookie</span><span id="best"></span></div><div class="ms" id="mission"></div></div>
+<div class="bar" id="tbar"><button class="b" id="bl" style="flex:1;max-width:150px">◀ FLIP</button><button class="b orange" id="launch">⇧ LAUNCH</button><button class="b" id="br" style="flex:1;max-width:150px">FLIP ▶</button></div>
+<div class="toast" id="toast"></div>
+<div class="panel" id="start"><div class="card"><h1>NEBULA PINBALL 3D</h1><p>Light the lanes, drop the targets, feed the black hole and climb the ranks from Rookie to Star Marshal.</p>
+<p class="keys" id="keys"></p><button class="b green" id="play">▶ Play</button> <button class="b" id="snd">🔊 Sound on</button></div></div>
+<script type="module">
+import * as THREE from 'three';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { touch, $, tone, noise, chord, best, saveBest, loop, keys, onKey, onKeyUp, hold, tapBtn, toast, renderer3d, setMuted, isMuted } from './common.js';
+
+// ------------------------------------------------------------ table layout (table units: x 0..10 across, y 0..19.5 up the table)
+const G = 15, R = 0.24, MAXV = 30;
+const walls = [];   // {ax,ay,bx,by,e,kick,kind,oneway}
+const W = (ax, ay, bx, by, o = {}) => walls.push({ ax, ay, bx, by, e: o.e ?? 0.45, kick: o.kick || 0, kind: o.kind || 'rail', oneway: !!o.oneway, tag: o.tag });
+W(0, 4.3, 0, 14); W(10, 0.5, 10, 14); W(9, 0, 9, 13.5, { kind: 'neon' });
+for (let i = 0; i < 22; i++) { const a0 = i / 22 * Math.PI, a1 = (i + 1) / 22 * Math.PI; W(5 + 5 * Math.cos(a0), 14 + 5 * Math.sin(a0), 5 + 5 * Math.cos(a1), 14 + 5 * Math.sin(a1)); }
+W(9, 13.35, 10, 13.95, { oneway: true, kind: 'gate' });          // one-way gate at the top of the shooter lane
+W(9, 0.5, 10, 0.5, { kind: 'plunger', e: 0.1 });
+W(0, 4.3, 2.95, 2.05, { kind: 'neon' }); W(9, 4.3, 7.05, 2.05, { kind: 'neon' });   // inlane guides to the flippers
+// slingshots (the long face kicks)
+W(1.2, 5.0, 1.2, 6.6, { kind: 'neon' }); W(1.2, 6.6, 2.5, 4.2, { kind: 'sling', kick: 8, e: 0.6, tag: 'sling' }); W(2.5, 4.2, 1.2, 5.0, { kind: 'neon' });
+W(8.8, 6.6, 8.8, 5.0, { kind: 'neon' }); W(7.5, 4.2, 8.8, 6.6, { kind: 'sling', kick: 8, e: 0.6, tag: 'sling' }); W(8.8, 5.0, 7.5, 4.2, { kind: 'neon' });
+// top lane posts
+for (const x of [3.2, 4.4, 5.6, 6.8]) W(x, 16.5, x, 17.5, { kind: 'post' });
+// left orbit guide and upper-left kicker wall
+W(0, 11.6, 0.9, 12.6, { kind: 'neon' });
+const bumpers = [{ x: 3.4, y: 13.0, c: 0xff3b6b }, { x: 6.3, y: 13.0, c: 0x3bb3ff }, { x: 4.85, y: 10.9, c: 0xffd23b }].map((b) => ({ ...b, r: 0.62, flash: 0 }));
+const lanes = [{ x: 3.8, lit: false }, { x: 5.0, lit: false }, { x: 6.2, lit: false }];
+const drops = [8.0, 8.9, 9.8].map((y) => ({ y, down: false, h: 0 }));
+const hole = { x: 1.75, y: 10.2 };
+const flippers = [
+  { px: 2.95, py: 2.05, rest: -0.55, up: 0.48, a: -0.55, w: 0, on: false, side: -1 },
+  { px: 7.05, py: 2.05, rest: Math.PI + 0.55, up: Math.PI - 0.48, a: Math.PI + 0.55, w: 0, on: false, side: 1 }
+];
+const FL = 1.55, FR = 0.2;
+const RANKS = ['Rookie', 'Navigator', 'Pilot', 'Commander', 'Star Marshal'];
+const MISSIONS = [
+  { t: 'Hit the pop bumpers 15 times', k: 'bump', n: 15 }, { t: 'Light all 3 top lanes', k: 'lanes', n: 1 },
+  { t: 'Knock down all the drop targets', k: 'drops', n: 1 }, { t: 'Fly into the black hole twice', k: 'hole', n: 2 },
+  { t: 'Hit the slingshots 10 times', k: 'sling', n: 10 }, { t: 'Light the lanes twice', k: 'lanes', n: 2 }
+];
+
+// ------------------------------------------------------------ game state
+const B = { x: 9.5, y: 0.75, vx: 0, vy: 0, live: false, inHole: 0 };
+let state = 'menu', score = 0, ballNo = 1, mult = 1, rank = 0, mi = 0, mprog = 0, charge = 0, charging = false, saveT = 0, bonus = 0, hyper = false, extra = 0, tiltShake = 0;
+const BALLS = 3;
+function add(p) { score += p * mult; }
+function sideUI() {
+  $('#score').textContent = score.toLocaleString(); $('#ball').textContent = state === 'over' ? 'GAME OVER' : 'BALL ' + ballNo + '/' + BALLS + (extra ? ' +' + extra : '');
+  $('#mult').textContent = mult + 'x BONUS'; $('#rank').textContent = RANKS[rank]; $('#best').textContent = 'BEST ' + best('pinball').toLocaleString();
+  const m = MISSIONS[mi]; $('#mission').textContent = '★ ' + m.t + (m.n > 1 ? '  (' + mprog + '/' + m.n + ')' : '');
+}
+function event(k) {
+  const m = MISSIONS[mi]; if (m.k !== k) return; mprog++;
+  if (mprog >= m.n) { const pts = 25000 * (rank + 1); add(pts); toast('MISSION COMPLETE<br><span style="font-size:16px">+' + (pts * mult).toLocaleString() + '</span>', 1800); chord([523, 659, 784, 1047], .3);
+    if (rank < RANKS.length - 1) { rank++; setTimeout(() => toast('PROMOTED TO<br>' + RANKS[rank].toUpperCase(), 1800), 1900); }
+    else { extra++; setTimeout(() => toast('EXTRA BALL!', 1600), 1900); }
+    mi = (mi + 1) % MISSIONS.length; mprog = 0; }
+  sideUI();
+}
+function newGame() { score = 0; ballNo = 1; mult = 1; rank = 0; mi = 0; mprog = 0; extra = 0; hyper = false; lanes.forEach((l) => l.lit = false); drops.forEach((d) => d.down = false); state = 'play'; serve(); sideUI(); }
+function serve() { B.x = 9.5; B.y = 0.5 + R + 0.01; B.vx = B.vy = 0; B.live = false; B.inHole = 0; charge = 0; bonus = 0; $('#launch').style.display = touch ? '' : 'none'; }
+function launch() { if (B.live || state !== 'play') return; B.vy = 12 + charge * 14; B.live = true; saveT = 7; charge = 0; noise(.15, .25, 400); tone(180, .2, 'sawtooth', .15, 300); $('#launch').style.display = 'none'; }
+function drain() {
+  if (saveT > 0) { toast('BALL SAVED', 1300); tone(880, .15, 'square', .15); serve(); return; }
+  const bb = bonus * mult; if (bb) { score += bb; toast('BONUS ' + bb.toLocaleString(), 1500); }
+  noise(.5, .2, 200); tone(220, .5, 'sawtooth', .15, -150);
+  if (extra > 0) { extra--; toast('SHOOT AGAIN', 1400); serve(); sideUI(); return; }
+  ballNo++; mult = 1;
+  if (ballNo > BALLS) { state = 'over'; const nb = saveBest('pinball', score); sideUI(); setTimeout(() => showPanel(nb), 900); return; }
+  serve(); sideUI();
+}
+
+// ------------------------------------------------------------ physics
+function collideSeg(ax, ay, bx, by, rad, e, kick, omega, px, py) {
+  const dx = bx - ax, dy = by - ay; let t = ((B.x - ax) * dx + (B.y - ay) * dy) / (dx * dx + dy * dy); t = t < 0 ? 0 : t > 1 ? 1 : t;
+  const cx = ax + dx * t, cy = ay + dy * t; let nx = B.x - cx, ny = B.y - cy; const d = Math.hypot(nx, ny), min = R + rad;
+  if (d >= min || d < 1e-7) return -1; nx /= d; ny /= d;
+  B.x = cx + nx * min; B.y = cy + ny * min;
+  let pvx = 0, pvy = 0; if (omega) { pvx = -omega * (cy - py); pvy = omega * (cx - px); }
+  const rvx = B.vx - pvx, rvy = B.vy - pvy, vn = rvx * nx + rvy * ny;
+  if (vn < 0) { const tx = -ny, ty = nx, vt = rvx * tx + rvy * ty, nn = -vn * e;
+    B.vx = pvx + tx * vt * 0.985 + nx * nn; B.vy = pvy + ty * vt * 0.985 + ny * nn;
+    if (kick && -vn > 1.2) { B.vx += nx * kick; B.vy += ny * kick; }
+    return -vn; }
+  return 0;
+}
+let sndT = 0;
+function hitSound(v, f = 300) { if (v > 2 && sndT <= 0) { tone(f + v * 10, .05, 'square', Math.min(.2, v / 60)); sndT = .04; } }
+function step(h) {
+  // flippers
+  for (const f of flippers) { const tgt = f.on ? f.up : f.rest, sp = f.on ? 26 : 16, prev = f.a;
+    if (Math.abs(tgt - f.a) < sp * h) f.a = tgt; else f.a += Math.sign(tgt - f.a) * sp * h;
+    f.w = (f.a - prev) / h; }
+  if (!B.live) { if (B.inHole > 0) return; B.vx = 0; B.vy = 0; B.x = 9.5; B.y = 0.5 + R + 0.01 - charge * 0.5; return; }
+  if (B.inHole > 0) return;
+  B.vy -= G * h; B.x += B.vx * h; B.y += B.vy * h;
+  for (const w of walls) {
+    if (w.oneway && B.vy > 0) continue;
+    if (w.kind === 'plunger') continue;
+    const v = collideSeg(w.ax, w.ay, w.bx, w.by, 0.06, w.e, w.kick, 0, 0, 0);
+    if (v > 0) { if (w.tag === 'sling' && v > 1.2) { add(100); bonus += 50; event('sling'); tone(520, .06, 'square', .15); flashSling(w); } else hitSound(v, 200); }
+  }
+  for (const b of bumpers) { let nx = B.x - b.x, ny = B.y - b.y; const d = Math.hypot(nx, ny), min = R + b.r * 0.72;
+    if (d < min && d > 1e-6) { nx /= d; ny /= d; B.x = b.x + nx * min; B.y = b.y + ny * min; const vn = B.vx * nx + B.vy * ny;
+      if (vn < 0) { B.vx -= 1.6 * vn * nx; B.vy -= 1.6 * vn * ny; } B.vx += nx * 9; B.vy += ny * 9;
+      b.flash = 1; add(500); bonus += 100; event('bump'); tone(330 + bumpers.indexOf(b) * 110, .09, 'square', .2, 200); } }
+  for (const d of drops) if (!d.down) { const v = collideSeg(8.62, d.y - 0.36, 8.62, d.y + 0.36, 0.08, 0.35, 0, 0, 0, 0);
+    if (v > 1.5) { d.down = true; add(750); bonus += 150; tone(700, .08, 'square', .18); noise(.06, .2, 2000);
+      if (drops.every((x) => x.down)) { add(5000); hyper = true; toast('HYPERSPACE LIT', 1500); event('drops'); setTimeout(() => drops.forEach((x) => x.down = false), 1500); } } }
+  for (const f of flippers) { const tx = f.px + Math.cos(f.a) * FL, ty = f.py + Math.sin(f.a) * FL;
+    const v = collideSeg(f.px, f.py, tx, ty, FR, 0.35, 0, f.w, f.px, f.py); if (v > 0) hitSound(v, 120); }
+  // lanes (rollover sensors)
+  if (B.y > 16.4 && B.y < 17.6) for (const l of lanes) if (Math.abs(B.x - l.x) < 0.4 && B.vy < 0 && !l._t) { l._t = .5; if (!l.lit) { l.lit = true; add(250); bonus += 100; tone(990, .07, 'sine', .2); }
+    if (lanes.every((x) => x.lit)) { lanes.forEach((x) => x.lit = false); mult = Math.min(5, mult + 1); add(2500); toast(mult + 'x BONUS', 1300); chord([660, 880, 1100], .15); event('lanes'); } }
+  // black hole
+  if (Math.hypot(B.x - hole.x, B.y - hole.y) < 0.45) { B.inHole = 1.3; B.vx = B.vy = 0; B.x = hole.x; B.y = hole.y; const j = hyper ? 15000 : 2500; add(j); bonus += 300;
+    toast(hyper ? 'HYPERSPACE JACKPOT<br><span style="font-size:16px">+' + (j * mult).toLocaleString() + '</span>' : 'BLACK HOLE', 1500); hyper = false; tone(400, .9, 'sine', .25, -330); event('hole'); }
+  const sp = Math.hypot(B.vx, B.vy); if (sp > MAXV) { B.vx *= MAXV / sp; B.vy *= MAXV / sp; }
+  // ball stuck on the plunger after falling back down the lane
+  if (B.x > 9 && B.y < 0.5 + R) { B.y = 0.5 + R; B.vx = 0; if (B.vy < 0) B.vy = -B.vy * 0.25;
+    if (Math.abs(B.vy) < 1) { B.live = false; $('#launch').style.display = touch ? '' : 'none'; } }
+  if (B.y < -1) drain();
+}
+
+// ------------------------------------------------------------ 3D scene
+const canvas = $('#game');
+const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 100);
+const scene = new THREE.Scene(); scene.background = new THREE.Color(0x020310); scene.fog = new THREE.Fog(0x020310, 30, 60);
+const toW = (x, y, h = 0) => new THREE.Vector3(x - 5, h, 9.75 - y);
+const renderer = renderer3d(THREE, canvas, camera, { shadows: !touch, exposure: 1.05, onResize: fitCam });
+const pm = new THREE.PMREMGenerator(renderer); const env = pm.fromScene(new RoomEnvironment(), 0.04).texture;
+scene.add(new THREE.HemisphereLight(0x8899ff, 0x110022, 0.55));
+const key = new THREE.DirectionalLight(0xffffff, 1.6); key.position.set(-3, 14, 6); key.target.position.set(0, 0, 0); scene.add(key, key.target);
+if (!touch) { key.castShadow = true; key.shadow.mapSize.set(1024, 1024); Object.assign(key.shadow.camera, { left: -7, right: 7, top: 11, bottom: -11, near: 1, far: 40 }); key.shadow.bias = -0.0005; }
+
+// playfield art: painted on a canvas (nebula, stars, a ringed planet, lane arrows, the title)
+const TW = 512, TH = 1000, tc = document.createElement('canvas'); tc.width = TW; tc.height = TH; const g = tc.getContext('2d');
+const tx = (x) => x / 10 * TW, ty = (y) => TH - y / 19.5 * TH;
+let gr = g.createLinearGradient(0, 0, 0, TH); gr.addColorStop(0, '#120634'); gr.addColorStop(.5, '#071244'); gr.addColorStop(1, '#14062a'); g.fillStyle = gr; g.fillRect(0, 0, TW, TH);
+for (const [x, y, r, c] of [[150, 300, 260, 'rgba(180,40,255,.35)'], [380, 560, 240, 'rgba(0,200,255,.25)'], [220, 760, 220, 'rgba(255,40,140,.25)'], [420, 180, 200, 'rgba(60,120,255,.3)']]) {
+  const q = g.createRadialGradient(x, y, 0, x, y, r); q.addColorStop(0, c); q.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = q; g.fillRect(0, 0, TW, TH); }
+for (let i = 0; i < 500; i++) { g.fillStyle = `rgba(255,255,255,${Math.random() * .8})`; const s = Math.random() < .07 ? 2.2 : 1; g.fillRect(Math.random() * TW, Math.random() * TH, s, s); }
+// ringed planet
+g.save(); g.translate(tx(7.6), ty(16.2)); let pg = g.createRadialGradient(-12, -12, 4, 0, 0, 46); pg.addColorStop(0, '#ffd27a'); pg.addColorStop(1, '#b0471d'); g.fillStyle = pg; g.beginPath(); g.arc(0, 0, 42, 0, 7); g.fill();
+g.strokeStyle = 'rgba(255,220,160,.8)'; g.lineWidth = 5; g.beginPath(); g.ellipse(0, 0, 78, 18, -.35, 0, 7); g.stroke(); g.restore();
+// title + painted guides
+g.save(); g.translate(tx(5), ty(8.6)); g.textAlign = 'center'; g.shadowColor = '#4af'; g.shadowBlur = 18; g.fillStyle = '#bfe6ff'; g.font = 'bold 44px Tahoma, sans-serif'; g.fillText('NEBULA', 0, 0);
+g.font = 'bold 24px Tahoma, sans-serif'; g.fillStyle = '#ffb347'; g.shadowColor = '#f80'; g.fillText('PINBALL 3D', 0, 30); g.restore();
+g.strokeStyle = 'rgba(120,200,255,.5)'; g.lineWidth = 3; g.setLineDash([10, 10]); g.beginPath(); g.arc(tx(hole.x), ty(hole.y), 34, 0, 7); g.stroke(); g.setLineDash([]);
+function arrow(x, y, ang, col) { g.save(); g.translate(tx(x), ty(y)); g.rotate(ang); g.fillStyle = col; g.beginPath(); g.moveTo(0, -18); g.lineTo(14, 10); g.lineTo(0, 3); g.lineTo(-14, 10); g.closePath(); g.fill(); g.restore(); }
+arrow(1.9, 8.6, -.15, 'rgba(120,220,255,.7)'); arrow(5, 15.0, 0, 'rgba(255,200,80,.7)'); arrow(7.6, 8.9, .25, 'rgba(255,80,160,.7)');
+g.fillStyle = 'rgba(255,255,255,.55)'; g.font = 'bold 15px Tahoma'; g.textAlign = 'center'; g.fillText('BLACK HOLE', tx(hole.x), ty(hole.y) + 56); g.fillText('DROP', tx(7.75), ty(11)); g.fillText('SHOOT AGAIN', tx(5), ty(.95));
+const ptex = new THREE.CanvasTexture(tc); ptex.colorSpace = THREE.SRGBColorSpace; ptex.anisotropy = renderer.capabilities.getMaxAnisotropy();
+const table = new THREE.Mesh(new THREE.PlaneGeometry(10, 19.5), new THREE.MeshStandardMaterial({ map: ptex, roughness: .32, metalness: .1, envMap: env, envMapIntensity: .5 }));
+table.rotation.x = -Math.PI / 2; table.position.set(0, 0, 0); table.receiveShadow = true; scene.add(table);
+// a clear-coat glass sheen over the art
+const cab = new THREE.MeshStandardMaterial({ color: 0x14102a, roughness: .5, metalness: .4, envMap: env });
+for (const [x, w] of [[-5.3, .6], [5.3, .6]]) { const s = new THREE.Mesh(new THREE.BoxGeometry(w, 1.2, 20.5), cab); s.position.set(x, .5, 0); s.castShadow = s.receiveShadow = true; scene.add(s); }
+const apron = new THREE.Mesh(new THREE.BoxGeometry(11.2, .9, 1.6), cab); apron.position.set(0, .35, 10.4); scene.add(apron);
+const top = new THREE.Mesh(new THREE.BoxGeometry(11.2, 1.2, .6), cab); top.position.set(0, .5, -10.05); scene.add(top);
+// neon side strips on the cabinet
+const stripM = new THREE.MeshBasicMaterial({ color: 0x5a3cff }); for (const x of [-5.02, 5.02]) { const s = new THREE.Mesh(new THREE.BoxGeometry(.05, .05, 20), stripM); s.position.set(x, 1.1, 0); scene.add(s); }
+
+// walls
+const mats = {
+  rail: new THREE.MeshStandardMaterial({ color: 0xc9d2ff, metalness: 1, roughness: .18, envMap: env }),
+  neon: new THREE.MeshStandardMaterial({ color: 0x0a2a3a, emissive: 0x19d3ff, emissiveIntensity: 1.4, roughness: .3, envMap: env }),
+  sling: new THREE.MeshStandardMaterial({ color: 0x3a0a2a, emissive: 0xff2d95, emissiveIntensity: 1.2, roughness: .3 }),
+  post: new THREE.MeshStandardMaterial({ color: 0xffffff, metalness: .9, roughness: .2, envMap: env }),
+  gate: new THREE.MeshStandardMaterial({ color: 0xffe066, metalness: .8, roughness: .2, envMap: env })
+};
+for (const w of walls) { if (w.kind === 'plunger') continue; const a = toW(w.ax, w.ay), b = toW(w.bx, w.by), len = a.distanceTo(b), hgt = w.kind === 'gate' ? .12 : w.kind === 'rail' ? .55 : .42;
+  const m = new THREE.Mesh(new THREE.BoxGeometry(len + .12, hgt, w.kind === 'rail' ? .16 : .12), mats[w.kind]); m.position.copy(a).add(b).multiplyScalar(.5); m.position.y = hgt / 2 + (w.kind === 'gate' ? .3 : 0);
+  m.rotation.y = -Math.atan2(b.z - a.z, b.x - a.x); m.castShadow = !touch; m.receiveShadow = true; scene.add(m); w.mesh = m; }
+function flashSling(w) { w.mesh.material = mats.sling.clone(); w.mesh.material.emissiveIntensity = 4; w.fl = .15; }
+
+// pop bumpers: base, glowing cap, skirt ring and a light each
+const bl = []; for (const b of bumpers) { const grp = new THREE.Group(); grp.position.copy(toW(b.x, b.y));
+  const base = new THREE.Mesh(new THREE.CylinderGeometry(b.r * .75, b.r * .8, .3, 24), mats.post); base.position.y = .15;
+  const cap = new THREE.Mesh(new THREE.CylinderGeometry(b.r, b.r * .9, .22, 28), new THREE.MeshStandardMaterial({ color: b.c, emissive: b.c, emissiveIntensity: .6, roughness: .25, metalness: .2, envMap: env })); cap.position.y = .42;
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(b.r * .82, .05, 8, 28), mats.rail); ring.rotation.x = Math.PI / 2; ring.position.y = .2;
+  [base, cap, ring].forEach((m) => { m.castShadow = !touch; grp.add(m); }); scene.add(grp);
+  const L = new THREE.PointLight(b.c, 0, 4.5, 2); L.position.set(0, 1.1, 0); grp.add(L); b.cap = cap; b.grp = grp; b.light = L; bl.push(L); }
+
+// flippers: tapered capsules with a pivot cap
+const flM = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .3, metalness: .1, envMap: env }), flS = new THREE.MeshStandardMaterial({ color: 0xff3355, emissive: 0x550011, roughness: .35 });
+for (const f of flippers) { const grp = new THREE.Group(); grp.position.copy(toW(f.px, f.py)); grp.position.y = 0;
+  const shape = new THREE.Shape(); shape.absarc(0, 0, .26, Math.PI / 2, Math.PI * 1.5, false); shape.lineTo(FL, -.13); shape.absarc(FL, 0, .13, -Math.PI / 2, Math.PI / 2, false); shape.lineTo(0, .26);
+  const geo = new THREE.ExtrudeGeometry(shape, { depth: .34, bevelEnabled: true, bevelSize: .03, bevelThickness: .03, bevelSegments: 2, curveSegments: 10 }); geo.rotateX(Math.PI / 2); geo.translate(0, .38, 0);
+  const m = new THREE.Mesh(geo, flM); m.castShadow = !touch; grp.add(m);
+  const stripe = new THREE.Mesh(new THREE.BoxGeometry(FL * .85, .06, .06), flS); stripe.position.set(FL * .48, .2, 0); grp.add(stripe);
+  const pin = new THREE.Mesh(new THREE.CylinderGeometry(.1, .1, .45, 12), mats.post); pin.position.y = .22; grp.add(pin);
+  scene.add(grp); f.grp = grp; }
+
+// drop targets
+const dropM = new THREE.MeshStandardMaterial({ color: 0xffa31a, emissive: 0x552200, roughness: .4 });
+for (const d of drops) { const m = new THREE.Mesh(new THREE.BoxGeometry(.18, .55, .72), dropM); m.position.copy(toW(8.62, d.y)); m.position.y = .28; m.castShadow = !touch; scene.add(m); d.mesh = m; }
+
+// black hole: spinning swirl, pulled-in look
+const hc = document.createElement('canvas'); hc.width = hc.height = 256; const h2 = hc.getContext('2d');
+const hg = h2.createRadialGradient(128, 128, 6, 128, 128, 128); hg.addColorStop(0, '#000'); hg.addColorStop(.25, '#000'); hg.addColorStop(.45, 'rgba(140,60,255,.9)'); hg.addColorStop(.7, 'rgba(40,160,255,.5)'); hg.addColorStop(1, 'rgba(0,0,0,0)');
+h2.fillStyle = hg; h2.fillRect(0, 0, 256, 256); h2.strokeStyle = 'rgba(255,255,255,.45)'; h2.lineWidth = 3;
+for (let k = 0; k < 4; k++) { h2.beginPath(); for (let t = 0; t < 1; t += .02) { const a = k * Math.PI / 2 + t * 5, rr = 30 + t * 92; h2.lineTo(128 + Math.cos(a) * rr, 128 + Math.sin(a) * rr); } h2.stroke(); }
+const holeTex = new THREE.CanvasTexture(hc); holeTex.colorSpace = THREE.SRGBColorSpace;
+const holeM = new THREE.Mesh(new THREE.CircleGeometry(.95, 40), new THREE.MeshBasicMaterial({ map: holeTex, transparent: true, depthWrite: false }));
+holeM.rotation.x = -Math.PI / 2; holeM.position.copy(toW(hole.x, hole.y)); holeM.position.y = .012; scene.add(holeM);
+const holeL = new THREE.PointLight(0x8a4dff, 1.2, 3, 2); holeL.position.copy(toW(hole.x, hole.y, .8)); scene.add(holeL);
+
+// light inserts (lanes, multiplier, rank, hyperspace, shoot again)
+const inserts = [];
+function insert(x, y, c, r = .22) { const m = new THREE.Mesh(new THREE.CircleGeometry(r, 20), new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: .25 })); m.rotation.x = -Math.PI / 2; m.position.copy(toW(x, y)); m.position.y = .01; scene.add(m); inserts.push(m); m.userData.c = c; return m; }
+lanes.forEach((l) => l.ins = insert(l.x, 16.0, 0xffe066));
+const multIns = [2, 3, 4, 5].map((n, i) => insert(4.1 + i * .6, 5.3, 0x66ffcc, .18));
+const rankIns = RANKS.map((n, i) => insert(3.6 + i * .7, 6.3, 0xff66cc, .2));
+const hyperIns = insert(2.6, 9.0, 0x66ccff, .3), againIns = insert(5, 1.35, 0xff4444, .26);
+const setIns = (m, on, t) => { m.material.opacity = on ? (0.75 + 0.25 * Math.sin(t * 10)) : .18; };
+
+// shooter lane plunger
+const plunger = new THREE.Mesh(new THREE.CylinderGeometry(.18, .18, 1, 14), mats.gate); plunger.rotation.x = Math.PI / 2; scene.add(plunger);
+const spring = new THREE.Mesh(new THREE.CylinderGeometry(.22, .22, 1, 10, 1, true), new THREE.MeshStandardMaterial({ color: 0x999999, metalness: 1, roughness: .3, wireframe: true })); spring.rotation.x = Math.PI / 2; scene.add(spring);
+
+// ball + soft blob shadow
+const ball = new THREE.Mesh(new THREE.SphereGeometry(R, 32, 20), new THREE.MeshStandardMaterial({ color: 0xffffff, metalness: 1, roughness: .08, envMap: env, envMapIntensity: 1.4 }));
+ball.castShadow = !touch; scene.add(ball);
+const sc = document.createElement('canvas'); sc.width = sc.height = 64; const s2 = sc.getContext('2d'); const sg = s2.createRadialGradient(32, 32, 2, 32, 32, 32); sg.addColorStop(0, 'rgba(0,0,0,.55)'); sg.addColorStop(1, 'rgba(0,0,0,0)'); s2.fillStyle = sg; s2.fillRect(0, 0, 64, 64);
+const blob = new THREE.Mesh(new THREE.PlaneGeometry(.8, .8), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(sc), transparent: true, depthWrite: false })); blob.rotation.x = -Math.PI / 2; blob.visible = touch; scene.add(blob);
+const ballL = new THREE.PointLight(0x99bbff, .6, 2.5, 2); scene.add(ballL);
+
+// space backdrop beyond the cabinet
+const stars = new THREE.BufferGeometry(), sp = []; for (let i = 0; i < 900; i++) { const v = new THREE.Vector3().randomDirection().multiplyScalar(45 + Math.random() * 10); if (v.y < -5) v.y *= -1; sp.push(v.x, v.y, v.z); }
+stars.setAttribute('position', new THREE.Float32BufferAttribute(sp, 3)); scene.add(new THREE.Points(stars, new THREE.PointsMaterial({ color: 0xffffff, size: .18, sizeAttenuation: true })));
+
+// camera: from the player's end of the table, tilted down; distance chosen so the whole table fits the window
+function fitCam() {
+  const portraitView = camera.aspect < .8, tgt = new THREE.Vector3(0, 0, portraitView ? .6 : .2), dir = (portraitView ? new THREE.Vector3(0, 1.6, .5) : new THREE.Vector3(0, 1.05, .78)).normalize(); let dist = 24;
+  const corners = [[-5.6, 0, -10.3], [5.6, 0, -10.3], [-5.6, 1, 11.2], [5.6, 1, 11.2], [0, 0, -10.3], [0, 1, 11.2]].map((c) => new THREE.Vector3(...c));
+  const portrait = portraitView, topPad = portrait ? .84 : .95, sidePad = !portrait && camera.aspect > 1.2 ? .62 : .95;
+  for (let k = 0; k < 24; k++) { camera.position.copy(tgt).addScaledVector(dir, dist); camera.lookAt(tgt); camera.updateMatrixWorld(); camera.updateProjectionMatrix();
+    let mx = 0, my = 0; for (const c of corners) { const p = c.clone().project(camera); mx = Math.max(mx, Math.abs(p.x)); my = Math.max(my, Math.abs(p.y)); }
+    const s = Math.max(mx / sidePad, my / topPad); dist *= 0.6 + 0.4 * s; }
+  // landscape: shift the table left so the score panel sits on the right
+  if (!portrait && camera.aspect > 1.2) { camera.setViewOffset(1000, 1000, 160 * Math.min(1, (camera.aspect - 1.2)), 0, 1000, 1000); } else camera.clearViewOffset();
+  if (portrait) camera.setViewOffset(1000, 1000, 0, -45, 1000, 1000);
+}
+
+// ------------------------------------------------------------ input
+function flip(i, on) { if (state !== 'play') return; const f = flippers[i]; if (on && !f.on) { tone(140, .05, 'square', .12); if (i === 1) lanes.unshift(lanes.pop()) && relane(); else lanes.push(lanes.shift()) && relane(); } f.on = on; }
+function relane() { const lit = lanes.map((l) => l.lit), xs = [3.8, 5.0, 6.2]; lanes.forEach((l, i) => { l.x = xs[i]; }); lanes.sort((a, b) => a.x - b.x); lanes.forEach((l, i) => l.ins.position.copy(toW(xs[i], 16.0)).setY(.01)); }
+onKey((k) => { if (k === 'KeyZ' || k === 'ArrowLeft' || k === 'ShiftLeft') flip(0, true); if (k === 'Slash' || k === 'ArrowRight' || k === 'ShiftRight' || k === 'KeyM') flip(1, true);
+  if ((k === 'Space' || k === 'Enter' || k === 'ArrowDown') && state === 'play' && !B.live) charging = true;
+  if ((k === 'Space' || k === 'Enter') && state !== 'play') start(); });
+onKeyUp((k) => { if (k === 'KeyZ' || k === 'ArrowLeft' || k === 'ShiftLeft') flip(0, false); if (k === 'Slash' || k === 'ArrowRight' || k === 'ShiftRight' || k === 'KeyM') flip(1, false);
+  if ((k === 'Space' || k === 'Enter' || k === 'ArrowDown') && charging) { charging = false; launch(); } });
+hold($('#bl'), () => flip(0, true), () => flip(0, false)); hold($('#br'), () => flip(1, true), () => flip(1, false));
+hold($('#launch'), () => { if (!B.live) charging = true; }, () => { if (charging) { charging = false; launch(); } });
+// touching the table: left half = left flipper, right half = right flipper; while the ball waits in the lane, touch-and-hold pulls the plunger
+const ptr = new Map();
+canvas.addEventListener('pointerdown', (e) => { if (state !== 'play') return; if (!B.live && !B.inHole) { charging = true; ptr.set(e.pointerId, 'p'); return; } const i = e.clientX < innerWidth / 2 ? 0 : 1; ptr.set(e.pointerId, i); flip(i, true); });
+const up = (e) => { const v = ptr.get(e.pointerId); if (v === undefined) return; ptr.delete(e.pointerId); if (v === 'p') { if (charging) { charging = false; launch(); } } else flip(v, false); };
+canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
+$('#keys').textContent = touch ? 'Touch the left or right side of the table for the flippers. Touch and hold, then let go, to launch.' : 'Z / ← left flipper · / or → right flipper · hold Space to pull the plunger, let go to launch';
+if (!touch) $('#tbar').style.display = 'none';
+
+function showPanel(newBest) { const p = $('#start'); p.hidden = false; p.querySelector('h1').textContent = 'GAME OVER';
+  p.querySelector('p').innerHTML = 'Score <b>' + score.toLocaleString() + '</b> · Rank <b>' + RANKS[rank] + '</b>' + (newBest ? '<br>🏆 New best score!' : '<br>Best ' + best('pinball').toLocaleString()); $('#play').textContent = '▶ Play again'; }
+function start() { $('#start').hidden = true; newGame(); chord([392, 523, 659, 784], .2); }
+tapBtn($('#play'), start);
+const sndB = $('#snd'); const sndUI = () => sndB.textContent = isMuted() ? '🔇 Sound off' : '🔊 Sound on'; sndUI(); tapBtn(sndB, () => { setMuted(!isMuted()); sndUI(); });
+sideUI();
+
+// ------------------------------------------------------------ run
+const SUB = 12;
+loop((dt, t) => {
+  sndT -= dt; saveT -= dt; lanes.forEach((l) => { if (l._t) l._t = Math.max(0, l._t - dt); });
+  if (charging) charge = Math.min(1, charge + dt * 1.1);
+  if (state === 'play') { if (B.inHole > 0) { B.inHole -= dt; if (B.inHole <= 0) { B.inHole = 0; B.x = hole.x + .5; B.y = hole.y + .3; B.vx = 7; B.vy = 6; noise(.12, .2, 600); } }
+    for (let i = 0; i < SUB; i++) step(dt / SUB); }
+  // draw
+  ball.position.copy(toW(B.x, B.y, R)); if (B.inHole > 0) { const k = B.inHole / 1.3; ball.scale.setScalar(Math.max(.05, k)); ball.position.y = R * k - .2 * (1 - k); } else ball.scale.setScalar(1);
+  ball.rotation.x -= B.vy * dt / R; ball.rotation.z -= B.vx * dt / R;
+  blob.position.set(ball.position.x + .08, .015, ball.position.z + .05); ballL.position.set(ball.position.x, .9, ball.position.z);
+  for (const f of flippers) f.grp.rotation.y = f.a;
+  for (const b of bumpers) { b.flash = Math.max(0, b.flash - dt * 4); b.light.intensity = b.flash * 6; b.cap.material.emissiveIntensity = .5 + b.flash * 3 + Math.sin(t * 3 + b.x) * .1; b.cap.position.y = .42 - b.flash * .06; }
+  for (const w of walls) if (w.fl) { w.fl -= dt; if (w.fl <= 0) { w.fl = 0; w.mesh.material = mats.sling; } }
+  for (const d of drops) { d.h += ((d.down ? -.5 : .28) - d.h) * Math.min(1, dt * 14); d.mesh.position.y = d.h; }
+  holeM.rotation.z += dt * 2.2; holeL.intensity = 1 + Math.sin(t * 4) * .4 + (hyper ? 1.5 : 0);
+  lanes.forEach((l) => setIns(l.ins, l.lit, t)); multIns.forEach((m, i) => setIns(m, mult >= i + 2, t * .3)); rankIns.forEach((m, i) => setIns(m, rank >= i, t * .2));
+  setIns(hyperIns, hyper, t); setIns(againIns, saveT > 0 || extra > 0, t);
+  const py = 0.5 - charge * .5; plunger.position.copy(toW(9.5, py - .5, .22)); spring.position.copy(toW(9.5, py - .35, .22)); spring.scale.set(1, 1, .3 + (1 - charge) * .5);
+  if (state === 'play') $('#score').textContent = score.toLocaleString();
+  renderer.render(scene, camera);
+});
+</script></body></html>
