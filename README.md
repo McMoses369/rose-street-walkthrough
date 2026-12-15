@@ -66,6 +66,17 @@ You'll hear birds, cicadas, wind, rain and the odd car. All of it is quieter whe
 ### 🖥 Papa's PC: bigger screen and close-up
 The CRT is a larger 17-inch class monitor and the picture fills more of the bezel. When you sit down, **Close-up** puts the camera square on the glass, looking straight at the middle of the tube, and sizes it to the free area above the buttons (and above the on-screen keyboard). The desktop is drawn at the size of that picture so the text stays sharp. **🪑 Chair** / **Chair view** goes back to the view from the chair and **🔍 Close-up** returns. Your choice is saved on the device. The desktop wallpaper is an old-style mountain landscape (blue sky, clouds, snowy ridges, green hills), and the icon names sit on a dark label so they stay readable.
 
+### ✨ 2000s Games on Papa's PC
+New desktop icons, also under Start → 2000s Games. They open full-window and work with a mouse and keyboard or a touch screen:
+- **Nebula Pinball 3D:** a 3D space table with flippers, pop bumpers, a black hole, drop targets, top lanes, a bonus multiplier, missions and ranks from Rookie to Star Marshal.
+- **Neon Stack:** glowing falling blocks over a synthwave grid, with hold, next pieces, a ghost piece, combos and levels.
+- **Polar Ski:** a polar bear skis downhill. Dodge trees, rocks and snowmen, grab fish, ski through gates and spin off ramps.
+- **Polar Bowl:** 3D bowling on an ice lane under the northern lights, with a polar bear bowler, ball curve and real 10-frame scoring.
+- **Gem Swap:** match three, with Flame Gems and Star Gems.
+- **FATE:** a shortcut card. FATE is a paid game, so it isn't included; the card links to the official stores.
+
+All of these are original games written for this site. Best scores are saved on the device.
+
 ### 🌅 Real sunlight and time of day
 - **Hour slider (4:30 am to 9:30 pm):** the sun follows its real path over north Louisiana in June. It rises low and orange, climbs high and white at noon, and sets red. Sky color, shadows, fog and the porch lights all follow it.
 - **Sunrise** button and **🌅 Watch the sun come up**, a time-lapse from first light to mid-morning.
