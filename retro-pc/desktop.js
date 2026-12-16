@@ -1,5 +1,5 @@
 /* Rose Street retro desktop - original code (MIT).
-   A classic late-90s-style desktop: short DOS boot (memory count + AUTOEXEC.BAT), teal desktop,
+   A mid-2000s-style desktop: boot logo, welcome screen, blue taskbar with a green start button,
    desktop icons, Start button + menu, taskbar with clock, draggable/maximizable windows.
    No Microsoft logos, sounds or files - all drawing and code here is original.
    Shared by retro-pc/index.html (standalone page) and js/retro-pc.js (Papa's PC inside the 3D house). */
@@ -64,7 +64,56 @@
     '.rd-list{background:#fff;border:2px solid;border-color:#808080 #fff #fff #808080;overflow:auto;flex:1}',
     '.rd-list div{padding:5px 6px;border-bottom:1px solid #ddd;cursor:default}',
     '.rd-list div:hover{background:#000080;color:#fff}',
-    '.rd.compact{font-size:13px}.rd.compact .rd-icons{grid-template-rows:repeat(auto-fill,74px);grid-auto-columns:76px}.rd.compact .rd-ico{width:76px;height:74px}.rd.compact .rd-mi{padding:10px 16px 10px 8px}.rd.compact .rd-wb{width:28px;height:24px;font-size:13px}.rd.compact .rd-start{height:28px}'
+    /* ---- 2000s look (original styling): blue taskbar, green start button, rounded blue title bars, beige windows ---- */
+    '.rd{font:12px Tahoma,"Segoe UI",Verdana,sans-serif}',
+    '.rd-ico .g{width:40px;height:40px;font-size:32px;filter:drop-shadow(2px 3px 2px rgba(0,0,0,.45))}',
+    '.rd-ico{border:0;border-radius:3px}.rd-ico .t{background:none;border-radius:2px;text-shadow:1px 1px 2px #000,0 0 3px rgba(0,0,0,.8);font-size:11px}',
+    '.rd-ico.sel{background:rgba(49,106,197,.35)}.rd-ico.sel .t{background:#316ac5;text-shadow:none}.rd-ico.sel .g{opacity:.8}',
+    '.rd-task{height:30px;background:linear-gradient(#3168d5 0,#4993e6 8%,#2e6ae0 40%,#245edb 88%,#1941a5 100%);border-top:1px solid #0c59b9;box-shadow:none;padding:0;gap:4px}',
+    '.rd-btn{background:linear-gradient(#fff,#ece9d8 90%,#d6d0c0);border:1px solid #003c74;border-radius:3px;box-shadow:none;padding:2px 10px}',
+    '.rd-btn:hover{box-shadow:inset 0 -1px 0 #f9b94f,inset 0 1px 0 #fde09a,0 0 0 1px #f9b94f}',
+    '.rd-btn:active,.rd-btn.on{background:linear-gradient(#e5e3dc,#f0efe9);border-color:#003c74;box-shadow:none;padding:3px 9px 1px 11px}',
+    '.rd-start{height:30px;margin:0;border:0;border-radius:0 12px 12px 0;padding:0 18px 0 8px;background:linear-gradient(#3c9a3c 0,#5fc35f 10%,#3a9e3a 45%,#2c8a2c 85%,#2a7a2a 100%);color:#fff;font:italic bold 17px Tahoma,"Trebuchet MS",sans-serif;text-shadow:1px 1px 2px rgba(0,0,0,.6);box-shadow:inset -2px 0 3px rgba(0,0,0,.25),2px 0 3px rgba(0,0,0,.3)}',
+    '.rd-start:hover{background:linear-gradient(#4aac4a,#73d473 10%,#45b045 45%,#349a34 85%,#2e852e)}',
+    '.rd-start.on,.rd-start:active{background:linear-gradient(#2a7a2a,#2c8a2c 50%,#3a9e3a);padding:0 18px 0 8px}',
+    '.rd-start .lg{display:inline-block;width:auto;height:auto;transform:none;font-style:normal;font-size:16px;filter:drop-shadow(1px 1px 1px rgba(0,0,0,.5))}',
+    '.rd-tb{height:24px;margin-top:1px;background:linear-gradient(#3c81f3,#2d6ad8);color:#fff;border:1px solid #1a4fb8;border-radius:3px;box-shadow:inset 0 1px 0 rgba(255,255,255,.3)}',
+    '.rd-tb:hover{background:linear-gradient(#5398ff,#3a79e8);box-shadow:inset 0 1px 0 rgba(255,255,255,.4)}',
+    '.rd-tb.on{background:linear-gradient(#1e4fb7,#2457c6);font-weight:bold;box-shadow:inset 1px 1px 2px rgba(0,0,0,.45)}',
+    '.rd-tray{height:30px;color:#fff;border:0;border-left:1px solid #0f3c9c;background:linear-gradient(#0c97f3,#13a0f5 12%,#0b82e0 50%,#0a6fd0 90%,#0a5cb8);box-shadow:inset 1px 0 1px rgba(255,255,255,.35);padding:0 12px}',
+    '.rd-menu{bottom:30px;left:0;flex-direction:column;padding:0;border:1px solid #0a3ca6;border-radius:8px 8px 0 0;background:#fff;box-shadow:3px 3px 8px rgba(0,0,0,.5);min-width:250px}',
+    '.rd-menu .side{width:auto;writing-mode:horizontal-tb;transform:none;padding:8px 10px;font:bold 15px Tahoma,sans-serif;letter-spacing:0;display:flex;align-items:center;gap:10px;border-radius:7px 7px 0 0;background:linear-gradient(#1868ce,#0e60cb 10%,#0e5fc4 80%,#1b6ce0);text-shadow:1px 1px 2px rgba(0,0,0,.6);border-bottom:2px solid #f9a648}',
+    '.rd-menu .side .av{width:40px;height:40px;border:2px solid #fff;border-radius:4px;background:linear-gradient(#ffe8b0,#f3b65a);display:flex;align-items:center;justify-content:center;font-size:26px;text-shadow:none}',
+    '.rd-menu .items{background:linear-gradient(90deg,#fff 0 62%,#d3e5fa 62%);padding:4px 0}',
+    '.rd-mi{padding:6px 18px 6px 10px;color:#000}',
+    '.rd-mi:hover,.rd-mi.hov{background:#316ac5;color:#fff}',
+    '.rd-mi .g{font-size:20px}',
+    '.rd-mi.sep{border:0;border-top:1px solid #c9d7ee;margin:3px 8px}',
+    '.rd-sub{background:#fff;border:1px solid #6f9be0;box-shadow:3px 3px 6px rgba(0,0,0,.4);padding:2px 0}',
+    '.rd-win{background:#ece9d8;border:3px solid #0831d9;border-top:0;border-radius:8px 8px 0 0;box-shadow:2px 3px 10px rgba(0,0,0,.45)}',
+    '.rd-win.inactive{border-color:#7a96df}',
+    '.rd-tt{height:26px;margin:0 -3px;padding:0 4px 0 7px;border-radius:7px 7px 0 0;background:linear-gradient(#0997ff 0,#0053ee 8%,#0050ee 40%,#06f 88%,#0050ee 94%,#0040c0 100%);font:bold 13px "Trebuchet MS",Tahoma,sans-serif;text-shadow:1px 1px 1px #0a1883}',
+    '.rd-win.inactive .rd-tt{background:linear-gradient(#7697e7,#7e9ee3 10%,#94afe8 50%,#97b4e9 90%,#7c9de6)}',
+    '.rd-wb{width:21px;height:21px;border:1px solid #fff;border-radius:3px;background:linear-gradient(135deg,#5b95ff,#1c57d9 60%,#2b63e0);color:#fff;box-shadow:inset 0 0 2px rgba(0,0,0,.3);font:bold 11px Tahoma,sans-serif;padding:0}',
+    '.rd-wb:hover{background:linear-gradient(135deg,#79abff,#3a74f0)}',
+    '.rd-wb.x{background:linear-gradient(135deg,#f0956e,#e0461a 55%,#c8350e)}.rd-wb.x:hover{background:linear-gradient(135deg,#ffb08f,#f05a2a)}',
+    '.rd-body{margin:0;background:#ece9d8}',
+    '.rd-in{border:1px solid #7f9db9;border-radius:0;padding:4px 5px}',
+    '.rd-inset,.rd-list{border:1px solid #7f9db9}',
+    '.rd-list div:hover{background:#316ac5}',
+    '.rd-boot{background:#000;flex-direction:column;align-items:center;justify-content:center;gap:28px;white-space:normal}',
+    '.rd-boot .logo{font:italic bold 30px "Trebuchet MS",Tahoma,sans-serif;color:#fff;letter-spacing:1px;text-align:center}',
+    '.rd-boot .logo b{color:#f58a2e}.rd-boot .logo small{display:block;font:12px Tahoma,sans-serif;color:#9ab;letter-spacing:3px;margin-top:4px;font-style:normal}',
+    '.rd-boot .track{width:150px;height:14px;border:2px solid #b2b2b2;border-radius:4px;overflow:hidden;position:relative}',
+    '.rd-boot .track i{position:absolute;top:1px;bottom:1px;width:36px;background:repeating-linear-gradient(90deg,#3d6be0 0 8px,transparent 8px 12px);animation:rdslide 1.6s linear infinite}',
+    '@keyframes rdslide{from{left:-40px}to{left:150px}}',
+    '.rd-splash{background:linear-gradient(#00309c 0,#5a7edc 14%,#5a7edc 86%,#00309c 100%)}',
+    '.rd-splash:before{content:"";position:absolute;left:0;right:0;top:14%;height:2px;background:linear-gradient(90deg,transparent,#fff,transparent)}',
+    '.rd-splash:after{content:"";position:absolute;left:0;right:0;bottom:14%;height:2px;background:linear-gradient(90deg,transparent,#f99736,transparent)}',
+    '.rd-splash .box{background:none;border:0;color:#fff;text-shadow:2px 2px 4px rgba(0,0,0,.5)}',
+    '.rd-splash .bar{display:none}',
+    '.rd-off{background:linear-gradient(#00309c,#5a7edc 50%,#00309c);color:#fff;font:15px Tahoma,sans-serif}',
+    '.rd.compact{font-size:13px}.rd.compact .rd-icons{grid-template-rows:repeat(auto-fill,74px);grid-auto-columns:76px}.rd.compact .rd-ico{width:76px;height:74px}.rd.compact .rd-mi{padding:10px 16px 10px 8px}.rd.compact .rd-wb{width:28px;height:24px;font-size:13px}.rd.compact .rd-start{height:30px}'
   ].join('\n');
 
   function h(tag, cls, html) { var e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; }
@@ -91,52 +140,34 @@
     { id: 'credits', name: 'Credits & Licenses', glyph: '📄', url: 'credits.html', group: 'tools' }
   ];
 
-  // Original late-90s mountain wallpaper: blue sky, soft clouds, snowy ridges, green hills.
+  // Original 2000s-style wallpaper: deep blue sky, soft streaky clouds and a bright rolling green hill with one tree.
   // Painted here so the desktop has a default picture without shipping a photo.
   function mountainWallpaper() {
-    var c = document.createElement('canvas'); c.width = 960; c.height = 540;
+    var c = document.createElement('canvas'); c.width = 1280; c.height = 720;
     var g = c.getContext('2d');
-    var sky = g.createLinearGradient(0, 0, 0, 340);
-    sky.addColorStop(0, '#3d78c4'); sky.addColorStop(0.45, '#7eb0e4'); sky.addColorStop(1, '#d5e7f6');
-    g.fillStyle = sky; g.fillRect(0, 0, 960, 540);
-    var glow = g.createRadialGradient(700, 150, 8, 700, 150, 120);
-    glow.addColorStop(0, 'rgba(255,244,214,.95)'); glow.addColorStop(1, 'rgba(255,244,214,0)');
-    g.fillStyle = glow; g.beginPath(); g.arc(700, 148, 120, 0, 7); g.fill();
-    g.fillStyle = '#fff6d4'; g.beginPath(); g.arc(700, 148, 26, 0, 7); g.fill();
-    function cloud(x, y, s) {
-      g.fillStyle = 'rgba(255,255,255,.9)';
-      g.beginPath();
-      g.ellipse(x, y, 54 * s, 20 * s, 0, 0, 7);
-      g.ellipse(x + 36 * s, y + 6, 40 * s, 16 * s, 0, 0, 7);
-      g.ellipse(x - 34 * s, y + 8, 32 * s, 14 * s, 0, 0, 7);
-      g.fill();
+    var sky = g.createLinearGradient(0, 0, 0, 520);
+    sky.addColorStop(0, '#1f5fd6'); sky.addColorStop(0.5, '#4f8ff0'); sky.addColorStop(1, '#b9d8fb');
+    g.fillStyle = sky; g.fillRect(0, 0, 1280, 720);
+    function wisp(x, y, w, hgt, a) {
+      var r = g.createRadialGradient(x, y, 0, x, y, w); r.addColorStop(0, 'rgba(255,255,255,' + a + ')'); r.addColorStop(1, 'rgba(255,255,255,0)');
+      g.save(); g.translate(x, y); g.scale(1, hgt / w); g.translate(-x, -y); g.fillStyle = r; g.beginPath(); g.arc(x, y, w, 0, 7); g.fill(); g.restore();
     }
-    cloud(180, 90, 1.15); cloud(430, 58, 0.85); cloud(820, 100, 0.7); cloud(300, 140, 0.5);
-    function ridge(baseline, peaks, fill, snow) {
-      g.fillStyle = fill; g.beginPath(); g.moveTo(0, baseline);
-      peaks.forEach(function (p) { g.lineTo(p[0], p[1]); });
-      g.lineTo(960, baseline + 30); g.lineTo(960, 540); g.lineTo(0, 540); g.fill();
-      if (snow) peaks.forEach(function (p) {
-        if (p[1] > baseline - 36) return;
-        g.fillStyle = 'rgba(244,248,252,.92)';
-        g.beginPath(); g.moveTo(p[0], p[1]); g.lineTo(p[0] - 28, p[1] + 34); g.lineTo(p[0] + 22, p[1] + 30); g.fill();
-      });
-    }
-    ridge(300, [[0, 290], [90, 250], [160, 278], [250, 210], [340, 255], [430, 188], [520, 240], [640, 170], [760, 230], [860, 200], [960, 250]], '#7e97b4', true);
-    ridge(360, [[0, 350], [120, 310], [220, 340], [360, 280], [500, 330], [660, 270], [820, 320], [960, 300]], '#5d7c68', false);
-    var hill = g.createLinearGradient(0, 300, 0, 540);
-    hill.addColorStop(0, '#8fbf62'); hill.addColorStop(0.45, '#6ea24a'); hill.addColorStop(1, '#3f7a34');
-    g.fillStyle = hill; g.beginPath();
-    g.moveTo(0, 430);
-    g.bezierCurveTo(160, 360, 280, 400, 420, 370);
-    g.bezierCurveTo(560, 340, 700, 410, 960, 360);
-    g.lineTo(960, 540); g.lineTo(0, 540); g.fill();
-    g.fillStyle = '#2f6a32';
-    [[150, 400], [190, 392], [230, 408], [610, 390], [650, 398]].forEach(function (p) {
-      g.beginPath(); g.moveTo(p[0], p[1] - 28); g.lineTo(p[0] - 14, p[1]); g.lineTo(p[0] + 14, p[1]); g.fill();
-      g.fillRect(p[0] - 2, p[1], 4, 8);
-    });
-    return c.toDataURL('image/jpeg', 0.82);
+    [[240, 120, 260, 46, .75], [520, 90, 200, 34, .6], [930, 150, 300, 50, .7], [1130, 80, 180, 30, .55], [700, 210, 240, 36, .5], [160, 250, 180, 30, .45], [1050, 280, 220, 32, .45]].forEach(function (w) { wisp.apply(null, w); });
+    // far hill
+    var far = g.createLinearGradient(0, 420, 0, 620); far.addColorStop(0, '#5fae3c'); far.addColorStop(1, '#2f7d22');
+    g.fillStyle = far; g.beginPath(); g.moveTo(0, 520); g.bezierCurveTo(260, 450, 520, 470, 760, 500); g.bezierCurveTo(980, 525, 1140, 480, 1280, 470); g.lineTo(1280, 720); g.lineTo(0, 720); g.fill();
+    // main hill with a sunlit crest
+    var hill = g.createLinearGradient(0, 430, 0, 720); hill.addColorStop(0, '#9ad34a'); hill.addColorStop(0.35, '#6cb830'); hill.addColorStop(1, '#2f7f1d');
+    g.fillStyle = hill; g.beginPath(); g.moveTo(0, 600); g.bezierCurveTo(300, 470, 600, 440, 860, 520); g.bezierCurveTo(1040, 575, 1160, 600, 1280, 590); g.lineTo(1280, 720); g.lineTo(0, 720); g.fill();
+    var rim = g.createLinearGradient(0, 440, 0, 540); rim.addColorStop(0, 'rgba(230,255,170,.55)'); rim.addColorStop(1, 'rgba(230,255,170,0)');
+    g.fillStyle = rim; g.beginPath(); g.moveTo(0, 600); g.bezierCurveTo(300, 470, 600, 440, 860, 520); g.bezierCurveTo(600, 470, 300, 500, 0, 640); g.fill();
+    // grass texture
+    for (var k = 0; k < 2200; k++) { var x = Math.random() * 1280, y = 470 + Math.random() * 250; g.fillStyle = Math.random() < .5 ? 'rgba(20,90,10,.18)' : 'rgba(200,255,120,.14)'; g.fillRect(x, y, 1.5, 3 + Math.random() * 3); }
+    // a lone tree on the crest
+    g.fillStyle = '#4a3418'; g.fillRect(926, 470, 7, 50);
+    g.fillStyle = '#2f6e1e'; [[930, 452, 34], [906, 466, 24], [954, 466, 24], [930, 432, 22]].forEach(function (b) { g.beginPath(); g.arc(b[0], b[1], b[2], 0, 7); g.fill(); });
+    g.fillStyle = 'rgba(160,220,90,.35)'; g.beginPath(); g.arc(922, 440, 16, 0, 7); g.fill();
+    return c.toDataURL('image/jpeg', 0.85);
   }
 
   function mount(container, opts) {
@@ -146,7 +177,7 @@
     if (!document.getElementById('rd-css')) { var st = h('style'); st.id = 'rd-css'; st.textContent = CSS; document.head.appendChild(st); }
     var root = h('div', 'rd'); root.setAttribute('tabindex', '-1'); container.appendChild(root);
     var wall = mountainWallpaper();
-    root.style.backgroundColor = '#3d7ec8';
+    root.style.backgroundColor = '#4f8ff0';
     root.style.backgroundImage = 'url(' + wall + ')';
     root.style.backgroundSize = 'cover';
     root.style.backgroundPosition = 'center bottom';
@@ -184,7 +215,7 @@
 
     // ------------------------------------------------------------ taskbar
     var task = h('div', 'rd-task'); root.appendChild(task);
-    var startBtn = h('button', 'rd-btn rd-start', '<span class="lg"><i></i><i></i><i></i><i></i></span><span>Start</span>');
+    var startBtn = h('button', 'rd-btn rd-start', '<span class="lg">🌹</span><span>start</span>');
     var tasks = h('div', 'rd-tasks'); var tray = h('div', 'rd-tray');
     task.append(startBtn, tasks, tray);
     function clock() { var d = new Date(); tray.textContent = d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }); }
@@ -192,7 +223,7 @@
 
     // ------------------------------------------------------------ start menu
     var menu = h('div', 'rd-menu'); root.appendChild(menu);
-    menu.appendChild(h('div', 'side', 'Rose Street 98'));
+    menu.appendChild(h('div', 'side', '<span class="av">👴🏾</span><span>Papa</span>'));
     var items = h('div', 'items'); menu.appendChild(items);
     function mi(glyph, label, fn, sub) {
       var m = h('div', 'rd-mi', '<span class="g">' + glyph + '</span><span>' + label + '</span>' + (sub ? '<span class="arr">▶</span>' : ''));
@@ -390,36 +421,15 @@
 
     // ------------------------------------------------------------ boot sequence
     var boot = h('div', 'rd-boot'); root.appendChild(boot);
-    var splash = h('div', 'rd-splash', '<div class="box"><div style="font-size:22px;font-weight:bold;letter-spacing:1px">Rose Street <span style="font-weight:normal">98</span></div><div style="font-size:11px;margin-top:4px">Starting retro desktop…</div><div class="bar"><i></i></div></div>');
+    var splash = h('div', 'rd-splash', '<div class="box"><div style="font:italic bold 44px Trebuchet MS,Tahoma,sans-serif">welcome</div><div style="font-size:12px;margin-top:6px">Loading Papa\'s settings…</div><div class="bar"><i></i></div></div>');
     root.appendChild(splash);
     var off = h('div', 'rd-off', '<div>It\'s now safe to turn off<br>your computer.<br><br><span style="color:#aaa;font-size:12px">(tap or click to start again)</span></div>'); root.appendChild(off);
     on(off, 'click', function () { off.classList.remove('on'); state.off = false; api.boot(); });
     var bootRun = 0;
     function bootSeq() {
-      var my = ++bootRun; boot.style.display = 'block'; splash.classList.remove('on'); state.booted = false;
-      var lines = [];
-      boot.innerHTML = '';
-      var skip = h('div', 'skip', 'press a key or tap to skip'); boot.appendChild(skip);
-      var pre = h('span'); boot.insertBefore(pre, skip);
-      var cur = h('span', 'cur', '_'); boot.insertBefore(cur, skip);
-      function put(s) { pre.textContent += s; }
-      var steps = [
-        [0, 'Rose Street BIOS (C) 1998 Rose Street Software\n'],
-        [250, 'Main Processor : 486DX2-66\n'],
-        [450, 'Memory Test : '],
-      ];
-      function later(ms, fn) { state.timers.push(setTimeout(function () { if (my === bootRun) fn(); }, ms)); }
-      later(0, function () { put(steps[0][1]); });
-      later(250, function () { put(steps[1][1]); });
-      later(500, function () {
-        var n = 0, memBase = pre.textContent;
-        (function tick() { if (my !== bootRun) return; n += 40; pre.textContent = memBase + 'Memory Test : ' + n + 'K';
-          if (n < 640) state.timers.push(setTimeout(tick, 70)); else pre.textContent += ' OK\n\n'; })();
-      });
-      later(1750, function () { put('Detecting IDE drives ...\n'); });
-      later(2100, function () { put('  Primary Master : ROSE-ST HDD 540MB\n  Primary Slave  : CD-ROM 8X\n\nStarting Rose Street DOS...\n\nC:\\> Running AUTOEXEC.BAT ...\n'); });
-      later(2500, function () { put('PATH=C:\\DOS;C:\\WINDOWS\nSET TEMP=C:\\TEMP\nC:\\> WIN\n'); });
-      later(3100, function () { showSplash(); });
+      var my = ++bootRun; boot.style.display = 'flex'; splash.classList.remove('on'); state.booted = false;
+      boot.innerHTML = '<div class="logo">Rose Street <b>PC</b><small>HOME EDITION</small></div><div class="track"><i></i></div><div class="skip">press a key or tap to skip</div>';
+      state.timers.push(setTimeout(function () { if (my === bootRun) showSplash(); }, 2600));
     }
     function showSplash() {
       bootRun++; boot.style.display = 'none'; splash.classList.add('on');
