@@ -162,38 +162,34 @@
     { id: 'credits', name: 'Credits & Licenses', glyph: '📄', url: 'credits.html', group: 'tools' }
   ];
 
-  // Original late-2000s-style wallpaper: deep blue glow with soft light ribbons and bokeh.
+  // Original 2000s-style wallpaper: deep blue sky, soft streaky clouds and a bright rolling green hill with one tree.
   // Painted here so the desktop has a default picture without shipping a photo.
   function mountainWallpaper() {
     var c = document.createElement('canvas'); c.width = 1280; c.height = 720;
     var g = c.getContext('2d');
-    var bg = g.createRadialGradient(760, 760, 40, 640, 420, 900);
-    bg.addColorStop(0, '#5fd0ff'); bg.addColorStop(0.25, '#1f7fd0'); bg.addColorStop(0.6, '#0d3f86'); bg.addColorStop(1, '#061a3d');
-    g.fillStyle = bg; g.fillRect(0, 0, 1280, 720);
-    g.globalCompositeOperation = 'lighter';
-    // light ribbons
-    function ribbon(y0, amp, w, a, ph) {
-      for (var k = 0; k < 26; k++) {
-        g.strokeStyle = 'rgba(150,220,255,' + (a * (1 - k / 26)) + ')'; g.lineWidth = w * (1 - k / 30);
-        g.beginPath();
-        for (var x = -20; x <= 1300; x += 20) { var y = y0 + k * 3 + Math.sin(x / 260 + ph + k * 0.04) * amp + Math.sin(x / 90 + ph) * 6; if (x < 0) g.moveTo(x, y); else g.lineTo(x, y); }
-        g.stroke();
-      }
+    var sky = g.createLinearGradient(0, 0, 0, 520);
+    sky.addColorStop(0, '#1f5fd6'); sky.addColorStop(0.5, '#4f8ff0'); sky.addColorStop(1, '#b9d8fb');
+    g.fillStyle = sky; g.fillRect(0, 0, 1280, 720);
+    function wisp(x, y, w, hgt, a) {
+      var r = g.createRadialGradient(x, y, 0, x, y, w); r.addColorStop(0, 'rgba(255,255,255,' + a + ')'); r.addColorStop(1, 'rgba(255,255,255,0)');
+      g.save(); g.translate(x, y); g.scale(1, hgt / w); g.translate(-x, -y); g.fillStyle = r; g.beginPath(); g.arc(x, y, w, 0, 7); g.fill(); g.restore();
     }
-    ribbon(470, 70, 2, .16, 0); ribbon(520, 90, 1.5, .12, 1.7); ribbon(400, 50, 1, .1, 3.1);
-    // bright core streak
-    var st = g.createLinearGradient(0, 0, 1280, 0); st.addColorStop(0, 'rgba(255,255,255,0)'); st.addColorStop(0.55, 'rgba(210,245,255,.55)'); st.addColorStop(1, 'rgba(255,255,255,0)');
-    g.strokeStyle = st; g.lineWidth = 3; g.beginPath();
-    for (var x = -20; x <= 1300; x += 20) { var y = 500 + Math.sin(x / 260 + 0.8) * 80; if (x < 0) g.moveTo(x, y); else g.lineTo(x, y); }
-    g.stroke();
-    // bokeh
-    for (var b = 0; b < 46; b++) {
-      var bx = Math.random() * 1280, by = 80 + Math.random() * 600, br = 6 + Math.random() * 34, ba = 0.04 + Math.random() * 0.12;
-      var r = g.createRadialGradient(bx, by, 0, bx, by, br); r.addColorStop(0, 'rgba(180,235,255,' + ba + ')'); r.addColorStop(0.8, 'rgba(140,210,255,' + ba * 0.7 + ')'); r.addColorStop(1, 'rgba(140,210,255,0)');
-      g.fillStyle = r; g.beginPath(); g.arc(bx, by, br, 0, 7); g.fill();
-    }
-    g.globalCompositeOperation = 'source-over';
-    return c.toDataURL('image/jpeg', 0.88);
+    [[240, 120, 260, 46, .75], [520, 90, 200, 34, .6], [930, 150, 300, 50, .7], [1130, 80, 180, 30, .55], [700, 210, 240, 36, .5], [160, 250, 180, 30, .45], [1050, 280, 220, 32, .45]].forEach(function (w) { wisp.apply(null, w); });
+    // far hill
+    var far = g.createLinearGradient(0, 420, 0, 620); far.addColorStop(0, '#5fae3c'); far.addColorStop(1, '#2f7d22');
+    g.fillStyle = far; g.beginPath(); g.moveTo(0, 520); g.bezierCurveTo(260, 450, 520, 470, 760, 500); g.bezierCurveTo(980, 525, 1140, 480, 1280, 470); g.lineTo(1280, 720); g.lineTo(0, 720); g.fill();
+    // main hill with a sunlit crest
+    var hill = g.createLinearGradient(0, 430, 0, 720); hill.addColorStop(0, '#9ad34a'); hill.addColorStop(0.35, '#6cb830'); hill.addColorStop(1, '#2f7f1d');
+    g.fillStyle = hill; g.beginPath(); g.moveTo(0, 600); g.bezierCurveTo(300, 470, 600, 440, 860, 520); g.bezierCurveTo(1040, 575, 1160, 600, 1280, 590); g.lineTo(1280, 720); g.lineTo(0, 720); g.fill();
+    var rim = g.createLinearGradient(0, 440, 0, 540); rim.addColorStop(0, 'rgba(230,255,170,.55)'); rim.addColorStop(1, 'rgba(230,255,170,0)');
+    g.fillStyle = rim; g.beginPath(); g.moveTo(0, 600); g.bezierCurveTo(300, 470, 600, 440, 860, 520); g.bezierCurveTo(600, 470, 300, 500, 0, 640); g.fill();
+    // grass texture
+    for (var k = 0; k < 2200; k++) { var x = Math.random() * 1280, y = 470 + Math.random() * 250; g.fillStyle = Math.random() < .5 ? 'rgba(20,90,10,.18)' : 'rgba(200,255,120,.14)'; g.fillRect(x, y, 1.5, 3 + Math.random() * 3); }
+    // a lone tree on the crest
+    g.fillStyle = '#4a3418'; g.fillRect(926, 470, 7, 50);
+    g.fillStyle = '#2f6e1e'; [[930, 452, 34], [906, 466, 24], [954, 466, 24], [930, 432, 22]].forEach(function (b) { g.beginPath(); g.arc(b[0], b[1], b[2], 0, 7); g.fill(); });
+    g.fillStyle = 'rgba(160,220,90,.35)'; g.beginPath(); g.arc(922, 440, 16, 0, 7); g.fill();
+    return c.toDataURL('image/jpeg', 0.85);
   }
 
   function mount(container, opts) {
@@ -204,7 +200,7 @@
     if (!document.getElementById('rd-css')) { var st = h('style'); st.id = 'rd-css'; st.textContent = CSS; document.head.appendChild(st); }
     var root = h('div', 'rd'); root.setAttribute('tabindex', '-1'); container.appendChild(root);
     var wall = mountainWallpaper();
-    root.style.backgroundColor = '#0d3f86';
+    root.style.backgroundColor = '#4f8ff0';
     root.style.backgroundImage = 'url(' + wall + ')';
     root.style.backgroundSize = 'cover';
     root.style.backgroundPosition = 'center bottom';
