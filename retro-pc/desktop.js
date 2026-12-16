@@ -167,6 +167,19 @@
       });
       icons.appendChild(ic);
     });
+    // your own website shortcuts (made with "Add to desktop" in the Web Browser). Saved in this browser only, never uploaded.
+    function loadSC() { try { return JSON.parse(localStorage.getItem('rd_shortcuts') || '[]').filter(function (x) { return x && /^https?:\/\//.test(x.url); }); } catch (e) { return []; } }
+    function saveSC(l) { try { localStorage.setItem('rd_shortcuts', JSON.stringify(l)); } catch (e) {} }
+    function renderSC() {
+      icons.querySelectorAll('.rd-ico.sc').forEach(function (o) { o.remove(); });
+      loadSC().forEach(function (sc) {
+        var ic = h('div', 'rd-ico sc', '<div class="g">🌐</div><div class="t"></div>'); ic.querySelector('.t').textContent = sc.name; ic.title = sc.url; var lastTap = 0;
+        on(ic, 'pointerdown', function (e) { e.stopPropagation(); icons.querySelectorAll('.rd-ico').forEach(function (o) { o.classList.remove('sel'); }); ic.classList.add('sel');
+          var now = performance.now(); if (mobile || now - lastTap < 450) { lastTap = 0; openSite(sc); } else lastTap = now; });
+        icons.appendChild(ic); });
+    }
+    function openSite(sc) { if (state.off) return; if (saver) stopSaver(); closeMenu(); return openWindow({ id: 'sc:' + sc.url, title: sc.name, glyph: '🌐', build: buildBrowser(false, sc), max: true }); }
+    renderSC();
     on(root, 'pointerdown', function (e) { if (e.target === root || e.target === icons) { icons.querySelectorAll('.sel').forEach(function (o) { o.classList.remove('sel'); }); closeMenu(); } });
 
     // ------------------------------------------------------------ taskbar
@@ -239,7 +252,7 @@
       on(bMax, 'click', function (e) { e.stopPropagation(); toggleMax(); });
       on(tt, 'dblclick', toggleMax);
       on(bX, 'click', function (e) { e.stopPropagation(); closeWin(w); });
-      if (mobile && W < 700) toggleMax();   // phones: open maximized so games have room
+      if ((mobile && W < 700) || o.max) toggleMax();   // phones: open maximized so games have room
       // dragging (pointer events, mapped into the desktop's own coordinate space even when it is projected in 3D)
       var dg = null;
       on(tt, 'pointerdown', function (e) {
@@ -299,12 +312,12 @@
         on(i, 'change', function () { var f = i.files[0]; i.remove(); if (f) runDos(w, URL.createObjectURL(f), f.name, true); }); i.click(); });
       w.onClose = function () { stopDosIn(w); };
     }
-    function buildBrowser(way) {
+    function buildBrowser(way, start) {
       return function (body) {
         var years = [1996, 1997, 1998, 1999, 2000, 2001, 2003, 2005, 2008];
         var d = h('div', 'rd-dlg'); d.style.gap = '6px';
         d.innerHTML = '<div class="row">' + (way ? '<select class="rd-in" data-year style="flex:0 0 auto">' + years.map(function (y) { return '<option' + (y === 1998 ? ' selected' : '') + '>' + y + '</option>'; }).join('') + '</select>' : '') +
-          '<input class="rd-in" data-url value="' + (way ? 'yahoo.com' : '') + '" placeholder="' + (way ? 'a web address, e.g. espn.com' : 'type an address or paste a YouTube link') + '"><button class="rd-btn" data-go>Go</button><button class="rd-btn" data-tab title="Open in a new tab">↗</button></div>' +
+          '<input class="rd-in" data-url value="' + (way ? 'yahoo.com' : '') + '" placeholder="' + (way ? 'a web address, e.g. espn.com' : 'type an address or paste a YouTube link') + '"><button class="rd-btn" data-go>Go</button><button class="rd-btn" data-tab title="Open in a new tab">↗</button>' + (way ? '' : '<button class="rd-btn" data-sc title="Make a desktop icon for this site">' + (start ? '✕ Remove icon' : '⭐ Add to desktop') + '</button>') + '</div>' +
           '<div class="rd-inset"><iframe data-frame referrerpolicy="no-referrer" allow="autoplay; encrypted-media; fullscreen"></iframe></div>' +
           '<div style="font-size:10px">If a page stays blank, that site doesn\'t allow being shown inside another page — press ↗ to open it in a new tab.</div>';
         body.insertBefore(d, body.firstChild);
@@ -317,6 +330,15 @@
         on(inp, 'keydown', function (e) { e.stopPropagation(); if (e.key === 'Enter') go(); }); on(inp, 'keyup', function (e) { e.stopPropagation(); });
         on(d.querySelector('[data-go]'), 'click', go);
         on(d.querySelector('[data-tab]'), 'click', function () { var u = fr.dataset.u || inp.value; if (u) window.open(u, '_blank', 'noopener'); });
+        var scB = d.querySelector('[data-sc]');
+        if (scB) on(scB, 'click', function () {
+          var l = loadSC();
+          if (start) { if (!confirm('Remove the "' + start.name + '" icon from the desktop?')) return; saveSC(l.filter(function (x) { return x.url !== start.url; })); renderSC(); scB.disabled = true; scB.textContent = 'Removed'; return; }
+          var u = fr.dataset.u || ''; if (!u) { go(); u = fr.dataset.u || ''; } if (!/^https?:\/\//.test(u)) return;
+          var host = ''; try { host = new URL(u).hostname.replace(/^www\./, ''); } catch (e) {}
+          var name = prompt('Name for the desktop icon:', host.split('.')[0] || host); if (name === null) return; name = name.trim().slice(0, 24) || host;
+          if (!l.some(function (x) { return x.url === u; })) l.push({ name: name, url: u }); saveSC(l); renderSC(); scB.textContent = '✓ On the desktop'; });
+        if (start) { inp.value = start.url; go(); }
         if (way) go();
       };
     }
