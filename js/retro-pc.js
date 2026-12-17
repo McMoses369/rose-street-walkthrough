@@ -183,7 +183,17 @@ export default async function initRetroPC(ctx) {
   // 'seat' is the view from the chair. Saved per device.
   let view = store.get('pc:view', 'fill');
   const viewBtn = tap(el('button', {}), () => { view = view === 'fill' ? 'seat' : 'fill'; store.set('pc:view', view); placeCam(); });
-  hud.append(tip, viewBtn, tap(el('button', {}, '↻ Reboot'), () => { if (desktop) desktop.boot(); }), tap(el('button', {}, '⌨ Keyboard'), () => toggleKb()), tap(el('button', {}, 'Stand up'), () => stand()));
+  // Full screen: the desktop leaves the 3D monitor and fills the whole phone/browser (best for tapping). Default on phones.
+  const fullBox = el('div', { id: 'rsPcFull', class: 'rs-ui', hidden: true }); document.body.appendChild(fullBox);
+  let full = store.get('pc:full', isMobile);
+  const fullBtn = tap(el('button', {}), () => { full = !full; store.set('pc:full', full); applyMode(); });
+  function applyMode() {
+    if (!seated) return;
+    if (full) { scr.show(false); scr.set(null); scr.el.classList.remove('live'); fullBox.append(shell); fullBox.hidden = false; }
+    else { fullBox.hidden = true; scr.set(shell); scr.show(true); scr.el.classList.add('live'); }
+    placeCam(); requestAnimationFrame(placeCam);
+  }
+  hud.append(tip, fullBtn, viewBtn, tap(el('button', {}, '↻ Reboot'), () => { if (desktop) desktop.boot(); }), tap(el('button', {}, '⌨ Keyboard'), () => toggleKb()), tap(el('button', {}, 'Stand up'), () => stand()));
   function clearFrame() { try { ctx.camera.clearViewOffset(); } catch (e) {} }
   function syncChrome() {
     const kbH = kbPanel.hidden ? 0 : kbPanel.offsetHeight;
@@ -191,6 +201,9 @@ export default async function initRetroPC(ctx) {
     document.body.classList.toggle('pc-kb', kbH > 0);
     tip.hidden = view === 'fill' && !pcLock;
     viewBtn.textContent = view === 'fill' ? (isMobile ? '🪑 Chair' : '🪑 Chair view') : '🔍 Close-up';
+    viewBtn.hidden = full;
+    fullBtn.textContent = full ? '🖥️ In room' : '⛶ Full screen';
+    fullBox.style.bottom = `calc(${(hud.offsetHeight || 44) + kbH + 14}px + env(safe-area-inset-bottom))`;
   }
   function placeCam() {
     syncChrome();
@@ -240,13 +253,13 @@ export default async function initRetroPC(ctx) {
   function sit() {
     if (seated) return; if (ctx.sitting) ctx.stand(false); seated = true; for (const k in ctx.keys) ctx.keys[k] = false;
     const look = ctx.getLook(); preSit = { x: ctx.rig.position.x, z: ctx.rig.position.z, ...look };
-    if (!pcOn) power(true); ctx.releaseCursor(); scr.set(shell); scr.show(true); scr.el.classList.add('live'); hud.hidden = false; showDesktop();
-    placeCam(); requestAnimationFrame(placeCam);
+    if (!pcOn) power(true); ctx.releaseCursor(); hud.hidden = false; document.documentElement.classList.add('pc-seated'); showDesktop();
+    applyMode();
     tip.textContent = isMobile ? 'Tap the screen to use the PC.' : 'Click the screen. Keys go to the PC (WASD won\'t walk). In a game, click to trap the mouse — Esc frees it, Esc again stands up.';
     ctx.emit('sit', { instrument: 'pc' });
   }
   function stand() {
-    if (!seated) return; stopDos(); seated = false; clearFrame(); scr.show(false); scr.set(null); scr.el.classList.remove('live'); hud.hidden = true; kbPanel.hidden = true; document.body.classList.remove('pc-kb');
+    if (!seated) return; stopDos(); seated = false; clearFrame(); scr.show(false); scr.set(null); scr.el.classList.remove('live'); fullBox.hidden = true; shell.remove(); document.documentElement.classList.remove('pc-seated'); hud.hidden = true; kbPanel.hidden = true; document.body.classList.remove('pc-kb');
     if (preSit) { ctx.rig.position.set(preSit.x, 0, preSit.z); ctx.setLook(preSit.yaw, preSit.pitch); } ctx.setEye(ctx.eye); drawIdle(bootT);
     ctx.recapture(); ctx.emit('stand', { instrument: 'pc' });
   }
