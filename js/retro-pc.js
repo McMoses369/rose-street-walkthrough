@@ -280,11 +280,19 @@ export default async function initRetroPC(ctx) {
   const CODE = { Esc: ['Escape', 'Escape', 27], '⌫': ['Backspace', 'Backspace', 8], '⏎': ['Enter', 'Enter', 13], '⇧': ['ShiftLeft', 'Shift', 16], Ctrl: ['ControlLeft', 'Control', 17], Alt: ['AltLeft', 'Alt', 18], Space: ['Space', ' ', 32], '←': ['ArrowLeft', 'ArrowLeft', 37], '↑': ['ArrowUp', 'ArrowUp', 38], '→': ['ArrowRight', 'ArrowRight', 39], '↓': ['ArrowDown', 'ArrowDown', 40], '.': ['Period', '.', 190], '/': ['Slash', '/', 191] };
   ROWS.forEach(r => { const row = el('div', { class: 'krow' }); r.forEach(k => { const b = el('button', { style: k === 'Space' ? 'max-width:200px;flex:4' : '' }, k);
     b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); sendKey(k, true); }); b.addEventListener('pointerup', e => { e.preventDefault(); sendKey(k, false); }); b.addEventListener('touchstart', e => e.stopPropagation(), { passive: true }); row.append(b); }); kbPanel.append(row); });
+  let lastField = null;   // the PC text box tapped last, so the on-screen keys still type there after tapping ⌨
+  shell.addEventListener('focusin', e => { if (/INPUT|TEXTAREA/.test(e.target.tagName)) lastField = e.target; });
   function sendKey(k, down) {
     const [code, key, keyCode] = CODE[k] || (/\d/.test(k) ? ['Digit' + k, k, 48 + +k] : ['Key' + k, k.toLowerCase(), k.charCodeAt(0)]);
     const inp = shell.querySelector('[data-url]');
     if (app !== 'dos-run' && inp) { if (!down) return; if (key === 'Backspace') inp.value = inp.value.slice(0, -1); else if (key === 'Enter') shell.querySelector('[data-go]').click(); else if (key.length === 1) inp.value += key; return; }
-    let doc = document, target = shell.querySelector('canvas') || document;
+    let ae = document.activeElement;
+    if (!(ae && shell.contains(ae)) && lastField && shell.contains(lastField)) ae = lastField;
+    // typing into a text box on the PC desktop itself (Notes, the Start menu search…)
+    if (ae && shell.contains(ae) && /INPUT|TEXTAREA/.test(ae.tagName)) { if (!down) return;
+      if (key === 'Backspace') ae.value = ae.value.slice(0, -1); else if (key === 'Enter') { if (ae.tagName === 'TEXTAREA') ae.value += '\n'; else ae.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', bubbles: true })); } else if (key.length === 1) ae.value += key; else return;
+      ae.dispatchEvent(new Event('input', { bubbles: true })); return; }
+    let doc = document, target = (ae && shell.contains(ae)) ? ae : (shell.querySelector('canvas') || document);
     const wins = [...shell.querySelectorAll('.rd-win:not(.min)')].sort((a, b) => (+b.style.zIndex) - (+a.style.zIndex));
     const fr = wins.length && wins[0].querySelector('iframe');
     try { if (fr && fr.contentDocument) { doc = fr.contentDocument; target = doc.activeElement && /INPUT|TEXTAREA/.test(doc.activeElement.tagName) ? doc.activeElement : doc; } } catch (e) {}
