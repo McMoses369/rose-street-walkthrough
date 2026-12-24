@@ -136,6 +136,20 @@
     '@keyframes rdspin{to{transform:rotate(360deg)}}',
     '.rd-off{background:radial-gradient(ellipse at 50% 120%,#3e9ad8 0,#16508f 45%,#0b2d57 100%);color:#fff;font:15px "Segoe UI",Tahoma,sans-serif}',
     '@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){.rd-win{background:linear-gradient(#b4d0ee,#8fb3dc)}.rd-task{background:linear-gradient(#3b5478,#0e1c33)}.rd-menu{background:linear-gradient(#5b7fae,#1e3760)}}',
+    '.rd-pers{position:absolute;inset:0;overflow:auto;padding:10px 12px;color:#1e1e1e}',
+    '.rd-pers .hd{font-size:14px;color:#1e395b;margin:4px 0 8px;font-weight:600}',
+    '.rd-pers .th{display:grid;grid-template-columns:repeat(auto-fill,minmax(98px,1fr));gap:8px;margin-bottom:10px}',
+    '.rd-pers .wp{display:flex;flex-direction:column;align-items:center;gap:4px;padding:5px;font-size:11px}',
+    '.rd-pers .wp i{display:block;width:100%;aspect-ratio:16/9;background:#4f8ff0 center/cover;border:1px solid rgba(0,0,0,.35);border-radius:2px}',
+    '.rd-pers .wp.on{border-color:#2c628b;background:linear-gradient(#e5f4fc,#c4e5f6);box-shadow:0 0 0 2px #6fb3e0}',
+    '.rd-pers .row{display:flex;gap:8px;flex-wrap:wrap}.rd-pers .note{font-size:11px;color:#666;margin:6px 0 12px}',
+    '.rd-pers label{display:flex;align-items:center;gap:8px;margin:6px 0}',
+    '.rd-gadget{position:absolute;right:14px;top:12px;width:110px;height:110px;z-index:1;filter:drop-shadow(0 4px 6px rgba(0,0,0,.45));pointer-events:none}',
+    '.rd-gadget canvas{width:100%;height:100%}',
+    '.rd.has-gadget .rd-icons{right:136px}',
+    '.rd-ctx{position:absolute;display:none;z-index:9550;min-width:180px;padding:3px;background:#f5f6f7;border:1px solid #979797;border-radius:3px;box-shadow:2px 3px 8px rgba(0,0,0,.4)}',
+    '.rd-ctx.open{display:block}.rd-ctx .rd-mi{padding:6px 14px 6px 4px}',
+    '.rd.compact .rd-gadget{width:78px;height:78px;right:8px;top:8px}.rd.compact.has-gadget .rd-icons{right:90px}',
     '.rd.compact{font-size:13px}.rd.compact .rd-icons{right:4px;grid-auto-flow:row;grid-template-rows:none;grid-auto-rows:74px;grid-template-columns:repeat(auto-fill,76px);overflow-y:auto;overscroll-behavior:contain}.rd.compact .rd-ico{width:76px;height:74px}.rd.compact .rd-mi{padding:10px 16px 10px 8px}.rd.compact .rd-wb{width:28px;height:24px;font-size:13px}.rd.compact .rd-start{height:40px}.rd.compact .rd-wb{width:30px;height:22px}.rd.compact .rd-wb.x{width:46px}.rd.compact .rd-menu .left{width:200px}.rd.compact .rd-menu .side{width:118px}'
   ].join('\n');
 
@@ -158,6 +172,7 @@
     { id: 'dosgames', name: 'DOS Games (js-dos)', glyph: '🕹️', app: 'dosgames', group: 'dos' },
     { id: 'mine', name: 'My Programs', glyph: '💾', app: 'mine', group: 'dos' },
     { id: 'ss', name: 'Screensavers', glyph: '🌌', app: 'ss', group: 'tools' },
+    { id: 'personal', name: 'Personalize', glyph: '🎨', app: 'personal', group: 'tools' },
     { id: 'web', name: 'Web Browser', glyph: '🌐', app: 'browser', group: 'net' },
     { id: 'wayback', name: 'Wayback Machine', glyph: '🕰️', app: 'wayback', group: 'net' },
     { id: 'credits', name: 'Credits & Licenses', glyph: '📄', url: 'credits.html', group: 'tools' }
@@ -193,6 +208,92 @@
     return c.toDataURL('image/jpeg', 0.85);
   }
 
+  // Original late-2000s-style wallpaper: deep blue glow with soft light ribbons and bokeh.
+  // Painted here so the desktop has a default picture without shipping a photo.
+  function ribbonWallpaper() {
+    var c = document.createElement('canvas'); c.width = 1280; c.height = 720;
+    var g = c.getContext('2d');
+    var bg = g.createRadialGradient(760, 760, 40, 640, 420, 900);
+    bg.addColorStop(0, '#5fd0ff'); bg.addColorStop(0.25, '#1f7fd0'); bg.addColorStop(0.6, '#0d3f86'); bg.addColorStop(1, '#061a3d');
+    g.fillStyle = bg; g.fillRect(0, 0, 1280, 720);
+    g.globalCompositeOperation = 'lighter';
+    // light ribbons
+    function ribbon(y0, amp, w, a, ph) {
+      for (var k = 0; k < 26; k++) {
+        g.strokeStyle = 'rgba(150,220,255,' + (a * (1 - k / 26)) + ')'; g.lineWidth = w * (1 - k / 30);
+        g.beginPath();
+        for (var x = -20; x <= 1300; x += 20) { var y = y0 + k * 3 + Math.sin(x / 260 + ph + k * 0.04) * amp + Math.sin(x / 90 + ph) * 6; if (x < 0) g.moveTo(x, y); else g.lineTo(x, y); }
+        g.stroke();
+      }
+    }
+    ribbon(470, 70, 2, .16, 0); ribbon(520, 90, 1.5, .12, 1.7); ribbon(400, 50, 1, .1, 3.1);
+    // bright core streak
+    var st = g.createLinearGradient(0, 0, 1280, 0); st.addColorStop(0, 'rgba(255,255,255,0)'); st.addColorStop(0.55, 'rgba(210,245,255,.55)'); st.addColorStop(1, 'rgba(255,255,255,0)');
+    g.strokeStyle = st; g.lineWidth = 3; g.beginPath();
+    for (var x = -20; x <= 1300; x += 20) { var y = 500 + Math.sin(x / 260 + 0.8) * 80; if (x < 0) g.moveTo(x, y); else g.lineTo(x, y); }
+    g.stroke();
+    // bokeh
+    for (var b = 0; b < 46; b++) {
+      var bx = Math.random() * 1280, by = 80 + Math.random() * 600, br = 6 + Math.random() * 34, ba = 0.04 + Math.random() * 0.12;
+      var r = g.createRadialGradient(bx, by, 0, bx, by, br); r.addColorStop(0, 'rgba(180,235,255,' + ba + ')'); r.addColorStop(0.8, 'rgba(140,210,255,' + ba * 0.7 + ')'); r.addColorStop(1, 'rgba(140,210,255,0)');
+      g.fillStyle = r; g.beginPath(); g.arc(bx, by, br, 0, 7); g.fill();
+    }
+    g.globalCompositeOperation = 'source-over';
+    return c.toDataURL('image/jpeg', 0.88);
+  }
+
+  // Original evening wallpapers: the same rolling hill at sunset and under the stars.
+  function hillScene(sky, hillTop, hillBot, glow, night) {
+    var c = document.createElement('canvas'); c.width = 1280; c.height = 720;
+    var g = c.getContext('2d'), k;
+    var sg = g.createLinearGradient(0, 0, 0, 600); sky.forEach(function (s, i) { sg.addColorStop(i / (sky.length - 1), s); });
+    g.fillStyle = sg; g.fillRect(0, 0, 1280, 720);
+    if (night) {
+      for (k = 0; k < 420; k++) { var a = Math.random(); g.fillStyle = 'rgba(255,255,255,' + (0.25 + a * 0.7) + ')'; g.fillRect(Math.random() * 1280, Math.random() * 520, a > 0.92 ? 2 : 1, a > 0.92 ? 2 : 1); }
+      var m = g.createRadialGradient(1010, 150, 10, 1010, 150, 120); m.addColorStop(0, 'rgba(255,250,225,.55)'); m.addColorStop(1, 'rgba(255,250,225,0)');
+      g.fillStyle = m; g.fillRect(860, 0, 300, 300); g.fillStyle = '#fbf6e2'; g.beginPath(); g.arc(1010, 150, 34, 0, 7); g.fill();
+      g.fillStyle = 'rgba(200,195,170,.35)'; [[998, 140, 7], [1020, 162, 5], [1016, 136, 4]].forEach(function (b) { g.beginPath(); g.arc(b[0], b[1], b[2], 0, 7); g.fill(); });
+    } else {
+      var sun = g.createRadialGradient(640, 470, 10, 640, 470, 420); sun.addColorStop(0, glow); sun.addColorStop(1, 'rgba(255,170,80,0)');
+      g.fillStyle = sun; g.fillRect(0, 0, 1280, 720); g.fillStyle = '#fff4d6'; g.beginPath(); g.arc(640, 468, 40, 0, 7); g.fill();
+    }
+    var far = g.createLinearGradient(0, 430, 0, 620); far.addColorStop(0, hillTop); far.addColorStop(1, hillBot);
+    g.globalAlpha = 0.75; g.fillStyle = far; g.beginPath(); g.moveTo(0, 520); g.bezierCurveTo(260, 450, 520, 470, 760, 500); g.bezierCurveTo(980, 525, 1140, 480, 1280, 470); g.lineTo(1280, 720); g.lineTo(0, 720); g.fill(); g.globalAlpha = 1;
+    var hill = g.createLinearGradient(0, 430, 0, 720); hill.addColorStop(0, hillTop); hill.addColorStop(1, hillBot);
+    g.fillStyle = hill; g.beginPath(); g.moveTo(0, 600); g.bezierCurveTo(300, 470, 600, 440, 860, 520); g.bezierCurveTo(1040, 575, 1160, 600, 1280, 590); g.lineTo(1280, 720); g.lineTo(0, 720); g.fill();
+    g.fillStyle = hillBot; g.fillRect(926, 470, 7, 50); [[930, 452, 34], [906, 466, 24], [954, 466, 24], [930, 432, 22]].forEach(function (b) { g.beginPath(); g.arc(b[0], b[1], b[2], 0, 7); g.fill(); });
+    return c.toDataURL('image/jpeg', 0.86);
+  }
+  function sunsetWallpaper() { return hillScene(['#2b1d5c', '#8a3f7a', '#f07a4a', '#ffc46b'], '#4a3a2a', '#1d140c', 'rgba(255,200,110,.9)', false); }
+  function nightWallpaper() { return hillScene(['#03061a', '#0b1640', '#1d2e6b'], '#14243a', '#060b14', '', true); }
+  var WALLS = [
+    { id: 'hill', name: 'Green Hill', make: function () { return mountainWallpaper(); }, color: '#4f8ff0', pos: 'center bottom' },
+    { id: 'ribbons', name: 'Blue Glow', make: function () { return ribbonWallpaper(); }, color: '#0d3f86', pos: 'center' },
+    { id: 'sunset', name: 'Sunset Hill', make: sunsetWallpaper, color: '#8a3f7a', pos: 'center bottom' },
+    { id: 'night', name: 'Night Sky', make: nightWallpaper, color: '#0b1640', pos: 'center bottom' }
+  ];
+  var wallCache = {};
+  function wallURL(id) { if (!wallCache[id]) { var w = WALLS.filter(function (x) { return x.id === id; })[0] || WALLS[0]; wallCache[id] = w.make(); } return wallCache[id]; }
+  function lsGet(k, d) { try { var v = localStorage.getItem(k); return v === null ? d : v; } catch (e) { return d; } }
+  function lsSet(k, v) { try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); return true; } catch (e) { return false; } }
+
+  // Original startup / shutdown chimes, synthesized live (no audio files).
+  var actx = null;
+  function chime(kind) {
+    if (lsGet('rd_sound', 'on') === 'off') return;
+    try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); if (actx.state === 'suspended') actx.resume(); } catch (e) { return; }
+    var t = actx.currentTime + 0.05, out = actx.createGain(); out.gain.value = 0.16; out.connect(actx.destination);
+    var notes = kind === 'off' ? [659.3, 523.3, 392, 261.6] : [261.6, 392, 523.3, 587.3, 784];
+    notes.forEach(function (f, i) {
+      var st = t + i * (kind === 'off' ? 0.16 : 0.13);
+      [1, 2.01].forEach(function (mul, j) {
+        var o = actx.createOscillator(), g = actx.createGain(); o.type = j ? 'sine' : 'triangle'; o.frequency.value = f * mul;
+        g.gain.setValueAtTime(0, st); g.gain.linearRampToValueAtTime(j ? 0.12 : 0.5, st + 0.04); g.gain.exponentialRampToValueAtTime(0.001, st + 1.8);
+        o.connect(g); g.connect(out); o.start(st); o.stop(st + 1.9);
+      });
+    });
+  }
+
   function mount(container, opts) {
     opts = opts || {};
     var base = opts.base || './'; if (!/\/$/.test(base)) base += '/';
@@ -200,11 +301,16 @@
     var TB = 40; // taskbar height (matches .rd-task in the CSS)
     if (!document.getElementById('rd-css')) { var st = h('style'); st.id = 'rd-css'; st.textContent = CSS; document.head.appendChild(st); }
     var root = h('div', 'rd'); root.setAttribute('tabindex', '-1'); container.appendChild(root);
-    var wall = mountainWallpaper();
-    root.style.backgroundColor = '#4f8ff0';
-    root.style.backgroundImage = 'url(' + wall + ')';
     root.style.backgroundSize = 'cover';
-    root.style.backgroundPosition = 'center bottom';
+    function applyWall() {
+      var id = lsGet('rd_wall', 'hill'), mine = id === 'mine' ? lsGet('rd_wall_img', '') : '';
+      if (id === 'mine' && !mine) id = 'hill';
+      var w = WALLS.filter(function (x) { return x.id === id; })[0] || WALLS[0];
+      root.style.backgroundColor = mine ? '#222' : w.color;
+      root.style.backgroundImage = 'url(' + (mine || wallURL(w.id)) + ')';
+      root.style.backgroundPosition = mine ? 'center' : w.pos;
+    }
+    applyWall();
     var state = { wins: [], z: 10, booted: false, off: false, menuOpen: false, timers: [] };
     var api = {};
 
@@ -290,6 +396,7 @@
     mi('🖥️', 'DOS & Emulators', null, byGroup('dos'));
     mi('🌐', 'Internet', null, byGroup('net'));
     mi('🌌', 'Screensavers', null, byGroup('tools').filter(function (a) { return a.id === 'ss'; }));
+    mi('🎨', 'Personalize', function () { launch('personal'); });
     sq('Games', firstOf('games')); sq('Internet', firstOf('net')); sq('DOS & Emulators', firstOf('dos')); sq('Credits & Licenses', function () { launch('credits'); });
     sq('Shut down', function () { shutdown(); }, 'off');
     function openMenu() { menu.classList.add('open'); startBtn.classList.add('on'); state.menuOpen = true; }
@@ -465,8 +572,102 @@
       if (a.app === 'browser') return openWindow({ id: a.id, title: 'Web Browser', glyph: a.glyph, build: buildBrowser(false) });
       if (a.app === 'wayback') return openWindow({ id: a.id, title: 'Wayback Machine — the old web', glyph: a.glyph, build: buildBrowser(true) });
       if (a.app === 'ss') return openWindow({ id: a.id, title: 'Screensavers', glyph: a.glyph, build: buildSS, w: 440, h: 360 });
+      if (a.app === 'personal') return openWindow({ id: a.id, title: 'Personalize', glyph: a.glyph, build: buildPersonal, w: 470, h: 380 });
       return null;
     }
+
+    // ------------------------------------------------------------ Personalize (wallpaper, sound, clock). Saved in this browser only.
+    function buildPersonal(body) {
+      var d = h('div', 'rd-pers'); body.appendChild(d);
+      function draw() {
+        var cur = lsGet('rd_wall', 'hill'), mine = lsGet('rd_wall_img', '');
+        d.innerHTML = '<div class="hd">Desktop background</div><div class="th"></div>'
+          + '<div class="row"><button class="rd-btn" data-own>🖼️ Use my own picture…</button>' + (mine ? '<button class="rd-btn" data-forget>Remove my picture</button>' : '') + '</div>'
+          + '<div class="note">Your picture stays on this device. It is never uploaded.</div>'
+          + '<div class="hd">Sounds and gadgets</div>'
+          + '<label><input type="checkbox" data-snd> Play the startup sound</label>'
+          + '<label><input type="checkbox" data-clk> Show the desktop clock</label>';
+        var th = d.querySelector('.th');
+        WALLS.concat(mine ? [{ id: 'mine', name: 'My picture' }] : []).forEach(function (w) {
+          var b = h('button', 'rd-btn wp' + (cur === w.id ? ' on' : ''), '<i></i><span></span>');
+          b.querySelector('i').style.backgroundImage = 'url(' + (w.id === 'mine' ? mine : wallURL(w.id)) + ')'; b.querySelector('span').textContent = w.name;
+          on(b, 'click', function () { lsSet('rd_wall', w.id); applyWall(); draw(); }); th.appendChild(b);
+        });
+        var snd = d.querySelector('[data-snd]'), clk = d.querySelector('[data-clk]');
+        snd.checked = lsGet('rd_sound', 'on') !== 'off'; clk.checked = lsGet('rd_clock', 'on') !== 'off';
+        on(snd, 'change', function () { lsSet('rd_sound', snd.checked ? 'on' : 'off'); if (snd.checked) chime('on'); });
+        on(clk, 'change', function () { lsSet('rd_clock', clk.checked ? 'on' : 'off'); showGadget(); });
+        on(d.querySelector('[data-own]'), 'click', function () { pickOwn(draw); });
+        var fg = d.querySelector('[data-forget]'); if (fg) on(fg, 'click', function () { lsSet('rd_wall_img', null); if (lsGet('rd_wall', '') === 'mine') lsSet('rd_wall', 'hill'); applyWall(); draw(); });
+      }
+      draw();
+    }
+    // own picture: shrunk to fit the screen and kept as a small JPEG in this browser's storage
+    function pickOwn(done) {
+      var i = h('input'); i.type = 'file'; i.accept = 'image/*'; i.style.display = 'none'; document.body.appendChild(i);
+      on(i, 'change', function () {
+        var f = i.files && i.files[0]; i.remove(); if (!f) return;
+        var url = URL.createObjectURL(f), img = new Image();
+        img.onload = function () {
+          var sc = Math.min(1, 1280 / img.width, 1280 / img.height), c = document.createElement('canvas');
+          c.width = Math.round(img.width * sc); c.height = Math.round(img.height * sc); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
+          var data = c.toDataURL('image/jpeg', 0.8);
+          if (!lsSet('rd_wall_img', data)) { data = c.toDataURL('image/jpeg', 0.55); if (!lsSet('rd_wall_img', data)) { alert('That picture is too big to save on this device. Try a smaller one.'); return; } }
+          lsSet('rd_wall', 'mine'); applyWall(); done && done();
+        };
+        img.onerror = function () { URL.revokeObjectURL(url); alert('That file could not be opened as a picture.'); };
+        img.src = url;
+      });
+      i.click();
+    }
+    // analog clock gadget (top-right of the desktop)
+    var gadget = h('div', 'rd-gadget', '<canvas width="220" height="220"></canvas>'); root.appendChild(gadget);
+    var gc = gadget.querySelector('canvas').getContext('2d');
+    function drawGadget() {
+      if (gadget.style.display === 'none') return;
+      var d = new Date(), g = gc, R = 110; g.clearRect(0, 0, 220, 220); g.save(); g.translate(R, R);
+      var face = g.createRadialGradient(-20, -30, 10, 0, 0, R); face.addColorStop(0, '#ffffff'); face.addColorStop(1, '#cfdceb');
+      g.fillStyle = face; g.beginPath(); g.arc(0, 0, R - 8, 0, 7); g.fill(); g.lineWidth = 6; g.strokeStyle = '#2b3d55'; g.stroke();
+      for (var k = 0; k < 60; k++) { var a = k * Math.PI / 30, big = k % 5 === 0; g.strokeStyle = big ? '#2b3d55' : '#8aa0b8'; g.lineWidth = big ? 4 : 1.5; g.beginPath(); g.moveTo(Math.sin(a) * (R - 16), -Math.cos(a) * (R - 16)); g.lineTo(Math.sin(a) * (R - (big ? 30 : 22)), -Math.cos(a) * (R - (big ? 30 : 22))); g.stroke(); }
+      function hand(ang, len, wid, col) { g.strokeStyle = col; g.lineWidth = wid; g.lineCap = 'round'; g.beginPath(); g.moveTo(-Math.sin(ang) * 12, Math.cos(ang) * 12); g.lineTo(Math.sin(ang) * len, -Math.cos(ang) * len); g.stroke(); }
+      var s = d.getSeconds(), m = d.getMinutes() + s / 60, hr = (d.getHours() % 12) + m / 60;
+      hand(hr * Math.PI / 6, 50, 8, '#1d2b3e'); hand(m * Math.PI / 30, 74, 5, '#1d2b3e'); hand(s * Math.PI / 30, 80, 2, '#c8102e');
+      g.fillStyle = '#c8102e'; g.beginPath(); g.arc(0, 0, 6, 0, 7); g.fill();
+      var gl = g.createLinearGradient(0, -R, 0, 0); gl.addColorStop(0, 'rgba(255,255,255,.55)'); gl.addColorStop(1, 'rgba(255,255,255,0)');
+      g.fillStyle = gl; g.beginPath(); g.ellipse(0, -R * 0.45, R * 0.75, R * 0.45, 0, 0, 7); g.fill(); g.restore();
+    }
+    function showGadget() { gadget.style.display = lsGet('rd_clock', 'on') === 'off' ? 'none' : ''; root.classList.toggle('has-gadget', gadget.style.display !== 'none'); drawGadget(); }
+    showGadget(); state.timers.push(setInterval(drawGadget, 1000));
+
+    // right-click (or press and hold on a phone) on the empty desktop
+    var ctxm = h('div', 'rd-ctx'); root.appendChild(ctxm);
+    function closeCtx() { ctxm.classList.remove('open'); }
+    function ctxItem(label, fn) { var x = h('div', 'rd-mi', label); on(x, 'click', function (e) { e.stopPropagation(); closeCtx(); fn(); }); ctxm.appendChild(x); }
+    function openCtx(cx, cy) {
+      if (state.off || !state.booted) return;
+      closeMenu(); ctxm.innerHTML = '';
+      ctxItem('<span class="g">🎨</span><span>Personalize</span>', function () { launch('personal'); });
+      ctxItem('<span class="g">🖼️</span><span>Next background</span>', function () { var ids = WALLS.map(function (w) { return w.id; }); if (lsGet('rd_wall_img', '')) ids.push('mine'); var k = ids.indexOf(lsGet('rd_wall', 'hill')); lsSet('rd_wall', ids[(k + 1) % ids.length]); applyWall(); });
+      ctxItem('<span class="g">🕒</span><span>' + (lsGet('rd_clock', 'on') === 'off' ? 'Show' : 'Hide') + ' clock</span>', function () { lsSet('rd_clock', lsGet('rd_clock', 'on') === 'off' ? 'on' : 'off'); showGadget(); });
+      ctxItem('<span class="g">🔄</span><span>Refresh</span>', function () { icons.style.opacity = '0'; setTimeout(function () { icons.style.opacity = ''; }, 140); });
+      ctxItem('<span class="g">🌐</span><span>Web Browser</span>', function () { launch('web'); });
+      var r = root.getBoundingClientRect(), s = root.offsetWidth / r.width || 1;
+      var x = (cx - r.left) * s, y = (cy - r.top) * s;
+      ctxm.classList.add('open');
+      x = Math.max(2, Math.min(root.clientWidth - ctxm.offsetWidth - 2, x)); y = Math.max(2, Math.min(root.clientHeight - TB - ctxm.offsetHeight - 2, y));
+      ctxm.style.left = x + 'px'; ctxm.style.top = y + 'px';
+    }
+    var emptyHit = function (t) { return t === root || t === icons || t === gadget || t.parentNode === gadget; };
+    on(root, 'contextmenu', function (e) { if (!emptyHit(e.target)) return; e.preventDefault(); openCtx(e.clientX, e.clientY); });
+    var hold = null;
+    on(root, 'pointerdown', function (e) {
+      if (!ctxm.contains(e.target)) closeCtx();
+      if (e.pointerType !== 'touch' || !emptyHit(e.target)) return;
+      var sx = e.clientX, sy = e.clientY; clearTimeout(hold && hold.t);
+      hold = { x: sx, y: sy, t: setTimeout(function () { hold = null; openCtx(sx, sy); }, 550) };
+    });
+    on(root, 'pointermove', function (e) { if (hold && Math.hypot(e.clientX - hold.x, e.clientY - hold.y) > 10) { clearTimeout(hold.t); hold = null; } });
+    ['pointerup', 'pointercancel'].forEach(function (n) { on(root, n, function () { if (hold) { clearTimeout(hold.t); hold = null; } }); });
 
     // ------------------------------------------------------------ boot sequence
     var boot = h('div', 'rd-boot'); root.appendChild(boot);
@@ -486,12 +687,12 @@
       var t0 = performance.now();
       (function step() { var p = Math.min(1, (performance.now() - t0) / 1400); bar.style.width = (p * 100) + '%'; if (p < 1 && splash.classList.contains('on')) requestAnimationFrame(step); else finishBoot(); })();
     }
-    function finishBoot() { bootRun++; boot.style.display = 'none'; splash.classList.remove('on'); state.booted = true; idleReset(); if (opts.onDesktop) opts.onDesktop(); }
+    function finishBoot() { bootRun++; boot.style.display = 'none'; splash.classList.remove('on'); state.booted = true; idleReset(); chime('on'); if (opts.onDesktop) opts.onDesktop(); }
     on(boot, 'pointerdown', function (e) { e.stopPropagation(); if (boot.style.display !== 'none') showSplash(); });
     on(splash, 'pointerdown', function (e) { e.stopPropagation(); finishBoot(); });
     function shutdown() {
-      closeMenu(); state.wins.slice().forEach(closeWin); stopSaver(); state.off = true; state.booted = false;
-      off.classList.add('on');
+      closeMenu(); closeCtx(); state.wins.slice().forEach(closeWin); stopSaver(); state.off = true; state.booted = false;
+      chime('off'); off.classList.add('on');
     }
 
     // ------------------------------------------------------------ sizing class
