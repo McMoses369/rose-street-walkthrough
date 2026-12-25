@@ -52,6 +52,20 @@ function mats(M) {
     lights: [0xff3030, 0x30ff50, 0x3080ff, 0xffc040, 0xffffff].map(c => std({ color: c, emissive: c, emissiveIntensity: 2.4, roughness: .4 })),
     needles: std({ color: 0x1d3d22, roughness: .9, side: THREE.DoubleSide }),
     wrap: [0x1f7a3a, 0xc02a2a, 0x2a5ac0, 0xe8e2d2].map(c => std({ color: c, roughness: .6 })),
+    cloth: (() => { const c = canvas(512, 320), g = c.getContext('2d'); g.fillStyle = '#f4f0e6'; g.fillRect(0, 0, 512, 320); g.fillStyle = '#1f4a2a'; g.fillRect(0, 0, 512, 14); g.fillRect(0, 306, 512, 14); g.fillRect(0, 0, 14, 320); g.fillRect(498, 0, 14, 320);
+      const poin = (x, y, r) => { for (let i = 0; i < 6; i++) { const a = i * 1.047; g.fillStyle = '#b0141c'; g.beginPath(); g.ellipse(x + Math.cos(a) * r * .5, y + Math.sin(a) * r * .5, r * .55, r * .2, a, 0, 7); g.fill(); } g.fillStyle = '#e8c040'; g.beginPath(); g.arc(x, y, r * .15, 0, 7); g.fill(); g.fillStyle = '#2f6a34'; g.fillRect(x + r * .5, y + r * .3, r * .5, r * .15); };
+      for (let x = 30; x < 500; x += 44) { poin(x, 38, 18); poin(x + 20, 282, 18); } for (let y = 80; y < 260; y += 44) { poin(36, y, 16); poin(476, y, 16); } g.strokeStyle = '#b0141c'; g.lineWidth = 3; g.strokeRect(70, 70, 372, 180);
+      return std({ map: tex(c), roughness: .9, side: THREE.DoubleSide }); })(),
+    glassCab: std({ color: 0xdfe8ee, roughness: .05, metalness: .1, transparent: true, opacity: .22 }), china: std({ color: 0xf6f2ea, roughness: .25 }), cabLight: std({ color: 0xfff2d8, emissive: 0xffe2b0, emissiveIntensity: 1.2 }),
+    greyWood: std({ normalMap: M.T.woodN, color: 0xcdc5b8, roughness: .55 }), wicker: std({ color: 0x6a5a44, roughness: .9, map: M.T.fabric, side: THREE.DoubleSide }),
+    blanketGreen: fab(0x45503e), bedSheet: fab(0xe8d8a8), curtainSh: fab(0x8a7a6a),
+    comforter: (() => { const c = canvas(256, 256), g = c.getContext('2d'); g.fillStyle = '#f2ece4'; g.fillRect(0, 0, 256, 256); for (let i = 0; i < 90; i++) { const x = (i % 9) * 30 + (i / 9 % 2) * 15, y = Math.floor(i / 9) * 26; g.fillStyle = ['#b8342a', '#d8783a', '#8a2a2a'][i % 3]; g.beginPath(); g.ellipse(x, y, 5, 10, .5, 0, 7); g.fill(); }
+      const t = tex(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; return std({ map: t, roughness: .9 }); })(),
+    plaid: (() => { const c = canvas(128, 128), g = c.getContext('2d'); g.fillStyle = '#263256'; g.fillRect(0, 0, 128, 128); for (let i = 0; i < 128; i += 32) { g.fillStyle = 'rgba(160,40,40,.8)'; g.fillRect(i + 4, 0, 4, 128); g.fillRect(0, i + 4, 128, 4); g.fillStyle = 'rgba(40,110,70,.7)'; g.fillRect(i + 18, 0, 8, 128); g.fillRect(0, i + 18, 128, 8); g.fillStyle = 'rgba(230,220,200,.6)'; g.fillRect(i + 12, 0, 2, 128); g.fillRect(0, i + 12, 128, 2); }
+      const t = tex(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(3, 3); return std({ map: t, roughness: .95 }); })(),
+    camGrid: (() => { const c = canvas(256, 150), g = c.getContext('2d'); for (let i = 0; i < 4; i++) { const x = (i % 2) * 128, y = Math.floor(i / 2) * 75; g.fillStyle = ['#7a7a5a', '#8a8070', '#6a7a6a', '#908a7a'][i]; g.fillRect(x, y, 128, 75);
+        g.fillStyle = '#5a6a4a'; g.fillRect(x, y + 45, 128, 30); g.fillStyle = '#c0c0c8'; g.fillRect(x + 50 + i * 8, y + 40, 26, 14); g.strokeStyle = '#111'; g.strokeRect(x, y, 128, 75); } g.fillStyle = '#fff'; g.font = '9px monospace'; g.fillText('CAM 1  CAM 2  CAM 3  CAM 4', 4, 10);
+      return std({ map: tex(c), emissive: 0xffffff, emissiveMap: tex(c), emissiveIntensity: .8 }); })(),
     books: (() => { const c = canvas(256, 64), g = c.getContext('2d'); let x = 0; while (x < 256) { const w = 6 + Math.random() * 10; g.fillStyle = `hsl(${[0, 25, 45, 120, 200, 220, 280][Math.random() * 7 | 0]},${30 + Math.random() * 30}%,${22 + Math.random() * 30}%)`; g.fillRect(x, 64 - (44 + Math.random() * 20), w - 1, 64); g.fillStyle = 'rgba(230,200,120,.6)'; g.fillRect(x + 1, 20 + Math.random() * 10, w - 3, 2); x += w; }
       const t = tex(c); t.wrapS = THREE.RepeatWrapping; return std({ map: t, roughness: .8, transparent: false }); })(),
   };
@@ -119,6 +133,50 @@ export const CATALOG = {
   kitchen_cart: { label: 'Kitchen cart', cat: 'Kitchen', w: .95, d: .6, solid: true, build(M, A) { const p = new Piece();
       p.box(.95, .05, .6, A.oak, 0, .86, 0); p.box(.6, .012, .4, A.enamel, .1, .91, 0); for (const [x, z] of [[-.43, -.26], [.43, -.26], [-.43, .26], [.43, .26]]) p.box(.05, .86, .05, A.white, x, 0, z);
       p.box(.9, .03, .55, A.white, 0, .2, 0); p.box(.86, .12, .02, A.white, 0, .7, .28); return p.done(); } },
+  dining_cloth_table: { label: 'Dining table + tablecloth', cat: 'Kitchen', w: 1.9, d: 1.05, solid: true, build(M, A) { const p = new Piece();
+      p.box(1.9, .04, 1.05, A.darkwood, 0, .72, 0); for (const [x, z] of [[-.85, -.42], [.85, -.42], [-.85, .42], [.85, .42]]) p.box(.07, .72, .07, A.darkwood, x, 0, z);
+      p.box(2.1, .006, 1.25, A.cloth, 0, .762, 0); for (const sd of [-1, 1]) { p.box(2.1, .22, .006, A.cloth, 0, .55, sd * .625); p.box(.006, .22, 1.25, A.cloth, sd * 1.05, .55, 0); }
+      p.cyl(.16, .16, .1, A.china, -.5, .768, .1, 20); p.cyl(.12, .14, .08, A.walnut, -.5, .868, .1, 20); p.box(.36, .05, .26, A.galv || A.steel, .2, .768, -.15); p.cyl(.12, .12, .01, A.china, .5, .768, .3, 16); p.cyl(.12, .12, .01, A.china, -.1, .768, .35, 16);
+      return p.done(); } },
+  dining_chair_dark: { label: 'Dining chair (dark)', cat: 'Kitchen', w: .48, d: .5, solid: true, build(M, A) { const p = new Piece(); p.box(.46, .05, .46, A.darkwood, 0, .44, 0); p.rbox(.42, .05, .42, .02, A.beige, 0, .49, .01);
+      for (const [x, z] of [[-.2, -.2], [.2, -.2], [-.2, .2], [.2, .2]]) p.box(.04, .44, .04, A.darkwood, x, 0, z); for (const x of [-.2, .2]) p.box(.045, .58, .045, A.darkwood, x, .49, -.21, 0);
+      p.box(.42, .4, .03, A.darkwood, 0, .6, -.215); p.box(.12, .08, .035, A.beige, 0, .84, -.215); return p.done(); } },
+  china_cabinet: { label: 'China cabinet (lighted)', cat: 'Living', w: 1.2, d: .45, solid: true, build(M, A) { const p = new Piece(); const W = 1.2, H = 2.0, D = .45;
+      p.box(W, .12, D, A.darkwood, 0, 0, 0); p.box(W + .06, .12, D + .04, A.darkwood, 0, H - .12, 0); p.box(W, H - .24, .03, A.cabLight, 0, .12, -D / 2 + .02);
+      for (const s of [-1, 1]) p.box(.05, H - .24, D, A.darkwood, s * (W / 2 - .025), .12, 0); p.box(W - .1, H - .24, .01, A.glassCab, 0, .12, D / 2 - .01); p.box(.03, H - .24, .02, A.darkwood, 0, .12, D / 2 - .01);
+      for (let i = 0; i < 4; i++) { const y = .5 + i * .38; p.box(W - .1, .012, D - .08, A.glassCab, 0, y, 0); for (let j = 0; j < 5; j++) { const x = -.42 + j * .21; if ((i + j) % 2) p.cyl(.05, .06, .14, A.china, x, y + .012, -.04, 12); else p.cyl(.04, .03, .2, j % 3 ? A.glassCab : A.cushionRed, x, y + .012, .02, 10); } }
+      return p.done(); } },
+  curio_bonnet: { label: 'Curio cabinet (bonnet top)', cat: 'Living', w: .75, d: .4, solid: true, build(M, A) { const p = new Piece(); const W = .75, H = 1.85, D = .4;
+      p.box(W, .1, D, A.darkwood, 0, 0, 0); for (const s of [-1, 1]) p.box(.04, H - .1, D, A.darkwood, s * (W / 2 - .02), .1, 0); p.box(W, .1, D, A.darkwood, 0, H, 0); p.box(W - .08, H - .1, .02, A.darkwood, 0, .1, -D / 2 + .01);
+      p.box(W - .08, H - .1, .01, A.glassCab, 0, .1, D / 2 - .01); for (const s of [-1, 1]) p.box(.01, H - .1, D - .04, A.glassCab, s * (W / 2 - .002), .1, 0);
+      for (const s of [-1, 1]) p.box(.24, .16, .04, A.darkwood, s * .2, H + .1, D / 2 - .03, s * .25); p.cyl(.03, .03, .1, A.darkwood, 0, H + .1, D / 2 - .03, 10);
+      for (let i = 0; i < 4; i++) { const y = .35 + i * .38; p.box(W - .1, .01, D - .06, A.glassCab, 0, y, 0); for (let j = 0; j < 3; j++) p.cyl(.03, .045, .18, A.glassCab, -.2 + j * .2, y + .01, 0, 10); } return p.done(); } },
+  chest_drawers: { label: 'Chest of drawers', cat: 'Bedroom', w: 1.0, d: .5, solid: true, build(M, A) { const p = new Piece(); p.box(1.0, 1.05, .5, A.darkwood, 0, .06, 0); p.box(1.04, .03, .54, A.darkwood, 0, 1.11, 0);
+      for (let i = 0; i < 4; i++) { p.box(.94, .22, .02, A.darkwood, 0, .1 + i * .25, .255); for (const x of [-.28, .28]) p.box(.1, .03, .02, A.brass, x, .2 + i * .25, .27); } return p.done(); } },
+  bed_light: { label: 'Bed (light wood)', cat: 'Bedroom', w: 1.6, d: 2.15, solid: true, build(M, A) { const p = new Piece();
+      p.box(1.62, .3, 2.1, A.greyWood, 0, .06, 0); p.rbox(1.52, .26, 2.0, .06, A.bed, 0, .36, .02); p.rbox(1.58, .08, 1.5, .04, A.comforter, .02, .6, .26); p.box(1.6, .5, .02, A.comforter, .02, .14, 1.02); p.box(.02, .5, 1.5, A.blanketGreen, -.8, .14, .26);
+      for (const s of [-1, 1]) p.rbox(.62, .14, .36, .06, A.bedSheet, s * .36, .6, -.78); p.box(1.68, 1.25, .07, A.greyWood, 0, 0, -1.06); for (let i = 0; i < 3; i++) p.box(1.5, .015, .01, A.black, 0, .55 + i * .22, -1.02);
+      p.box(1.66, .45, .05, A.greyWood, 0, 0, 1.06); return p.done(); } },
+  dresser_tall: { label: 'Tall dresser', cat: 'Bedroom', w: .85, d: .48, solid: true, build(M, A) { const p = new Piece(); p.box(.85, 1.3, .48, A.greyWood, 0, .05, 0); p.box(.89, .03, .5, A.greyWood, 0, 1.35, 0);
+      for (let i = 0; i < 5; i++) { p.box(.79, .23, .015, A.greyWood, 0, .1 + i * .25, .245); p.box(.3, .02, .02, A.black, 0, .2 + i * .25, .26); } p.box(.22, .26, .06, A.white, -.2, 1.38, 0); return p.done(); } },
+  wardrobe: { label: 'Wardrobe', cat: 'Bedroom', w: 1.0, d: .58, solid: true, build(M, A) { const p = new Piece(); p.box(1.0, 2.0, .58, A.white, 0, 0, 0); p.box(.005, 1.9, .01, A.black, 0, .05, .29);
+      for (const x of [-.06, .06]) p.cyl(.02, .02, .14, A.steel, x, 1.0, .3, 8); return p.done(); } },
+  wicker_chair: { label: 'Wicker chair', cat: 'Bedroom', w: .6, d: .6, solid: true, build(M, A) { const p = new Piece(); p.geo(lathe([[.0, .42], [.26, .42], [.3, .5], [.28, .9], [.26, .9], [.24, .5], [0, .46]], 18), A.wicker, new THREE.Matrix4().makeTranslation(0, 0, 0));
+      for (const [x, z] of [[-.2, -.2], [.2, -.2], [-.2, .2], [.2, .2]]) p.cyl(.012, .012, .42, A.black, x, 0, z, 6); p.rbox(.4, .4, .12, .05, A.beige, 0, .5, -.1, 0, -.3); return p.done(); } },
+  futon: { label: 'Futon (plaid)', cat: 'Living', w: 1.9, d: .9, solid: true, build(M, A) { const p = new Piece(); for (const s of [-1, 1]) { p.box(.07, .62, .85, A.oak, s * .92, 0, 0); p.box(.12, .05, .85, A.oak, s * .92, .58, 0); }
+      p.box(1.78, .08, .8, A.oak, 0, .3, 0); p.rbox(1.78, .16, .78, .06, A.plaid, 0, .36, .03); p.rbox(1.78, .7, .16, .06, A.plaid, 0, .44, -.34, 0, -.18); p.rbox(.45, .42, .12, .05, A.floral, -.1, .52, -.2, 0, -.2); return p.done(); } },
+  desk_cams: { label: 'Desk + camera monitor', cat: 'Office', w: 1.2, d: .62, solid: true, build(M, A) { const p = new Piece(); p.box(1.2, .03, .62, A.beige, 0, .74, 0); for (const x of [-.56, .56]) p.box(.04, .74, .58, A.black, x, 0, 0);
+      p.box(.6, .38, .03, A.black, -.1, .9, -.18); p.geo(new THREE.PlaneGeometry(.56, .33), A.camGrid, at(-.1, 1.09, -.163)); p.box(.06, .16, .06, A.black, -.1, .77, -.2); p.box(.42, .28, .4, A.white, .36, .77, -.06);
+      for (let i = 0; i < 2; i++) p.box(1.1, .02, .26, A.white, 0, 1.5 + i * .4, -.18); for (let i = 0; i < 6; i++) p.box(.08 + (i % 3) * .05, .14 + (i % 2) * .08, .14, A.books, -.45 + i * .17, 1.52 + (i % 2) * .4, -.18); return p.done(); } },
+  stove_heater: { label: 'Electric stove heater', cat: 'Living', w: .5, d: .4, solid: true, build(M, A) { const p = new Piece(); p.box(.5, .5, .36, A.black, 0, .08, 0); p.box(.54, .04, .4, A.black, 0, .58, 0);
+      for (const [x, z] of [[-.2, -.14], [.2, -.14], [-.2, .14], [.2, .14]]) p.cyl(.02, .02, .08, A.black, x, 0, z, 6); p.geo(new THREE.PlaneGeometry(.34, .28), A.lights[3], at(0, .3, .181)); return p.done(); } },
+  cd_rack: { label: 'CD rack', cat: 'Living', w: .35, d: .3, solid: true, build(M, A) { const p = new Piece(); for (const x of [-.16, .16]) p.box(.02, 1.5, .02, A.black, x, 0, .13); for (const x of [-.16, .16]) p.box(.02, 1.5, .02, A.black, x, 0, -.13);
+      for (let i = 0; i < 5; i++) { p.box(.34, .015, .28, A.black, 0, .1 + i * .3, 0); p.geo(new THREE.PlaneGeometry(.3, .14), A.books, at(0, .19 + i * .3, .1)); } return p.done(); } },
+  tub: { label: 'Bathtub', cat: 'Bedroom', w: .75, d: 1.6, solid: true, build(M, A) { const p = new Piece(); p.box(.75, .5, 1.6, A.enamel, 0, 0, 0); p.box(.6, .02, 1.42, A.steel, 0, .49, 0);
+      p.cyl(.012, .012, 1.6, A.white, .36, 1.1, 0, 6, Math.PI / 2); for (let i = 0; i < 9; i++) p.box(.02, 1.35, .17, A.curtainSh, .37 + (i % 2) * .02, .55, -.7 + i * .17); return p.done(); } },
+  vanity: { label: 'Vanity', cat: 'Bedroom', w: .7, d: .5, solid: true, build(M, A) { const p = new Piece(); p.box(.7, .8, .5, A.white, 0, .05, 0); p.box(.72, .04, .52, A.counter, 0, .85, 0); p.cyl(.15, .12, .02, A.enamel, 0, .87, 0, 16);
+      p.cyl(.015, .015, .16, A.chrome, 0, .89, -.18, 8); p.box(.5, .7, .03, A.glassTV, 0, 1.15, -.24); p.cyl(.02, .02, .03, A.black, .15, .5, .26, 8, Math.PI / 2); return p.done(); } },
+  toilet: { label: 'Toilet', cat: 'Bedroom', w: .45, d: .7, solid: true, build(M, A) { const p = new Piece(); p.cyl(.16, .19, .4, A.enamel, 0, 0, .1, 16); p.box(.38, .05, .48, A.enamel, 0, .4, .08); p.box(.42, .38, .18, A.enamel, 0, .4, -.24); return p.done(); } },
   rug: { label: 'Rug', cat: 'Living', w: 2.4, d: 1.6, solid: false, build(M, A) { const p = new Piece(); p.geo(new THREE.BoxGeometry(2.4, .012, 1.6), A.rug, at(0, .006, 0)); const g = p.done(); g.children.forEach(m => m.castShadow = false); return g; } },
   desk_pc: { label: 'Computer desk + PC', cat: 'Office', w: 1.4, d: .7, solid: true, build(M, A, opts) { const p = new Piece();
       p.box(1.4, .04, .7, A.oak, 0, .72, 0); p.box(.42, .72, .66, A.oak, .47, 0, 0); for (let i = 0; i < 3; i++) { p.box(.38, .2, .02, A.oak, .47, .06 + i * .22, .33); p.box(.1, .015, .02, A.brass, .47, .16 + i * .22, .345); }

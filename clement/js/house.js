@@ -2,12 +2,20 @@
 // a wrap-around porch with plain square posts, spindle frieze and small brackets, a balcony with square pickets on the porch roof.
 // Read off the Nov 2013 street photos; every dimension is an estimate (see LAYOUT.md).
 import { THREE, mtx, lathe, mergedMesh, R, rnd, canvas, tex } from './kit.js';
+import { buildItem } from './furniture.js';
 
 export const H = { x0: -6.6, x1: 2.2, zf: -6.2, zb: -19, floor: .62, eave: 6.25, ridge: 12.1 };
 // the back of the main block is a lower 1½-storey section with its own gable facing west (photo, 2026)
 export const REAR = { z0: -13.6, eave: 3.75, ridge: 6.55 };
 export const LIV = { x0: -2.35, oA: -.6, oB: 1.3, cx: -.1 };
 export const KIT = { z: -15.9, dA: -1.65, dB: -.75, runX: -3.0, rangeX: -4.55 };
+// upstairs (2026 photos): a straight stair up the east side of the den, a bedroom (west front), a teal sitting room (east front), a bath, a hall
+// the stair climbs east along the back wall of the dining room (photo): bottom by the west wall, top on a landing; the master bedroom is straight
+// ahead, the teal room to the left (back), the lavender bedroom to the right (front)
+export const UP = { F2: 3.62, CU: 6.2, x0: -5.7, x1: -2.19, z0: -11.54, z1: -10.6, T: .234, zb: -13.6 };
+UP.R = (UP.F2 - .62) / 16;
+export function stairY(x, z) { if (x < UP.x0 || x > UP.x1 || z < UP.z0 || z > UP.z1) return null; const i = Math.floor((x - UP.x0) / UP.T) + 1; return i >= 16 ? UP.F2 : .62 + i * UP.R; }
+export function upstairsAt(x, z) { return x > H.x0 && x < H.x1 && z > UP.zb - .05 && z < H.zf; }
 export const WING = { x0: 2.2, x1: 5.6, zf: -9.45, zb: -19.4, ridge: 9.4 };
 export const PORCH = { x0: -6.95, x1: 4.45, zf: -3.6, zh: -6.2, wrapX0: 2.2, wrapZ: -9.45, y: .62, deck: 3.05 };
 export const STEPS = { x0: -3.85, x1: -2.15, z0: -3.6, z1: -2.7 };
@@ -135,7 +143,8 @@ export function buildHouse(ctx) {
   k.segC(H.x0, H.zf - .08, DXo - DWo / 2, H.zf - .08); k.segC(DXo + DWo / 2, H.zf - .08, H.x1, H.zf - .08); k.segC(H.x0, H.zb + .08, H.x1, H.zb + .08);
   k.segC(H.x0 + .08, H.zb, H.x0 + .08, H.zf); k.segC(H.x1 - .08, H.zb, H.x1 - .08, H.zf); k.rectC(WING.x0, WING.zb, WING.x1, WING.zf);
   const doorC = k.rectC(DXo - DWo / 2, H.zf - .16, DXo + DWo / 2, H.zf + .02);
-  buildInterior(ctx);
+  { const n0 = k.colliders.length; buildInterior(ctx); k.colliders.slice(n0).forEach(c => c.level = 0); }
+  { const n0 = k.colliders.length; buildUpstairs(ctx); k.colliders.slice(n0).forEach(c => { if (c.level === undefined) c.level = 1; else if (c.level === 'both') delete c.level; }); }
   k.bx(H.x0 + .3, 0, H.zb + .3, H.x1 - .3, PF, H.zf - .3, M.crawl); k.bx(H.x1 - .31, 0, WING.zb + .3, WING.x1 - .3, PF, WING.zf - .3, M.crawl);
   const pier = (x, z) => k.bx(x - .2, 0, z - .2, x + .2, PF, z + .2, M.brick);
   for (const z of [H.zf, -10.5, -14.8, H.zb]) pier(H.x0 + .1, z === H.zf ? z - .1 : z);
@@ -317,9 +326,14 @@ export function buildHouse(ctx) {
     B(0, 0, 0, .12, DH, .045); B(W2 - .12, 0, 0, W2, DH, .045); B(.12, DH - .12, 0, W2 - .12, DH, .045); B(.12, 0, 0, W2 - .12, .22, .045); B(.12, .92, 0, W2 - .12, 1.04, .045); B(.12, .55, .005, W2 - .12, .6, .04);
     for (const [x0, x1] of [[.16, W2 / 2 - .03], [W2 / 2 + .03, W2 - .16]]) for (const [y0, y1] of [[.26, .52], [.63, .88]]) { B(x0, y0, .01, x1, y1, .052); B(x0 + .04, y0 + .04, .05, x1 - .04, y1 - .04, .062); }
     B(.12, .22, .005, W2 - .12, .92, .03);
-    const dm = mergedMesh(g, M.green); door.add(dm);
+    const dm = mergedMesh(g, M.trim); door.add(dm);
     B(.06, .03, .045, W2 - .06, .22, .05, gb); const kick = mergedMesh(gb, M.brass); door.add(kick);
-    const lace = new THREE.Mesh(new THREE.PlaneGeometry(W2 - .24, DH - 1.16 - .12), M.lace); lace.position.set(W2 / 2, 1.04 + (DH - 1.16) / 2, .022); door.add(lace);
+    const lace = new THREE.Mesh(new THREE.PlaneGeometry(W2 - .24, DH - 1.16 - .12), M.trim); lace.position.set(W2 / 2, 1.04 + (DH - 1.16) / 2, .022); door.add(lace);
+    // (photo, 2026) white outside, maroon inside, a tall oval of leaded glass
+    const maroon = ctx.M.maroon || (ctx.M.maroon = new THREE.MeshStandardMaterial({ color: 0x5a1820, roughness: .45 }));
+    const mi = new THREE.Mesh(new THREE.BoxGeometry(W2, DH, .01), maroon); mi.position.set(W2 / 2, DH / 2, -.006); door.add(mi);
+    for (const zz of [-.013, .066]) { const ov = new THREE.Mesh(new THREE.CircleGeometry(.2, 28), M.lace); ov.scale.set(1, 1.7, 1); ov.position.set(W2 / 2, 1.42, zz); if (zz < 0) ov.rotation.y = Math.PI; door.add(ov);
+      const rg = new THREE.Mesh(new THREE.TorusGeometry(.205, .02, 6, 28), M.trim); rg.scale.set(1, 1.7, 1); rg.position.set(W2 / 2, 1.42, zz + (zz < 0 ? -.004 : .004)); door.add(rg); }
     const gl = new THREE.Mesh(new THREE.PlaneGeometry(W2 - .24, DH - 1.16 - .12), M.glass); gl.position.set(W2 / 2, 1.04 + (DH - 1.16) / 2, .04); door.add(gl);
     for (const [y, r] of [[.98, .032], [1.12, .022]]) { const kn = new THREE.Mesh(new THREE.SphereGeometry(r, 14, 10), M.brass); kn.position.set(W2 - .09, y, .08); door.add(kn); const pl = new THREE.Mesh(new THREE.BoxGeometry(.05, .14, .01), M.brass); pl.position.set(W2 - .09, y, .05); door.add(pl); }
     door.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } }); }
@@ -399,29 +413,99 @@ export function buildHouse(ctx) {
 }
 
 // ============================================================ the ground floor inside (layout is an estimate: a front room and a kitchen behind it)
+function buildUpstairs(ctx) {
+  const { k, M } = ctx, F2 = UP.F2, CU = UP.CU, C = IN.ceil, ZB = UP.zb, X0 = IN.x0, X1 = IN.x1, ZF = IN.zf;
+  const paint = (c) => new THREE.MeshStandardMaterial({ map: M.T.plaster, normalMap: M.T.plasterN, color: c, roughness: .9 });
+  const lav = ctx.M.lav || (ctx.M.lav = paint(0xb9bccd)), teal = ctx.M.teal || (ctx.M.teal = paint(0x8cbcb2)), gold = ctx.M.goldPaint || (ctx.M.goldPaint = paint(0xb89a64)), cream = ctx.M.cream,
+    blue = ctx.M.mBlue || (ctx.M.mBlue = paint(0xc9d3dc)), dark = ctx.M.hallDark || (ctx.M.hallDark = paint(0x3a3430));
+  const lam = ctx.M.lam || (ctx.M.lam = new THREE.MeshStandardMaterial({ map: M.hardwood.map, normalMap: M.hardwood.normalMap, color: 0xa0583a, roughness: .45 }));
+  // upstairs floor with the stairwell, ceiling
+  k.bx(X0, C + .04, ZB, X1, F2, UP.z0, lam); k.bx(X0, C + .04, UP.z1, X1, F2, ZF, lam); k.bx(X0, C + .04, UP.z0, UP.x0, F2, UP.z1, lam); k.bx(UP.x1, C + .04, UP.z0, X1, F2, UP.z1, lam);
+  k.bx(X0, CU, ZB, X1, CU + .04, ZF, M.ceilingIn);
+  // the stair: white risers and stringer, wood nosings, a patterned runner, a wall rail on the left, white balusters on the open (north) side
+  const runner = ctx.M.runner || (ctx.M.runner = (() => { const c = document.createElement('canvas'); c.width = 128; c.height = 128; const g = c.getContext('2d'); g.fillStyle = '#c8bc9a'; g.fillRect(0, 0, 128, 128);
+    for (let i = 0; i < 70; i++) { g.fillStyle = `rgba(70,60,40,${.4 + Math.random() * .4})`; g.beginPath(); g.ellipse(Math.random() * 128, Math.random() * 128, 3 + Math.random() * 6, 2 + Math.random() * 3, Math.random() * 3, 0, 7); g.fill(); }
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; return new THREE.MeshStandardMaterial({ map: t, roughness: 1 }); })());
+  const zm = (UP.z0 + UP.z1) / 2;
+  for (let i = 1; i <= 15; i++) { const xa = UP.x0 + (i - 1) * UP.T, xb = xa + UP.T, y = .62 + i * UP.R;
+    k.bx(xa, .62, UP.z0, xb, y - .03, UP.z1, M.trim); k.bx(xa - .02, y - .03, UP.z0, xb, y, UP.z1 + .02, M.hardwood); k.bx(xa - .025, y, zm - .3, xb, y + .012, zm + .3, runner); }
+  k.beam(new THREE.Vector3(UP.x0, .62 + 1.0, UP.z0 + .07), new THREE.Vector3(UP.x1, F2 + 1.0, UP.z0 + .07), .06, .05, M.wood);
+  k.beam(new THREE.Vector3(UP.x0 + .1, .62 + .95, UP.z1 - .02), new THREE.Vector3(UP.x1, F2 + .95, UP.z1 - .02), .06, .06, M.trim);
+  for (let i = 1; i <= 15; i++) { const x = UP.x0 + (i - .5) * UP.T, y = .62 + i * UP.R; k.cyl(x, y, UP.z1 - .02, .018, .018, .9, M.trim, 6); }
+  k.bx(UP.x0 - .02, .62, UP.z1 - .08, UP.x0 + .1, .62 + 1.1, UP.z1 + .04, M.trim);
+  { const c = k.segC(UP.x0 + .26, UP.z1, UP.x1, UP.z1, .05); c.level = 'both'; }
+  k.segC(UP.x0, UP.z0, UP.x0, UP.z1, .05);                           // upstairs: the west end of the stairwell
+  // rooms: right (front, lavender), left (back, teal), master straight ahead (east), a bath at the back of the master side, a narrow hall
+  const DH = F2 + 2.1, T = .05;
+  const wall = (axis, c, a0, a1, doors, mNeg, mPos) => { let a = a0; const seg = (u0, u1, y0, y1) => { if (u1 - u0 < .01) return; if (axis === 'x') { k.bx(u0, y0, c - T, u1, y1, c, mNeg); k.bx(u0, y0, c, u1, y1, c + T, mPos); } else { k.bx(c - T, y0, u0, c, y1, u1, mNeg); k.bx(c, y0, u0, c + T, y1, u1, mPos); } };
+    const col = (u0, u1) => { if (u1 - u0 < .01) return; axis === 'x' ? k.segC(u0, c, u1, c, .07) : k.segC(c, u0, c, u1, .07); };
+    for (const [d0, d1] of [...doors, [a1, a1]]) { seg(a, d0, F2, CU); col(a, d0); if (d1 > d0) { seg(d0, d1, DH, CU); for (const u of [d0, d1]) axis === 'x' ? k.bx(u - .05, F2, c - .08, u + .05, DH + .06, c + .08, M.trim) : k.bx(c - .08, F2, u - .05, c + .08, DH + .06, u + .05, M.trim);
+        axis === 'x' ? k.bx(d0 - .08, DH, c - .08, d1 + .08, DH + .12, c + .08, M.trim) : k.bx(c - .08, DH, d0 - .08, c + .08, DH + .12, d1 + .08, M.trim); } a = d1; } };
+  const RZ = -10.45, LZ = -11.65, MX = -1.0, HX = -2.0, BZ = -11.9;
+  wall('x', RZ, X0, MX, [[-2.15, -1.3]], dark, lav);                 // right room's back wall, door off the landing
+  wall('x', LZ, X0, HX, [], teal, dark);                              // left room's front wall
+  wall('z', HX, ZB, LZ, [[-12.75, -11.95]], teal, dark);              // left room's door off the hall
+  wall('z', MX, ZB, ZF, [[-13.3, -12.5], [-11.45, -10.65]], dark, blue);  // master door straight ahead at the top; bath door further back
+  wall('x', BZ, MX, X1, [], gold, blue);                               // bath | master
+  // outer walls, inside finish
+  const fin = (x0, z0, x1, z1, m) => k.bx(x0, F2, z0, x1, CU, z1, m);
+  fin(X0 - .04, RZ, X0, ZF, lav); fin(X0 - .04, ZB, X0, LZ, teal); fin(X0, ZF, MX, ZF + .04, lav); fin(MX, ZF, X1, ZF + .04, blue); fin(X1, BZ, X1 + .04, ZF, blue); fin(X1, ZB, X1 + .04, BZ, gold);
+  fin(X0, ZB, HX, ZB + .04, teal); fin(HX, ZB, MX, ZB + .04, dark); fin(MX, ZB, X1, ZB + .04, gold); k.segC(X0, ZB + .06, X1, ZB + .06, .07);
+  for (const [x0, z0, x1, z1] of [[X0, ZF - .05, X1, ZF], [X0, ZB, X1, ZB + .05]]) { k.bx(x0, F2, z0, x1, F2 + .12, z1, M.trim); k.bx(x0, CU - .1, z0, x1, CU, z1, M.trim); }
+  // windows seen from inside
+  const iw2 = (x, z, ry, w, y0, h, cur) => { const f = k.frame(x, 0, z, ry); f.geo(new THREE.PlaneGeometry(w, h), M.daylight, mtx(0, y0 + h / 2, .003), { uv: false });
+    f(-w / 2 - .1, y0 - .02, 0, -w / 2, y0 + h + .1, .03, M.trim); f(w / 2, y0 - .02, 0, w / 2 + .1, y0 + h + .1, .03, M.trim); f(-w / 2 - .12, y0 + h, 0, w / 2 + .12, y0 + h + .14, .035, M.trim); f(-w / 2 - .13, y0 - .05, 0, w / 2 + .13, y0, .09, M.trim);
+    f(-w / 2, y0 + h / 2 - .02, 0, w / 2, y0 + h / 2 + .02, .04, M.trim);
+    if (cur) { f(-w / 2 - .3, y0 + h + .2, .1, w / 2 + .3, y0 + h + .23, .13, M.galv); for (const sd of [-1, 1]) for (let i = 0; i < 4; i++) { const u = sd * (w / 2 + .1 - i * .07); f(u - .04, F2 + .05, .08 + (i % 2) * .03, u + .04, y0 + h + .2, .1 + (i % 2) * .03, cur); } } };
+  const drape = ctx.M.drape || (ctx.M.drape = new THREE.MeshStandardMaterial({ color: 0xd8ccae, roughness: .95, map: M.T.fabric, transparent: true, opacity: .9 }));
+  const lace = ctx.M.lace2 || (ctx.M.lace2 = new THREE.MeshStandardMaterial({ color: 0xeef0ec, roughness: .95, transparent: true, opacity: .7, side: THREE.DoubleSide }));
+  for (const z of [-7.25, -8.55]) iw2(X0, z, Math.PI / 2, .6, 3.75, 1.85, drape);
+  for (let i = 0; i < 3; i++) iw2(-2.75 - 1.16 + i * 1.16, ZF, Math.PI, .98, F2 + .1, CU - F2 - .35, drape);
+  iw2(-.55, ZF, Math.PI, .72, F2 + .05, 2.3, drape); iw2(X0, -12.3, Math.PI / 2, .8, 3.95, 1.55, lace);
+  // lights
+  for (const [x, z] of [[-3.7, -8.4], [.5, -8.8], [-4.2, -12.6], [-1.5, -11.0], [.5, -12.75]]) { k.cyl(x, CU - .03, z, .16, .16, .03, M.brass, 20); k.add(new THREE.SphereGeometry(.2, 20, 10, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), ctx.M.bulb, { matrix: mtx(x, CU - .03, z) });
+    const L = new THREE.PointLight(0xffe6c4, ctx.low ? 7 : 10, 9, 1.6); L.position.set(x, CU - .35, z); ctx.scene.add(L); (ctx.indoorLights ||= []).push(L); }
+  // furniture (fixed, built from the catalogue)
+  const put = (type, x, z, rot, w, d) => { const g = buildItem(type, M); if (!g) return; g.position.set(x, F2, z); g.rotation.y = rot; ctx.scene.add(g); if (w) { const c = Math.abs(Math.cos(rot)), s = Math.abs(Math.sin(rot)), hw = (w * c + d * s) / 2, hd = (w * s + d * c) / 2; k.rectC(x - hw, z - hd, x + hw, z + hd); } };
+  // right room (front, west): light wood bed between the two west windows, tall dresser, white wardrobe, wicker chair
+  put('bed_light', X0 + 1.1, -7.9, Math.PI / 2, 1.6, 2.15); put('dresser_tall', -1.5, ZF - .3, Math.PI, .85, .48); put('wardrobe', -4.0, RZ + .35, 0, 1.0, .58); put('wicker_chair', X0 + .45, -9.85, Math.PI / 2 - .4, .6, .6);
+  // left room (back, west): desk with the camera monitor by the window with the AC, plaid futon, shelves, the little electric stove
+  put('desk_cams', X0 + .38, -13.0, Math.PI / 2, 1.2, .62); put('office_chair', X0 + 1.05, -12.9, -Math.PI / 2 + .2); put('futon', -3.9, LZ - .48, Math.PI, 1.9, .9); put('stove_heater', HX - .35, -13.2, -Math.PI / 2, .5, .4); put('cd_rack', HX - .25, LZ - .3, Math.PI, .35, .3);
+  // master (east): a bed and a chest
+  put('bed', .55, -8.2, Math.PI / 2 * 0, 1.5, 2.1); put('chest_drawers', X1 - .27, -10.6, -Math.PI / 2, 1.0, .5); put('side_table', -.5, -7.0, 0, .5, .5);
+  // bath (back of the master side): tub under the slope, shower curtain, white vanity, toilet
+  put('tub', .55, ZB + .42, -Math.PI / 2, .75, 1.6); put('vanity', X1 - .3, -12.3, -Math.PI / 2, .7, .5); put('toilet', MX + .35, -12.2, Math.PI / 2, .45, .7);
+  { const y = CU - .8; k.poly([[MX, y, ZB], [X1, y, ZB], [X1, CU, ZB + 1.0], [MX, CU, ZB + 1.0]], M.ceilingIn); k.poly([[MX, CU, ZB + 1.0], [X1, CU, ZB + 1.0], [X1, y, ZB], [MX, y, ZB]], gold); }
+}
+
 function buildInterior(ctx) {
   const { k, M } = ctx, PF = H.floor, C = IN.ceil, P = IN.part;
+  const dpaper = ctx.M.dpaper || (ctx.M.dpaper = (() => { const c = document.createElement('canvas'); c.width = 256; c.height = 512; const g = c.getContext('2d');
+    g.fillStyle = '#d99aa6'; g.fillRect(0, 0, 256, 512); g.fillStyle = '#7a6448'; g.fillRect(0, 118, 256, 394);
+    for (let i = 0; i < 2200; i++) { g.fillStyle = `rgba(${60 + Math.random() * 80},${50 + Math.random() * 50},${30 + Math.random() * 40},.35)`; g.fillRect(Math.random() * 256, 118 + Math.random() * 394, 4 + Math.random() * 8, 3 + Math.random() * 6); }
+    g.fillStyle = '#5a4a36'; g.fillRect(0, 100, 256, 30); for (let x = 8; x < 256; x += 22) { g.fillStyle = '#c89aa0'; g.beginPath(); g.arc(x, 115, 7, 0, 7); g.fill(); g.fillStyle = '#6a7a4a'; g.fillRect(x + 6, 112, 8, 4); }
+    g.fillStyle = '#f4f0e8'; g.fillRect(0, 96, 256, 5); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = THREE.RepeatWrapping; t.repeat.set(1 / 1.2, 1 / (IN.ceil - H.floor)); t.offset.set(0, -H.floor / (IN.ceil - H.floor)); return new THREE.MeshStandardMaterial({ map: t, roughness: .85 }); })());
   const cream = ctx.M.cream || (ctx.M.cream = new THREE.MeshStandardMaterial({ map: M.T.plaster, normalMap: M.T.plasterN, color: 0xf1e7cc, roughness: .92 }));
   // floors: oak in the front room, checker vinyl in the kitchen
   k.bx(IN.x0, PF - .03, P, IN.x1, PF + .002, IN.zf, M.hardwood); k.bx(IN.x0, PF - .03, IN.zb, IN.x1, PF + .002, P, M.hardwood);
   k.bx(-3.47, PF - .03, IN.zf, -2.53, PF + .002, H.zf - .01, M.hardwood);                       // threshold in the doorway
-  k.bx(IN.x0, C, IN.zb, IN.x1, C + .04, IN.zf, M.ceilingIn);
+  k.bx(IN.x0, C, IN.zb, IN.x1, C + .04, UP.z0, M.ceilingIn); k.bx(IN.x0, C, UP.z1, IN.x1, C + .04, IN.zf, M.ceilingIn); k.bx(IN.x0, C, UP.z0, UP.x0, C + .04, UP.z1, M.ceilingIn); k.bx(UP.x1, C, UP.z0, IN.x1, C + .04, UP.z1, M.ceilingIn);
   // interior finish on the outer walls (wallpaper front, sage plaster kitchen), door gap kept open
-  k.bx(IN.x0 - .04, PF, P, IN.x0, C, IN.zf, M.wallpaper); k.bx(IN.x0 - .04, PF, IN.zb, IN.x0, C, P, cream);
+  k.bx(IN.x0 - .04, PF, P, IN.x0, C, IN.zf, dpaper); k.bx(IN.x0 - .04, PF, IN.zb, IN.x0, C, P, cream);
   const XL = LIV.x0;
   k.bx(IN.x1, PF, P, IN.x1 + .04, C, IN.zf, cream); k.bx(IN.x1, PF, IN.zb, IN.x1 + .04, C, P, cream);
   k.bx(IN.x0, PF, IN.zb - .04, IN.x1, C, IN.zb, cream);
-  k.bx(IN.x0, PF, IN.zf, -3.47, C, IN.zf + .04, M.wallpaper); k.bx(-2.53, PF, IN.zf, XL, C, IN.zf + .04, M.wallpaper); k.bx(XL, PF, IN.zf, IN.x1, C, IN.zf + .04, cream); k.bx(-3.47, PF + 2.12, IN.zf, -2.53, C, IN.zf + .04, M.wallpaper);
+  k.bx(IN.x0, PF, IN.zf, -3.47, C, IN.zf + .04, dpaper); k.bx(-2.53, PF, IN.zf, XL, C, IN.zf + .04, dpaper); k.bx(XL, PF, IN.zf, IN.x1, C, IN.zf + .04, cream); k.bx(-3.47, PF + 2.12, IN.zf, -2.53, C, IN.zf + .04, dpaper);
   // partition with a wide cased opening; wallpaper on the front side, plaster on the kitchen side
   // (photo, 2026) the living room is the east front room: cream walls, a wide cased opening to the back, the side door on its east wall
   const oA = LIV.oA, oB = LIV.oB, oH = PF + 2.3;
   for (const [x0, x1] of [[IN.x0, oA], [oB, IN.x1]]) { k.bx(x0, PF, P - .06, x1, C, P, cream); k.segC(x0, P, x1, P, .07); }
-  k.bx(IN.x0, PF, P, XL, C, P + .06, M.wallpaper); k.bx(XL, PF, P, oA, C, P + .06, cream); k.bx(oB, PF, P, IN.x1, C, P + .06, cream);
+  k.bx(IN.x0, PF, P, XL, C, P + .06, dpaper); k.bx(XL, PF, P, oA, C, P + .06, cream); k.bx(oB, PF, P, IN.x1, C, P + .06, cream);
   k.bx(oA, oH, P - .06, oB, C, P, cream); k.bx(oA, oH, P, oB, C, P + .06, cream);
   // partition between the front parlor (west, where the front door opens) and the living room, with a doorway at its back end
   { const dA = P + .3, dB = P + 1.25, dH = PF + 2.15;
-    k.bx(XL - .06, PF, dB, XL, C, IN.zf, M.wallpaper); k.bx(XL, PF, dB, XL + .06, C, IN.zf, cream); k.bx(XL - .06, PF, P + .06, XL, C, dA, M.wallpaper); k.bx(XL, PF, P + .06, XL + .06, C, dA, cream);
-    k.bx(XL - .06, dH, dA, XL, C, dB, M.wallpaper); k.bx(XL, dH, dA, XL + .06, C, dB, cream); k.segC(XL, dB, XL, IN.zf, .07); k.segC(XL, P, XL, dA, .07);
+    k.bx(XL - .06, PF, dB, XL, C, IN.zf, dpaper); k.bx(XL, PF, dB, XL + .06, C, IN.zf, cream); k.bx(XL - .06, PF, P + .06, XL, C, dA, dpaper); k.bx(XL, PF, P + .06, XL + .06, C, dA, cream);
+    k.bx(XL - .06, dH, dA, XL, C, dB, dpaper); k.bx(XL, dH, dA, XL + .06, C, dB, cream); k.segC(XL, dB, XL, IN.zf, .07); k.segC(XL, P, XL, dA, .07);
     for (const z of [dA, dB]) k.bx(XL - .1, PF, z - .06, XL + .1, dH + .08, z + .06, M.trim); k.bx(XL - .1, dH, dA - .08, XL + .1, dH + .14, dB + .08, M.trim);
     for (const sd of [-1, 1]) { const x = XL + sd * .07; k.bx(Math.min(x, x + sd * .04), PF, dB, Math.max(x, x + sd * .04), PF + .14, IN.zf, M.trim); k.bx(Math.min(x, x + sd * .04), PF, P + .06, Math.max(x, x + sd * .04), PF + .14, dA, M.trim);
       k.bx(Math.min(x, x + sd * .05), C - .1, P + .06, Math.max(x, x + sd * .05), C, IN.zf, M.trim); } }
@@ -505,7 +589,12 @@ function buildInterior(ctx) {
     // a little light over the stove side
     const L = new THREE.PointLight(0xfff0dc, ctx.low ? 6 : 8, 7, 1.6); L.position.set(-4.4, C - .4, (KZ + IN.zb) / 2); ctx.scene.add(L); (ctx.indoorLights ||= []).push(L); }
   // ceiling lights (one per room) + warm point lights
-  for (const [x, z] of [[-4.5, -8.9], [LIV.cx, -8.75], [-2.2, -13.6], [-.6, -17.5]]) { if (x === LIV.cx) { const L = new THREE.PointLight(0xffe2b8, ctx.low ? 9 : 12, 11, 1.6); L.position.set(x, C - 1.1, z); ctx.scene.add(L); (ctx.indoorLights ||= []).push(L); continue; } k.cyl(x, C - .03, z, .16, .16, .03, M.brass, 20);
+  { const x = -4.4, z = -9.0, y = C - .02, cr = ctx.M.crystal; k.cyl(x, y - .06, z, .12, .12, .06, M.brass, 16); k.cyl(x, y - .4, z, .012, .012, .34, M.brass, 8);
+    for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2; k.beam(new THREE.Vector3(x, y - .38, z), new THREE.Vector3(x + Math.cos(a) * .32, y - .5, z + Math.sin(a) * .32), .012, .012, M.brass);
+      for (let j = 0; j < 3; j++) k.cyl(x + Math.cos(a) * (.32 - j * .07), y - .78 + j * .05, z + Math.sin(a) * (.32 - j * .07), .01, .026, .2, cr, 6); }
+    k.cyl(x, y - .62, z, .2, .2, .03, M.brass, 20); for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2; k.cyl(x + Math.cos(a) * .12, y - .95, z + Math.sin(a) * .12, .01, .025, .3, cr, 6); }
+    const L = new THREE.PointLight(0xffe2b8, ctx.low ? 9 : 12, 11, 1.6); L.position.set(x, C - 1.0, z); ctx.scene.add(L); (ctx.indoorLights ||= []).push(L); }
+  for (const [x, z] of [[LIV.cx, -8.75], [-2.2, -13.6], [-.6, -17.5]]) { if (x === LIV.cx) { const L = new THREE.PointLight(0xffe2b8, ctx.low ? 9 : 12, 11, 1.6); L.position.set(x, C - 1.1, z); ctx.scene.add(L); (ctx.indoorLights ||= []).push(L); continue; } k.cyl(x, C - .03, z, .16, .16, .03, M.brass, 20);
     k.add(new THREE.SphereGeometry(.24, 24, 12, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), ctx.M.bulb || (ctx.M.bulb = new THREE.MeshStandardMaterial({ color: 0xfff4dc, emissive: 0xffd9a0, emissiveIntensity: 2.2, roughness: .4 })), { matrix: mtx(x, C - .03, z), uv: false });
     const L = new THREE.PointLight(0xffd6a6, ctx.low ? 9 : 12, 11, 1.6); L.position.set(x, C - .35, z); ctx.scene.add(L); (ctx.indoorLights ||= []).push(L); }
 }
