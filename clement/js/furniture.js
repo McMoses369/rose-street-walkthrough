@@ -116,6 +116,9 @@ export const CATALOG = {
       p.geo(top, A.darkwood, at(0, .44, 0)); const gl = new THREE.CylinderGeometry(.56, .56, .01, 36); gl.scale(1, 1, .52); p.geo(gl, A.glassTop, at(0, .466, 0));
       for (const [x, z] of [[-.45, -.18], [.45, -.18], [-.45, .18], [.45, .18]]) p.geo(lathe([[.04, 0], [.025, .05], [.02, .2], [.035, .35], [.03, .42]], 10), A.darkwood, at(x, 0, z));
       p.box(.9, .02, .36, A.darkwood, 0, .12, 0); return p.done(); } },
+  kitchen_cart: { label: 'Kitchen cart', cat: 'Kitchen', w: .95, d: .6, solid: true, build(M, A) { const p = new Piece();
+      p.box(.95, .05, .6, A.oak, 0, .86, 0); p.box(.6, .012, .4, A.enamel, .1, .91, 0); for (const [x, z] of [[-.43, -.26], [.43, -.26], [-.43, .26], [.43, .26]]) p.box(.05, .86, .05, A.white, x, 0, z);
+      p.box(.9, .03, .55, A.white, 0, .2, 0); p.box(.86, .12, .02, A.white, 0, .7, .28); return p.done(); } },
   rug: { label: 'Rug', cat: 'Living', w: 2.4, d: 1.6, solid: false, build(M, A) { const p = new Piece(); p.geo(new THREE.BoxGeometry(2.4, .012, 1.6), A.rug, at(0, .006, 0)); const g = p.done(); g.children.forEach(m => m.castShadow = false); return g; } },
   desk_pc: { label: 'Computer desk + PC', cat: 'Office', w: 1.4, d: .7, solid: true, build(M, A, opts) { const p = new Piece();
       p.box(1.4, .04, .7, A.oak, 0, .72, 0); p.box(.42, .72, .66, A.oak, .47, 0, 0); for (let i = 0; i < 3; i++) { p.box(.38, .2, .02, A.oak, .47, .06 + i * .22, .33); p.box(.1, .015, .02, A.brass, .47, .16 + i * .22, .345); }

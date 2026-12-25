@@ -7,6 +7,7 @@ export const H = { x0: -6.6, x1: 2.2, zf: -6.2, zb: -19, floor: .62, eave: 6.25,
 // the back of the main block is a lower 1½-storey section with its own gable facing west (photo, 2026)
 export const REAR = { z0: -13.6, eave: 3.75, ridge: 6.55 };
 export const LIV = { x0: -2.35, oA: -.6, oB: 1.3, cx: -.1 };
+export const KIT = { z: -15.9, dA: -1.65, dB: -.75, runX: -3.0, rangeX: -4.55 };
 export const WING = { x0: 2.2, x1: 5.6, zf: -9.45, zb: -19.4, ridge: 9.4 };
 export const PORCH = { x0: -6.95, x1: 4.45, zf: -3.6, zh: -6.2, wrapX0: 2.2, wrapZ: -9.45, y: .62, deck: 3.05 };
 export const STEPS = { x0: -3.85, x1: -2.15, z0: -3.6, z1: -2.7 };
@@ -208,12 +209,12 @@ export function buildHouse(ctx) {
   { const ax = 3.9, ay = 3.95 + .05, az = WING.zf; k.bx(ax - .3, ay, az - .05, ax + .3, ay + .4, az + .42, M.trim); for (let y = ay + .06; y < ay + .36; y += .04) k.bx(ax - .26, y, az + .42, ax + .26, y + .015, az + .425, M.galv); k.bx(ax - .4, ay + .4, az - .02, ax + .4, ay + .44, az + .02, M.trim); }
   // west side (photo, 2026): no shutters; tall narrow pair upstairs at the front, a round vent, a window with an AC unit;
   // the rear section has a window with an AC unit, a back door with a floodlight, and a small window up in its gable with another AC
-  for (const z of [-8.6, -12.8, -17]) W({ x: H.x0, z, y: PF + .72, w: .82, h: 1.75, face: '-x' });
+  for (const z of [-8.6, -12.8]) W({ x: H.x0, z, y: PF + .72, w: .82, h: 1.75, face: '-x' }); W({ x: H.x0, z: -17, y: PF + 1.08, w: .82, h: 1.35, face: '-x' });
   for (const z of [-7.25, -8.55]) W({ x: H.x0, z, y: 3.75, w: .6, h: 1.85, face: '-x' });
   W({ x: H.x0, z: -12.3, y: 3.95, w: .8, h: 1.55, face: '-x' }); W({ x: H.x0, z: -17.1, y: 4.25, w: .62, h: .95, face: '-x', crown: false });
   { const f = k.frame(H.x0, 4.75, -10.3, FACE['-x']); f.geo(new THREE.CircleGeometry(.2, 20), M.black, mtx(0, 0, .015)); f.geo(new THREE.TorusGeometry(.22, .04, 6, 20), M.trim, mtx(0, 0, .03)); for (let i = -2; i <= 2; i++) f(-.17, i * .07 - .012, .02, .17, i * .07 + .012, .035, M.trim); }
   const ac = (z, y, w = .62) => { const f = k.frame(H.x0, y, z, FACE['-x']); f(-w / 2, 0, -.05, w / 2, .4, .45, M.trim); for (let yy = .06; yy < .36; yy += .04) f(-w / 2 + .04, yy, .45, w / 2 - .04, yy + .015, .455, M.galv); f(-w / 2 - .06, .4, -.02, w / 2 + .06, .44, .03, M.trim); };
-  ac(-12.3, 3.98); ac(-17.0, PF + .74, .66); ac(-17.1, 4.27, .5);
+  ac(-12.3, 3.98); ac(-12.8, PF + .74, .66); ac(-17.1, 4.27, .5);
   { const f = k.frame(H.x0, PF, -15.2, FACE['-x']); f(-.42, 0, .005, .42, 2.05, .05, M.greenDark); f(-.3, 1.15, .05, .3, 1.85, .055, M.glass); f(-.55, 0, 0, -.42, 2.2, .1, M.trim); f(.42, 0, 0, .55, 2.2, .1, M.trim); f(-.57, 2.05, 0, .57, 2.25, .1, M.trim);
     f.geo(new THREE.SphereGeometry(.03, 10, 8), M.brass, mtx(.33, .98, .08));
     f(-.6, -PF, .1, .6, -.05, 1.1, M.concrete); f(-.6, -PF, 1.1, .6, -.36, 1.42, M.concrete); k.rectC(H.x0 - 1.42, -15.8, H.x0, -14.6);
@@ -400,22 +401,23 @@ export function buildHouse(ctx) {
 // ============================================================ the ground floor inside (layout is an estimate: a front room and a kitchen behind it)
 function buildInterior(ctx) {
   const { k, M } = ctx, PF = H.floor, C = IN.ceil, P = IN.part;
+  const cream = ctx.M.cream || (ctx.M.cream = new THREE.MeshStandardMaterial({ map: M.T.plaster, normalMap: M.T.plasterN, color: 0xf1e7cc, roughness: .92 }));
   // floors: oak in the front room, checker vinyl in the kitchen
-  k.bx(IN.x0, PF - .03, P, IN.x1, PF + .002, IN.zf, M.hardwood); k.bx(IN.x0, PF - .03, IN.zb, IN.x1, PF + .002, P, M.vinyl);
+  k.bx(IN.x0, PF - .03, P, IN.x1, PF + .002, IN.zf, M.hardwood); k.bx(IN.x0, PF - .03, IN.zb, IN.x1, PF + .002, P, M.hardwood);
   k.bx(-3.47, PF - .03, IN.zf, -2.53, PF + .002, H.zf - .01, M.hardwood);                       // threshold in the doorway
   k.bx(IN.x0, C, IN.zb, IN.x1, C + .04, IN.zf, M.ceilingIn);
   // interior finish on the outer walls (wallpaper front, sage plaster kitchen), door gap kept open
-  k.bx(IN.x0 - .04, PF, P, IN.x0, C, IN.zf, M.wallpaper); k.bx(IN.x0 - .04, PF, IN.zb, IN.x0, C, P, M.plasterGreen);
-  const cream = ctx.M.cream || (ctx.M.cream = new THREE.MeshStandardMaterial({ map: M.T.plaster, normalMap: M.T.plasterN, color: 0xf1e7cc, roughness: .92 })), XL = LIV.x0;
-  k.bx(IN.x1, PF, P, IN.x1 + .04, C, IN.zf, cream); k.bx(IN.x1, PF, IN.zb, IN.x1 + .04, C, P, M.plasterGreen);
-  k.bx(IN.x0, PF, IN.zb - .04, IN.x1, C, IN.zb, M.plasterGreen);
+  k.bx(IN.x0 - .04, PF, P, IN.x0, C, IN.zf, M.wallpaper); k.bx(IN.x0 - .04, PF, IN.zb, IN.x0, C, P, cream);
+  const XL = LIV.x0;
+  k.bx(IN.x1, PF, P, IN.x1 + .04, C, IN.zf, cream); k.bx(IN.x1, PF, IN.zb, IN.x1 + .04, C, P, cream);
+  k.bx(IN.x0, PF, IN.zb - .04, IN.x1, C, IN.zb, cream);
   k.bx(IN.x0, PF, IN.zf, -3.47, C, IN.zf + .04, M.wallpaper); k.bx(-2.53, PF, IN.zf, XL, C, IN.zf + .04, M.wallpaper); k.bx(XL, PF, IN.zf, IN.x1, C, IN.zf + .04, cream); k.bx(-3.47, PF + 2.12, IN.zf, -2.53, C, IN.zf + .04, M.wallpaper);
   // partition with a wide cased opening; wallpaper on the front side, plaster on the kitchen side
   // (photo, 2026) the living room is the east front room: cream walls, a wide cased opening to the back, the side door on its east wall
   const oA = LIV.oA, oB = LIV.oB, oH = PF + 2.3;
-  for (const [x0, x1] of [[IN.x0, oA], [oB, IN.x1]]) { k.bx(x0, PF, P - .06, x1, C, P, M.plasterGreen); k.segC(x0, P, x1, P, .07); }
+  for (const [x0, x1] of [[IN.x0, oA], [oB, IN.x1]]) { k.bx(x0, PF, P - .06, x1, C, P, cream); k.segC(x0, P, x1, P, .07); }
   k.bx(IN.x0, PF, P, XL, C, P + .06, M.wallpaper); k.bx(XL, PF, P, oA, C, P + .06, cream); k.bx(oB, PF, P, IN.x1, C, P + .06, cream);
-  k.bx(oA, oH, P - .06, oB, C, P, M.plasterGreen); k.bx(oA, oH, P, oB, C, P + .06, cream);
+  k.bx(oA, oH, P - .06, oB, C, P, cream); k.bx(oA, oH, P, oB, C, P + .06, cream);
   // partition between the front parlor (west, where the front door opens) and the living room, with a doorway at its back end
   { const dA = P + .3, dB = P + 1.25, dH = PF + 2.15;
     k.bx(XL - .06, PF, dB, XL, C, IN.zf, M.wallpaper); k.bx(XL, PF, dB, XL + .06, C, IN.zf, cream); k.bx(XL - .06, PF, P + .06, XL, C, dA, M.wallpaper); k.bx(XL, PF, P + .06, XL + .06, C, dA, cream);
@@ -445,7 +447,7 @@ function buildInterior(ctx) {
   for (const x of [-5.35, -.55]) iw(x, IN.zf, Math.PI, .92, PF + .72, 1.85, cur);
   iw(IN.x1, -7.95, -Math.PI / 2, .82, PF + .72, 1.75, cur);
   iw(IN.x0, -8.6, Math.PI / 2, .82, PF + .72, 1.75, cur);
-  for (const z of [-12.8, -17]) iw(IN.x0, z, Math.PI / 2, .82, PF + .72, 1.75, sheer);
+  iw(IN.x0, -12.8, Math.PI / 2, .82, PF + .72, 1.75, sheer); iw(IN.x0, -17, Math.PI / 2, .82, PF + 1.08, 1.35, null);
   for (const x of [-5, -1.5]) iw(x, IN.zb, 0, .82, PF + .72, 1.75, sheer);
   // living room: the inside of the side door (white, oval leaded glass, a transom with a valance), framed pictures, a crystal chandelier
   { const f = k.frame(IN.x1, PF, -7.03, -Math.PI / 2); f(-.45, 0, 0, .45, 2.08, .04, M.trim); f(-.55, 0, -.01, -.45, 2.2, .06, M.trim); f(.45, 0, -.01, .55, 2.2, .06, M.trim); f(-.55, 2.08, -.01, .55, 2.2, .06, M.trim);
@@ -463,8 +465,47 @@ function buildInterior(ctx) {
       k.beam(new THREE.Vector3(x, y - .65, z), new THREE.Vector3(ax, y - .72, az), .02, .02, M.brass); k.cyl(ax, y - .72, az, .045, .045, .04, M.brass, 10); k.cyl(ax, y - .68, az, .015, .015, .12, ctx.M.bulb || M.trim, 8);
       for (let j = 0; j < 5; j++) { const b = a + (j - 2) * .2, r = .3 + (j % 2) * .06; k.cyl(x + Math.cos(b) * r, y - .66 - .18 - (j % 3) * .06, z + Math.sin(b) * r, .012, .022, .16 + (j % 3) * .06, cr, 6); } }
     for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2; k.cyl(x + Math.cos(a) * .14, y - 1.02, z + Math.sin(a) * .14, .01, .02, .3, cr, 6); } }
+  // ---- (photo, 2026) the kitchen is at the very back: an L of stained raised-panel cabinets to the ceiling, granite, a pressed-tin backsplash,
+  //      the range with a microwave over it on the partition wall, the sink under the window on the west wall. The den sits between it and the living room.
+  { const KZ = KIT.z, dA = KIT.dA, dB = KIT.dB, dH = PF + 2.15;
+    k.bx(IN.x0, PF, KZ - .06, dA, C, KZ + .06, cream); k.bx(dB, PF, KZ - .06, IN.x1, C, KZ + .06, cream); k.bx(dA, dH, KZ - .06, dB, C, KZ + .06, cream); k.segC(IN.x0, KZ, dA, KZ, .07); k.segC(dB, KZ, IN.x1, KZ, .07);
+    for (const x of [dA, dB]) k.bx(x - .06, PF, KZ - .1, x + .06, dH + .08, KZ + .1, M.trim); k.bx(dA - .08, dH, KZ - .1, dB + .08, dH + .14, KZ + .1, M.trim);
+    const KM = ctx.M.kit || (ctx.M.kit = (() => { const std = o => new THREE.MeshStandardMaterial(o), cv = (w, h, fn) => { const c = document.createElement('canvas'); c.width = w; c.height = h; fn(c.getContext('2d')); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; };
+      const gran = cv(256, 256, g => { g.fillStyle = '#5a4a3a'; g.fillRect(0, 0, 256, 256); for (let i = 0; i < 2600; i++) { g.fillStyle = ['#2a2018', '#8a7458', '#c8b494', '#1a1410', '#6a5a46'][i % 5]; const r = Math.random() * 2.4 + .4; g.fillRect(Math.random() * 256, Math.random() * 256, r, r); } });
+      const tin = cv(128, 128, g => { g.fillStyle = '#8a6e3c'; g.fillRect(0, 0, 128, 128); for (const [x, y] of [[0, 0], [64, 0], [0, 64], [64, 64]]) { g.strokeStyle = '#c9a65e'; g.lineWidth = 3; g.strokeRect(x + 4, y + 4, 56, 56); g.beginPath(); g.arc(x + 32, y + 32, 16, 0, 7); g.stroke(); g.fillStyle = '#5a4424'; for (let a = 0; a < 8; a++) { g.beginPath(); g.ellipse(x + 32 + Math.cos(a * .785) * 10, y + 32 + Math.sin(a * .785) * 10, 5, 2.5, a * .785, 0, 7); g.fill(); } g.fillStyle = '#d8b870'; g.beginPath(); g.arc(x + 32, y + 32, 4, 0, 7); g.fill(); } });
+      tin.repeat.set(4, 2); gran.repeat.set(3, 1);
+      return { cab: std({ normalMap: M.T.woodN, color: 0x9a5a2c, roughness: .42 }), gran: std({ map: gran, roughness: .25, metalness: .05 }), tin: std({ map: tin, roughness: .35, metalness: .55 }),
+        steel: std({ color: 0xc9ccd0, roughness: .28, metalness: .9 }), glass: std({ color: 0x0b0c0e, roughness: .08, metalness: .4 }), led: std({ color: 0xffffff, emissive: 0xfff4e0, emissiveIntensity: 2 }),
+        valance: std({ map: cv(64, 16, g => { for (let i = 0; i < 16; i++) { g.fillStyle = ['#7a2228', '#c8b06a', '#3f5a32', '#e8dcc0'][i % 4]; g.fillRect(i * 4, 0, 4, 16); } }), roughness: .9 }) }; })());
+    const run = (f, L, gaps = [], upperGaps = []) => { // f: frame on the wall, u along the wall 0..L, s out from the wall
+      const inGap = (u, gs) => gs.some(([a, b]) => u > a + .01 && u < b - .01), segs = (gs) => { const out = []; let a = 0; for (const [g0, g1] of [...gs].sort((p, q) => p[0] - q[0])) { if (g0 > a) out.push([a, g0]); a = g1; } if (a < L) out.push([a, L]); return out; };
+      for (const [a, b] of segs(gaps)) { f(a, PF, 0, b, PF + .1, .54, M.black); f(a, PF + .1, 0, b, PF + .88, .58, KM.cab); f(a, PF + .88, 0, b, PF + .92, .64, KM.gran);
+        const n = Math.max(1, Math.round((b - a) / .5)); for (let i = 0; i < n; i++) { const u0 = a + (b - a) * i / n, u1 = a + (b - a) * (i + 1) / n;
+          f(u0 + .01, PF + .14, .58, u1 - .01, PF + .68, .6, KM.cab); f(u0 + .07, PF + .2, .6, u1 - .07, PF + .62, .615, KM.cab); f(u0 + .01, PF + .7, .58, u1 - .01, PF + .86, .6, KM.cab); f(u0 + .06, PF + .73, .6, u1 - .06, PF + .83, .61, KM.cab); } }
+      for (const [a, b] of segs(upperGaps)) f(a, PF + .92, 0, b, PF + 1.46, .012, KM.tin); for (const [a, b] of upperGaps) f(a, PF + .92, 0, b, PF + 1.06, .012, KM.tin);
+      for (const [a, b] of segs(upperGaps)) { f(a, PF + 1.46, 0, b, C, .34, KM.cab); f(a, PF + 1.44, .22, b, PF + 1.46, .3, KM.led); f(a - .02, C - .1, 0, b + .02, C, .38, KM.cab);
+        const n = Math.max(1, Math.round((b - a) / .45)); for (let i = 0; i < n; i++) { const u0 = a + (b - a) * i / n, u1 = a + (b - a) * (i + 1) / n;
+          for (const [y0, y1] of [[PF + 1.5, PF + 2.25], [PF + 2.29, C - .14]]) { f(u0 + .01, y0, .34, u1 - .01, y1, .36, KM.cab); f(u0 + .06, y0 + .06, .36, u1 - .06, y1 - .06, .375, KM.cab); } } } };
+    // partition wall: range + microwave
+    { const L = KIT.runX - IN.x0, f = k.frame(KIT.runX, 0, KZ - .06, Math.PI), r0 = KIT.runX - KIT.rangeX - .38, r1 = r0 + .76;
+      run(f, L, [[r0, r1]], [[r0, r1]]);
+      f(r0, PF, 0, r1, PF + .92, .64, KM.steel); f(r0 + .04, PF + .2, .64, r1 - .04, PF + .66, .645, KM.glass); f(r0 + .06, PF + .7, .645, r1 - .06, PF + .72, .67, KM.steel); f(r0 + .01, PF + .92, .02, r1 - .01, PF + .945, .62, M.black);
+      for (let i = 0; i < 5; i++) f.geo(new THREE.CylinderGeometry(.025, .025, .03, 12), M.black, mtx(r0 + .12 + i * .13, PF + .82, .66, 0, Math.PI / 2));
+      for (const [du, ds] of [[.2, .18], [.56, .18], [.2, .44], [.56, .44]]) f.geo(new THREE.TorusGeometry(.08, .012, 4, 16), M.black, mtx(r0 + du, PF + .955, ds, 0, Math.PI / 2));
+      f(r0, PF + .92, 0, r1, PF + 1.02, .05, KM.steel); f(r0, PF + 1.58, 0, r1, PF + 1.98, .4, KM.steel); f(r0 + .04, PF + 1.62, .4, r1 - .2, PF + 1.94, .405, KM.glass); f(r1 - .17, PF + 1.64, .4, r1 - .04, PF + 1.92, .405, M.black);
+      f(r0, PF + 1.98, 0, r1, C, .34, KM.cab); for (const [y0, y1] of [[PF + 2.02, C - .14]]) { f(r0 + .01, y0, .34, r1 - .01, y1, .36, KM.cab); f(r0 + .06, y0 + .06, .36, r1 - .06, y1 - .06, .375, KM.cab); } f(r0 - .02, C - .1, 0, r1 + .02, C, .38, KM.cab);
+      k.rectC(IN.x0, KZ - .7, KIT.runX, KZ); }
+    // west wall: sink under the window
+    { const z0 = KZ - .06 - .64, L = z0 - IN.zb, f = k.frame(IN.x0, 0, z0, Math.PI / 2), wu = z0 - (-17);
+      run(f, L, [], [[wu - .55, wu + .55]]);
+      f(wu - .36, PF + .921, .1, wu + .36, PF + .926, .52, KM.steel); f(wu - .3, PF + .926, .14, wu + .3, PF + .928, .48, M.black);
+      f.geo(new THREE.CylinderGeometry(.018, .018, .38, 10), KM.steel, mtx(wu, PF + 1.11, .06)); f.geo(new THREE.TorusGeometry(.1, .018, 6, 16, Math.PI), KM.steel, mtx(wu, PF + 1.3, .16, Math.PI / 2));
+      f(wu - .52, PF + 2.25, .02, wu + .52, PF + 2.6, .1, KM.valance);
+      k.rectC(IN.x0, IN.zb, IN.x0 + .66, z0); }
+    // a little light over the stove side
+    const L = new THREE.PointLight(0xfff0dc, ctx.low ? 6 : 8, 7, 1.6); L.position.set(-4.4, C - .4, (KZ + IN.zb) / 2); ctx.scene.add(L); (ctx.indoorLights ||= []).push(L); }
   // ceiling lights (one per room) + warm point lights
-  for (const [x, z] of [[-4.5, -8.9], [LIV.cx, -8.75], [-2.2, -15.2]]) { if (x === LIV.cx) { const L = new THREE.PointLight(0xffe2b8, ctx.low ? 9 : 12, 11, 1.6); L.position.set(x, C - 1.1, z); ctx.scene.add(L); (ctx.indoorLights ||= []).push(L); continue; } k.cyl(x, C - .03, z, .16, .16, .03, M.brass, 20);
+  for (const [x, z] of [[-4.5, -8.9], [LIV.cx, -8.75], [-2.2, -13.6], [-.6, -17.5]]) { if (x === LIV.cx) { const L = new THREE.PointLight(0xffe2b8, ctx.low ? 9 : 12, 11, 1.6); L.position.set(x, C - 1.1, z); ctx.scene.add(L); (ctx.indoorLights ||= []).push(L); continue; } k.cyl(x, C - .03, z, .16, .16, .03, M.brass, 20);
     k.add(new THREE.SphereGeometry(.24, 24, 12, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), ctx.M.bulb || (ctx.M.bulb = new THREE.MeshStandardMaterial({ color: 0xfff4dc, emissive: 0xffd9a0, emissiveIntensity: 2.2, roughness: .4 })), { matrix: mtx(x, C - .03, z), uv: false });
     const L = new THREE.PointLight(0xffd6a6, ctx.low ? 9 : 12, 11, 1.6); L.position.set(x, C - .35, z); ctx.scene.add(L); (ctx.indoorLights ||= []).push(L); }
 }
