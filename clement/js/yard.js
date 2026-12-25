@@ -62,6 +62,12 @@ export function buildYard(ctx) {
     k.add(new THREE.CylinderGeometry(.42, .5, .55, 16), M.cedarBark, { matrix: mtx(cx + .35, .45, cz - .3) }); k.add(new THREE.CylinderGeometry(.41, .41, .01, 16), Y.block, { matrix: mtx(cx + .35, .73, cz - .3) });
     for (const [dx, dz, rr] of [[-.7, .3, .45], [-.2, .8, .38], [.6, .7, .35], [-.8, -.6, .4], [.95, -.1, .3]]) ctx.plantRequests.push({ kind: 'shrub', x: cx + dx, y: .15, z: cz + dz, r: rr });
     const hx = cx + 1.05, hz = cz - .9; k.cyl(hx, .2, hz, .012, .012, 1.75, Y.red, 6); k.add(new THREE.TorusGeometry(.12, .012, 5, 12, Math.PI), Y.red, { matrix: mtx(hx - .12, 1.95, hz) });
+    // (photo) red and yellow roses, a butterfly garden stake with a glass globe, a blue bird ornament
+    { const red = ctx.M.roseR || (ctx.M.roseR = new THREE.MeshStandardMaterial({ color: 0xc0101c, roughness: .6 })), yel = ctx.M.roseY || (ctx.M.roseY = new THREE.MeshStandardMaterial({ color: 0xf2d040, roughness: .6 }));
+      for (let i = 0; i < 14; i++) { const [dx, dz] = i < 8 ? [-.7, .3] : [.6, .7], a = i * 2.4, rr = .15 + (i % 3) * .1; k.add(new THREE.SphereGeometry(.045, 8, 6), i < 8 ? red : yel, { matrix: mtx(cx + dx + Math.cos(a) * rr, .55 + (i % 4) * .12, cz + dz + Math.sin(a) * rr) }); }
+      const sx = cx - 1.2, sz = cz + .9; k.cyl(sx, 0, sz, .008, .008, 1.2, M.black, 6); k.add(new THREE.SphereGeometry(.07, 14, 10), M.glass, { matrix: mtx(sx, 1.12, sz) });
+      for (let i = 0; i < 9; i++) { const a = i * .7, y = .95 + (i % 3) * .12; k.add(new THREE.PlaneGeometry(.09, .06), M.brass, { matrix: mtx(sx + Math.cos(a) * .16, y, sz + Math.sin(a) * .16, -a, 0, .4) }); }
+      k.add(new THREE.SphereGeometry(.06, 10, 8), ctx.M.birdBlue || (ctx.M.birdBlue = new THREE.MeshStandardMaterial({ color: 0x2a8ad0, roughness: .4 })), { matrix: mtx(cx - .2, .25, cz + 1.1) }); }
     k.circC(cx, cz, r + .05); }
 
   // ---------------------------------------------------------------- criss-cross concrete walks to the birdbath

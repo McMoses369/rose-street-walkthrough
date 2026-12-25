@@ -4,7 +4,7 @@ import { THREE, mergeGeometries } from './kit.js';
 import { CATALOG, CATS, buildItem } from './furniture.js';
 import { IN, H } from './house.js';
 
-const KEY = 'clement-layout-v2', GRID = .25, snap = v => Math.round(v / GRID) * GRID, uid = () => Math.random().toString(36).slice(2, 9);
+const KEY = 'clement-layout-v3', GRID = .25, snap = v => Math.round(v / GRID) * GRID, uid = () => Math.random().toString(36).slice(2, 9);
 const P = IN.part + .06, PF = H.floor;   // front face of the partition, house floor height
 
 // the starting layout: a lived-in front room, a kitchen, and the bench + rocker on the porch (all estimates)
@@ -18,9 +18,10 @@ export const DEFAULTS = () => [
   { type: 'side_table', x: -1.85, z: -6.7, rot: Math.PI }, { type: 'curio', x: -2.03, z: -7.75, rot: Math.PI / 2 }, { type: 'leather_chair', x: 1.62, z: -8.3, rot: -Math.PI / 2 },
   { type: 'console_tv', x: -1.45, z: P + .3, rot: 0 }, { type: 'xmas_tree', x: 1.45, z: P + .75, rot: 0 },
   { type: 'desk_pc', x: -5.35, z: P + .36, rot: 0 }, { type: 'office_chair', x: -5.45, z: P + 1.05, rot: Math.PI + .25 },
-  { type: 'fridge', x: IN.x1 - .37, z: -12.3, rot: -Math.PI / 2 }, { type: 'counter', x: IN.x1 - .32, z: -13.3, rot: -Math.PI / 2 }, { type: 'sink_counter', x: IN.x1 - .32, z: -14.5, rot: -Math.PI / 2 },
-  { type: 'counter', x: IN.x1 - .32, z: -15.7, rot: -Math.PI / 2 }, { type: 'stove', x: IN.x1 - .34, z: -16.7, rot: -Math.PI / 2 }, { type: 'counter', x: IN.x1 - .32, z: -17.68, rot: -Math.PI / 2 },
-  { type: 'dining_table', x: -3, z: -15.2, rot: 0 }, ...[[-3.4, -14.45, Math.PI], [-2.6, -14.45, Math.PI], [-3.4, -15.95, 0], [-2.6, -15.95, 0]].map(([x, z, rot]) => ({ type: 'dining_chair', x, z, rot })),
+  // the den behind the living room, and the kitchen at the very back (2026 photos)
+  { type: 'rug', x: -3.4, z: -13.75, rot: 0 }, { type: 'sofa', x: -3.4, z: -15.35, rot: 0 }, { type: 'coffee_table', x: -3.4, z: -14.2, rot: 0 }, { type: 'side_table', x: -5.95, z: -15.45, rot: 0 },
+  { type: 'fridge', x: -2.58, z: -16.34, rot: Math.PI }, { type: 'kitchen_cart', x: -4.5, z: -17.75, rot: 0 },
+  { type: 'dining_table', x: .4, z: -17.6, rot: 0 }, ...[[0, -16.85, Math.PI], [.8, -16.85, Math.PI], [0, -18.35, 0], [.8, -18.35, 0]].map(([x, z, rot]) => ({ type: 'dining_chair', x, z, rot })),
   { type: 'porch_bench', x: .2, z: -5.72, rot: 0 }, { type: 'rocker', x: 3.55, z: -8.3, rot: -Math.PI / 2 + .3 },
 ].map(i => ({ id: uid(), ...i }));
 
