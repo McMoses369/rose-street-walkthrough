@@ -10,6 +10,7 @@ import { buildHouse, houseGround, inHouse, H, WING, PORCH } from './house.js';
 import { createPC, PCW, PCH } from './pc.js';
 import { createEditor } from './editor.js';
 import { buildSite, siteGround, SITE } from './site.js';
+import { buildYard, yardGround } from './yard.js';
 import { buildPlants, TREES } from './plants.js';
 
 const Q = new URLSearchParams(location.search);
@@ -64,6 +65,7 @@ setStatus('BUILDING THE HOUSE…'); await nextFrame();
 buildHouse(ctx);
 setStatus('LAYING OUT THE YARD…'); await nextFrame();
 buildSite(ctx, TREES);
+buildYard(ctx);
 setStatus('PLANTING…'); await nextFrame();
 const windUpdate = buildPlants(ctx);
 const staticMeshes = k.flush();
@@ -73,7 +75,7 @@ const staticMeshes = k.flush();
 const colliders = k.colliders;
 function setShadows(on) { shadowsOn = on; sun.castShadow = on; renderer.shadowMap.needsUpdate = true; scene.traverse(o => { if (o.material) [].concat(o.material).forEach(m => m.needsUpdate = true); }); }
 renderer.shadowMap.needsUpdate = true;
-const baseGround = (x, z) => { const h = houseGround(x, z); return h !== null ? h : siteGround(x, z); };
+const baseGround = (x, z) => { const h = houseGround(x, z); if (h !== null) return h; const y = yardGround(x, z); return y !== null ? y : siteGround(x, z); };
 let editor = null; const groundAt = (x, z) => editor ? editor.groundAt(x, z) : baseGround(x, z);
 
 // ------------------------------------------------------------ post: ambient occlusion on desktop (contact shadows under eaves, in the porch, at the ground)

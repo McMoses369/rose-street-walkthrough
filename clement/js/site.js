@@ -139,7 +139,7 @@ export function buildSite(ctx, trees) {
     dhWindow(k, M, { x: g.x1, z: -24.9, y: 1.0, w: .7, h: 1.0, face: 'x', crown: false, simple: true }); }
 
   // ---- picnic table on the back lawn (photo)
-  { const x = 15.5, z = -17.5; for (let i = 0; i < 5; i++) k.bx(x - .95, .72, z - .4 + i * .165, x + .95, .77, z - .4 + i * .165 + .14, M.fence);
+  { const x = 17.7, z = -10.4; for (let i = 0; i < 5; i++) k.bx(x - .95, .72, z - .4 + i * .165, x + .95, .77, z - .4 + i * .165 + .14, M.fence);
     for (const dz of [-.66, .66]) for (let i = 0; i < 2; i++) k.bx(x - .95, .42, z + dz - .14 + i * .145, x + .95, .46, z + dz - .14 + i * .145 + .13, M.fence);
     for (const dx of [-.7, .7]) for (const s of [-1, 1]) k.add(new THREE.BoxGeometry(.08, .86, .1), M.fence, { matrix: mtx(x + dx, .4, z + s * .3, 0, s * .45) });
     k.rectC(x - .97, z - .85, x + .97, z + .85); }

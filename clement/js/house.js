@@ -180,7 +180,16 @@ export function buildHouse(ctx) {
   W({ x: 3.9, z: WING.zf, y: PF + .72, w: .82, h: 1.75, interior: 2 });
   W({ x: 3.9, z: WING.zf, y: 3.95, w: .8, h: 1.55 });
   W({ x: H.x1, z: -7.95, y: 3.95, w: .8, h: 1.55, face: 'x' });
-  for (const z of [-12, -16.6]) { W({ x: WING.x1, z, y: PF + .72, w: .82, h: 1.75, face: 'x', shutters: true }); W({ x: WING.x1, z, y: 3.95, w: .8, h: 1.55, face: 'x', shutters: true }); }
+  for (const z of [-12, -16.6]) { W({ x: WING.x1, z, y: PF + .72, w: .82, h: 1.75, face: 'x' }); W({ x: WING.x1, z, y: 3.95, w: .8, h: 1.55, face: 'x' }); }
+  // the wing's east wall (photo, 2026): a band of dark green shingles under the windows between white boards, white board skirting below it
+  { const sh = new THREE.MeshStandardMaterial({ map: M.shingle.map, normalMap: M.shingle.normalMap, color: 0x3d6b55, roughness: .85 }), x = WING.x1;
+    k.bx(x + .01, PF + .1, WING.zb + .05, x + .03, PF + .64, WING.zf - .05, sh); k.bx(x + .01, PF + .64, WING.zb + .05, x + .05, PF + .7, WING.zf - .05, M.trim); k.bx(x + .01, PF + .02, WING.zb + .05, x + .05, PF + .1, WING.zf - .05, M.trim);
+    k.bx(x + .012, .06, WING.zb + .05, x + .022, PF + .02, WING.zf - .05, M.trim); for (let z = WING.zb + .2; z < WING.zf - .1; z += .14) k.bx(x + .022, .06, z - .006, x + .028, PF + .02, z + .006, M.siding); }
+  // octagon window high on the wing's front wall (photo)
+  { const ox = 5.0, oy = 4.95, oz = WING.zf + .02; k.add(new THREE.CircleGeometry(.3, 8), M.glass, { matrix: mtx(ox, oy, oz + .005, 0, 0, Math.PI / 8) }); k.add(new THREE.TorusGeometry(.32, .045, 4, 8), M.green, { matrix: mtx(ox, oy, oz + .02, 0, 0, Math.PI / 8) });
+    k.add(new THREE.TorusGeometry(.4, .04, 4, 8), M.trim, { matrix: mtx(ox, oy, oz + .015, 0, 0, Math.PI / 8) }); }
+  // window air conditioner in the upstairs window behind the balcony (photo)
+  { const ax = 3.9, ay = 3.95 + .05, az = WING.zf; k.bx(ax - .3, ay, az - .05, ax + .3, ay + .4, az + .42, M.trim); for (let y = ay + .06; y < ay + .36; y += .04) k.bx(ax - .26, y, az + .42, ax + .26, y + .015, az + .425, M.galv); k.bx(ax - .4, ay + .4, az - .02, ax + .4, ay + .44, az + .02, M.trim); }
   for (const z of [-8.6, -12.8, -17]) { W({ x: H.x0, z, y: PF + .72, w: .82, h: 1.75, face: '-x', shutters: true }); W({ x: H.x0, z, y: 3.95, w: .8, h: 1.55, face: '-x', shutters: true }); }
   for (const x of [-5, -1.5, 3.9]) { W({ x, z: x > 2.2 ? WING.zb : H.zb, y: PF + .72, w: .82, h: 1.75, face: '-z' }); W({ x, z: x > 2.2 ? WING.zb : H.zb, y: 3.95, w: .8, h: 1.55, face: '-z' }); }
   // upstairs front (photo): three big single-light windows side by side, a dark glass door just right of them
@@ -301,14 +310,18 @@ export function buildHouse(ctx) {
   const mailLid = new THREE.Group(); mailLid.position.set(-1.98, PF + 1.42, H.zf + .13); ctx.scene.add(mailLid);
   { k.bx(-2.16, PF + 1.06, H.zf, -1.8, PF + 1.42, H.zf + .13, M.black); const lid = new THREE.Mesh(new THREE.BoxGeometry(.38, .03, .16), M.black); lid.position.set(0, .015, -.065); lid.castShadow = true; mailLid.add(lid);
     const lip = new THREE.Mesh(new THREE.BoxGeometry(.38, .06, .02), M.black); lip.position.set(0, -.015, .0); mailLid.add(lip); }
-  // ---- side door on the wrap porch (stained wood, oval glass)
+  // ---- side door on the wrap porch (photo, 2026: white, oval leaded glass, dark green casing, stained-glass transom)
   const side = new THREE.Group(); side.position.set(H.x1 + .02, PF, -6.58); ctx.scene.add(side);
-  { const g = [[new THREE.BoxGeometry(.05, 2.08, .9), mtx(0, 1.04, -.45)]]; const d = mergedMesh(g, M.doorWood); side.add(d);
+  { const g = [[new THREE.BoxGeometry(.05, 2.08, .9), mtx(0, 1.04, -.45)]]; const d = mergedMesh(g, M.trim); side.add(d);
     const ov = new THREE.Mesh(new THREE.CircleGeometry(.2, 28), M.glass); ov.scale.set(1, 1.55, 1); ov.rotation.y = Math.PI / 2; ov.position.set(.03, 1.42, -.45); side.add(ov);
     const ovi = new THREE.Mesh(new THREE.CircleGeometry(.2, 28), M.lace); ovi.scale.set(1, 1.55, 1); ovi.rotation.y = Math.PI / 2; ovi.position.set(.027, 1.42, -.45); side.add(ovi);
     const ring = new THREE.Mesh(new THREE.TorusGeometry(.205, .02, 6, 28), M.trim); ring.scale.set(1, 1.55, 1); ring.rotation.y = Math.PI / 2; ring.position.set(.035, 1.42, -.45); side.add(ring);
     const kn = new THREE.Mesh(new THREE.SphereGeometry(.03, 12, 8), M.brass); kn.position.set(.06, .98, -.82); side.add(kn); }
-  { const f = k.frame(H.x1, PF, -7.03, FACE.x); f(-.58, 0, 0, -.45, 2.2, .1, M.trim); f(.45, 0, 0, .58, 2.2, .1, M.trim); f(-.6, 2.1, 0, .6, 2.3, .1, M.trim); f(-.64, 2.3, 0, .64, 2.34, .14, M.trim); }
+  { const f = k.frame(H.x1, PF, -7.03, FACE.x); f(-.6, 0, 0, -.45, 2.55, .1, M.green); f(.45, 0, 0, .6, 2.55, .1, M.green); f(-.6, 2.08, 0, .6, 2.14, .1, M.green); f(-.62, 2.5, 0, .62, 2.62, .1, M.green); f(-.66, 2.62, 0, .66, 2.66, .14, M.green);
+    const c = canvas(180, 72), g = c.getContext('2d'); g.fillStyle = '#5a2418'; g.fillRect(0, 0, 180, 72);
+    const cols = ['#c9a43a', '#7a1f1a', '#2f5a7a', '#d9c98a', '#4a6a30']; for (let i = 0; i < 9; i++) for (let j = 0; j < 4; j++) { g.fillStyle = cols[(i + j * 2) % cols.length]; g.beginPath(); const x = 10 + i * 20, y = 9 + j * 18; g.moveTo(x, y - 8); g.lineTo(x + 9, y); g.lineTo(x, y + 8); g.lineTo(x - 9, y); g.closePath(); g.fill(); }
+    g.strokeStyle = '#1a1410'; g.lineWidth = 2; g.strokeRect(1, 1, 178, 70); const tt = new THREE.CanvasTexture(c); tt.colorSpace = THREE.SRGBColorSpace;
+    f.geo(new THREE.PlaneGeometry(.9, .36), new THREE.MeshStandardMaterial({ map: tt, roughness: .15, emissive: 0x2a1408, emissiveMap: tt }), mtx(0, 2.32, .02)); }
   // porch bench + rocker are movable items now (see furniture.js / editor.js)
   for (const [x, z, y, r] of [[-4.15, -3.38, Y, .2], [-1.75, -3.38, Y, .2], [-3.62, -2.84, .155, .16], [1.7, -4.05, Y, .22], [3.95, -4.05, Y, .22]]) {
     k.add(lathe([[r * .7, 0], [r * .75, .02], [r, r * 1.6], [r * 1.08, r * 1.65], [r * 1.08, r * 1.8], [r * .95, r * 1.8], [r * .9, r * 1.7]], 16), M.terracotta, { matrix: mtx(x, y, z), uv: false });
@@ -327,11 +340,25 @@ export function buildHouse(ctx) {
   { const f = k.frame(3.9, PF, WING.zb, FACE['-z']); f(-.45, 0, .01, .45, 2.05, .05, M.trim); f(-.58, 0, 0, -.45, 2.2, .1, M.trim); f(.45, 0, 0, .58, 2.2, .1, M.trim); f(-.6, 2.1, 0, .6, 2.3, .1, M.trim);
     k.bx(3.2, 0, WING.zb - 1.0, 4.6, PF - .05, WING.zb, M.concrete); k.bx(3.3, 0, WING.zb - 1.32, 4.5, .28, WING.zb - 1.0, M.concrete); k.rectC(3.2, WING.zb - 1.0, 4.6, WING.zb); }
 
+  // ---- porch swing on the east end of the front porch, facing the drive (photo, 2026): dark green slats on chains; push it
+  const swing = new THREE.Group(), SWX = 3.72, SWZ = -4.95, SWT = PORCH.deck - .06, SWL = SWT - (PF + .46); swing.position.set(SWX, SWT, SWZ); ctx.scene.add(swing);
+  { const parts = [], B = (w, h, d, x, y, z, rz = 0) => { const g = new THREE.BoxGeometry(w, h, d); g.applyMatrix4(mtx(x, y, z, 0, 0, rz)); parts.push(g); };
+    for (let i = 0; i < 6; i++) B(.075, .025, 1.4, -.2 + i * .085, -SWL, 0);                          // seat slats
+    for (let i = 0; i < 5; i++) B(.02, .075, 1.4, -.27 - .02 * i, -SWL + .1 + i * .09, 0, .18);          // back slats (leaning back)
+    for (const z of [-.68, .68]) { B(.5, .04, .05, 0, -SWL + .22, z); B(.05, .24, .05, .22, -SWL + .1, z); B(.5, .06, .06, 0, -SWL - .04, z); }
+    const m = mergedMesh(parts, M.greenDark); swing.add(m);
+    const chain = new THREE.MeshStandardMaterial({ color: 0x55585a, roughness: .5, metalness: .7 });
+    for (const z of [-.66, .66]) for (const x of [-.22, .2]) { const len = Math.hypot(SWL - .04, x), c = new THREE.Mesh(new THREE.CylinderGeometry(.008, .008, len, 4), chain); c.position.set(x / 2, -(SWL - .04) / 2, z); c.rotation.z = Math.atan2(x, SWL - .04); swing.add(c); }
+    k.bx(SWX - .05, SWT, SWZ - .75, SWX + .05, SWT + .06, SWZ + .75, M.trim); k.rectC(SWX - .32, SWZ - .75, SWX + .28, SWZ + .75); }
+  let swingAmp = .015, swingT = 0;
+  ctx.thing('porch_swing', 'Porch swing', swing, { verb: () => 'Push', toggle() { swingAmp = .32; ctx.sfx.creak(); }, state: () => swingAmp > .05 ? 'swinging' : 'still' });
+  ctx.anims.push(dt => { swingT += dt; swingAmp = Math.max(.015, swingAmp * Math.exp(-dt * .25)); swing.rotation.z = Math.sin(swingT * 2.1) * swingAmp; return swingAmp > .05; });
+
   // ---- interactables
   let doorOpen = false, mailOpen = false, doorT = 0, mailT = 0;
   ctx.thing('front_door', 'Front door', door, { verb: () => doorOpen ? 'Close' : 'Open', isOn: () => doorOpen, toggle() { doorOpen = !doorOpen; doorC.active = !doorOpen; ctx.sfx.creak(); } });
   ctx.thing('screen_door', 'Screen door (1013)', screen, { verb: () => doorOpen ? 'Close' : 'Open', isOn: () => doorOpen, toggle() { ctx.things.front_door.toggle(); } });
-  ctx.thing('side_door', 'Side door', side, { verb: () => 'Knock on', toggle() { ctx.sfx.knock(); ctx.toast('No answer. The inside isn\'t built yet.'); } });
+  ctx.thing('side_door', 'Side door', side, { verb: () => 'Knock on', toggle() { ctx.sfx.knock(); ctx.toast('Nobody answers this one. Use the front door.'); } });
   ctx.thing('mailbox', 'Mailbox', mailLid, { verb: () => mailOpen ? 'Close' : 'Open', isOn: () => mailOpen, toggle() { mailOpen = !mailOpen; ctx.sfx.latch(); if (mailOpen) ctx.toast('Empty.'); } });
   ctx.anims.push(dt => { let moving = false; const e = (c, t) => { const n = c + (t - c) * Math.min(1, dt * 4); if (Math.abs(n - t) > .002) moving = true; return Math.abs(n - t) < .002 ? t : n; };
     doorT = e(doorT, doorOpen ? 1 : 0); door.rotation.y = doorT * 1.25; screen.rotation.y = -doorT * 1.65; mailT = e(mailT, mailOpen ? 1 : 0); mailLid.rotation.x = -mailT * 1.4; return moving; });
