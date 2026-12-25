@@ -34,6 +34,24 @@ function mats(M) {
       g.fillStyle = '#d8b46a'; for (let i = 0; i < 6; i++) for (let j = 0; j < 3; j++) { g.save(); g.translate(100 + i * 63, 105 + j * 65); g.rotate(Math.PI / 4); g.fillRect(-16, -16, 32, 32); g.fillStyle = '#1f3a5a'; g.fillRect(-7, -7, 14, 14); g.fillStyle = '#d8b46a'; g.restore(); }
       const im = g.getImageData(0, 0, 512, 340); for (let i = 0; i < im.data.length; i += 4) { const n = (Math.random() - .5) * 26; im.data[i] += n; im.data[i + 1] += n; im.data[i + 2] += n; } g.putImageData(im, 0, 0);
       const t = tex(c); t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; return std({ map: t, roughness: 1 }); })(),
+    leather: std({ color: 0x6a4632, roughness: .42, normalMap: M.T.fabricN, normalScale: new THREE.Vector2(.25, .25) }), oxblood: std({ color: 0x4c1d1a, roughness: .36 }),
+    darkwood: std({ map: M.T.wood, normalMap: M.T.woodN, color: 0x6a3420, roughness: .3 }), gold: std({ color: 0xc9a24a, roughness: .32, metalness: .85 }),
+    glassTop: std({ color: 0x2a1a12, roughness: .05, metalness: .3 }), tvOff: std({ color: 0x08090b, roughness: .1, metalness: .4 }),
+    photos: (() => { const c = canvas(512, 128), g = c.getContext('2d'); for (let i = 0; i < 8; i++) { const x = i * 64; g.fillStyle = ['#e9e4da', '#c8b89a', '#3a2f2a', '#8fa3b8'][i % 4]; g.fillRect(x, 0, 64, 128);
+        g.fillStyle = `hsl(${20 + i * 9},35%,${28 + (i % 3) * 8}%)`; g.beginPath(); g.ellipse(x + 32, 52, 13, 16, 0, 0, 7); g.fill(); g.fillRect(x + 14, 72, 36, 56); g.strokeStyle = '#fff'; g.lineWidth = 4; g.strokeRect(x + 2, 2, 60, 124); }
+      return std({ map: tex(c), roughness: .3 }); })(),
+    rugGreen: (() => { const c = canvas(512, 380), g = c.getContext('2d'); g.fillStyle = '#123a24'; g.fillRect(0, 0, 512, 380);
+      const flower = (x, y, r, col) => { g.fillStyle = col; for (let i = 0; i < 6; i++) { g.beginPath(); g.ellipse(x + Math.cos(i) * r * .55, y + Math.sin(i) * r * .55, r * .45, r * .3, i, 0, 7); g.fill(); } g.fillStyle = '#e8dcc0'; g.beginPath(); g.arc(x, y, r * .28, 0, 7); g.fill(); };
+      g.strokeStyle = '#e8dcc0'; g.lineWidth = 10; g.strokeRect(16, 16, 480, 348); g.lineWidth = 3; g.strokeRect(46, 46, 420, 288);
+      for (let x = 30; x < 500; x += 34) { flower(x, 31, 9, '#6b3a22'); flower(x, 349, 9, '#6b3a22'); } for (let y = 64; y < 330; y += 34) { flower(31, y, 9, '#6b3a22'); flower(481, y, 9, '#6b3a22'); }
+      g.fillStyle = '#e8dcc0'; g.beginPath(); g.ellipse(256, 190, 110, 82, 0, 0, 7); g.fill(); g.fillStyle = '#123a24'; g.beginPath(); g.ellipse(256, 190, 96, 70, 0, 0, 7); g.fill();
+      for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2; flower(256 + Math.cos(a) * 70, 190 + Math.sin(a) * 50, 13, i % 2 ? '#7a4a2a' : '#c9b48a'); } flower(256, 190, 26, '#6b3a22');
+      for (const [x, y] of [[110, 100], [400, 100], [110, 280], [400, 280], [160, 190], [352, 190]]) flower(x, y, 18, '#5a3220');
+      const im = g.getImageData(0, 0, 512, 380); for (let i = 0; i < im.data.length; i += 4) { const n = (Math.random() - .5) * 20; im.data[i] += n; im.data[i + 1] += n; im.data[i + 2] += n; } g.putImageData(im, 0, 0);
+      const t = tex(c); t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; return std({ map: t, roughness: 1 }); })(),
+    lights: [0xff3030, 0x30ff50, 0x3080ff, 0xffc040, 0xffffff].map(c => std({ color: c, emissive: c, emissiveIntensity: 2.4, roughness: .4 })),
+    needles: std({ color: 0x1d3d22, roughness: .9, side: THREE.DoubleSide }),
+    wrap: [0x1f7a3a, 0xc02a2a, 0x2a5ac0, 0xe8e2d2].map(c => std({ color: c, roughness: .6 })),
     books: (() => { const c = canvas(256, 64), g = c.getContext('2d'); let x = 0; while (x < 256) { const w = 6 + Math.random() * 10; g.fillStyle = `hsl(${[0, 25, 45, 120, 200, 220, 280][Math.random() * 7 | 0]},${30 + Math.random() * 30}%,${22 + Math.random() * 30}%)`; g.fillRect(x, 64 - (44 + Math.random() * 20), w - 1, 64); g.fillStyle = 'rgba(230,200,120,.6)'; g.fillRect(x + 1, 20 + Math.random() * 10, w - 3, 2); x += w; }
       const t = tex(c); t.wrapS = THREE.RepeatWrapping; return std({ map: t, roughness: .8, transparent: false }); })(),
   };
@@ -63,6 +81,41 @@ export const CATALOG = {
   bookshelf: { label: 'Bookshelf', cat: 'Living', w: 1.0, d: .34, solid: true, build(M, A) { const p = new Piece(); p.box(1, 1.9, .03, A.walnut, 0, 0, -.155); for (const s of [-1, 1]) p.box(.03, 1.9, .34, A.walnut, s * .485, 0, 0);
       for (let i = 0; i < 6; i++) p.box(.94, .025, .32, A.walnut, 0, i * .37, 0); p.box(1.02, .05, .36, A.walnut, 0, 1.9, 0);
       for (let i = 0; i < 5; i++) p.geo(new THREE.PlaneGeometry(.92, .3), A.books, at(0, i * .37 + .17, .1)); return p.done(); } },
+  recliner_sofa: { label: 'Leather recliner sofa', cat: 'Living', w: 2.3, d: 1.0, solid: true, build(M, A) { const p = new Piece(), W = 2.3, D = 1.0;
+      p.rbox(W, .3, D - .1, .06, A.leather, 0, .08, .02); for (const s of [-1, 1]) p.rbox(.3, .62, D, .12, A.leather, s * (W / 2 - .15), .06, 0);
+      for (let i = 0; i < 3; i++) { const x = -W / 2 + .3 + (W - .6) * (i + .5) / 3, w = (W - .6) / 3 - .02; p.rbox(w, .18, D - .32, .08, A.leather, x, .38, .12); p.rbox(w, .62, .3, .12, A.leather, x, .4, -D / 2 + .17, 0, -.1); p.rbox(w - .06, .2, .22, .09, A.leather, x, .86, -D / 2 + .22, 0, -.15); p.box(w - .02, .12, .04, A.leather, x, .1, D / 2 - .06); }
+      return p.done(); } },
+  leather_chair: { label: 'Leather armchair', cat: 'Living', w: .78, d: .82, solid: true, build(M, A) { const p = new Piece();
+      p.rbox(.7, .14, .7, .05, A.oxblood, 0, .42, .03); p.rbox(.66, .62, .14, .06, A.oxblood, 0, .5, -.32, 0, -.12);
+      for (const s of [-1, 1]) { p.box(.06, .05, .72, A.darkwood, s * .37, .66, 0); p.cyl(.025, .02, .24, A.darkwood, s * .37, .42, .3, 10); p.leg(s * .33, .3, .42, .03, A.darkwood); p.leg(s * .33, -.3, .42, .03, A.darkwood); }
+      p.box(.66, .08, .66, A.darkwood, 0, .34, 0); p.rbox(.42, .4, .12, .05, A.floral, 0, .58, -.22, 0, -.15); return p.done(); } },
+  curio: { label: 'Curio shelf + photos', cat: 'Living', w: .95, d: .45, solid: true, build(M, A) { const p = new Piece();
+      for (const [x, z] of [[-.45, -.2], [.45, -.2], [-.32, .14], [.32, .14], [0, .21]]) p.cyl(.022, .022, 1.95, A.darkwood, x, 0, z, 10);
+      const shelf = new THREE.CylinderGeometry(.48, .48, .025, 32, 1, false, -Math.PI / 2, Math.PI); for (let i = 0; i < 6; i++) p.geo(shelf, A.darkwood, at(0, .08 + i * .36, -.22));
+      for (let i = 1; i < 6; i++) for (let j = 0; j < 3; j++) { const x = (j - 1) * .26 + (i % 2) * .05, w = .14 + ((i + j) % 3) * .03, h = .18 + ((i * j) % 2) * .05; p.box(w, h, .015, A.gold, x, .105 + i * .36, -.1 + (j === 1 ? .08 : 0), (j - 1) * .3);
+        p.geo(new THREE.PlaneGeometry(w - .03, h - .03), A.photos, at(x, .105 + i * .36 + h / 2, -.1 + (j === 1 ? .08 : 0) + .009, (j - 1) * .3)); }
+      return p.done(); } },
+  console_tv: { label: 'Console table + wall TV', cat: 'Living', w: 1.6, d: .45, solid: true, build(M, A) { const p = new Piece();
+      p.box(1.6, .05, .44, A.darkwood, 0, .8, 0); p.box(1.5, .14, .4, A.darkwood, 0, .66, 0);
+      for (const [x, z] of [[-.72, -.17], [.72, -.17], [-.72, .17], [.72, .17]]) p.geo(lathe([[.05, 0], [.035, .06], [.03, .2], [.05, .45], [.035, .62], [.045, .66]], 10), A.darkwood, at(x, 0, z));
+      p.box(1.4, .02, .34, A.darkwood, 0, .08, 0); for (let i = 0; i < 2; i++) p.geo(new THREE.PlaneGeometry(.62, .19), A.books, at(-.35 + i * .66, .19, .02));
+      p.box(.48, .3, .28, A.walnut, -.15, .85, 0); p.geo(new THREE.CircleGeometry(.08, 20), A.brass, at(-.15, 1.0, .141)); p.box(.36, .06, .005, A.black, -.15, .9, .141);
+      p.box(.22, .09, .16, A.black, -.58, .85, 0); p.cyl(.06, .07, .26, A.white, .25, .85, 0, 14); p.box(.3, .12, .2, A.blanket, .5, .85, 0);
+      p.box(1.22, .72, .05, A.black, 0, 1.38, -.2); p.geo(new THREE.PlaneGeometry(1.18, .68), A.tvOff, at(0, 1.74, -.174));
+      p.box(.62, .5, .02, A.gold, 0, 2.2, -.21); p.geo(new THREE.PlaneGeometry(.56, .44), A.photos, at(0, 2.45, -.199)); return p.done(); } },
+  xmas_tree: { label: 'Christmas tree', cat: 'Living', w: 1.1, d: 1.1, solid: true, build(M, A) { const p = new Piece();
+      p.cyl(.04, .04, .4, A.walnut, 0, 0, 0, 8);
+      for (let i = 0; i < 7; i++) { const y = .25 + i * .3, r = .58 * (1 - i / 7.5); p.geo(new THREE.ConeGeometry(r, .55, 14, 1, true), A.needles, at(0, y + .27, 0)); }
+      let n = 0; for (let i = 0; i < 150; i++) { const t = Math.random(), y = .3 + t * 2.05, r = .58 * (1 - (y - .25) / 2.25) * .95 + .02, a = Math.random() * 7; p.geo(new THREE.SphereGeometry(.018, 5, 4), A.lights[n++ % 5], at(Math.cos(a) * r, y, Math.sin(a) * r)); }
+      for (let i = 0; i < 18; i++) { const y = .4 + Math.random() * 1.8, r = .58 * (1 - (y - .25) / 2.25) * .9, a = Math.random() * 7; p.geo(new THREE.SphereGeometry(.035, 10, 8), A.wrap[i % 3], at(Math.cos(a) * r, y, Math.sin(a) * r)); }
+      p.geo(new THREE.OctahedronGeometry(.08), A.lights[3], at(0, 2.45, 0));
+      for (let i = 0; i < 6; i++) { const a = i * 1.1, w = .22 + (i % 3) * .08; p.box(w, .14 + (i % 2) * .1, w * .8, A.wrap[i % 4], Math.cos(a) * .5, 0, Math.sin(a) * .5, a); }
+      return p.done(); } },
+  rug_floral: { label: 'Green floral rug', cat: 'Living', w: 3.0, d: 2.2, solid: false, build(M, A) { const p = new Piece(); p.geo(new THREE.BoxGeometry(3.0, .012, 2.2), A.rugGreen, at(0, .006, 0)); const g = p.done(); g.children.forEach(m => m.castShadow = false); return g; } },
+  oval_table: { label: 'Oval coffee table', cat: 'Living', w: 1.3, d: .7, solid: true, build(M, A) { const p = new Piece(); const top = new THREE.CylinderGeometry(.65, .65, .04, 36); top.scale(1, 1, .54);
+      p.geo(top, A.darkwood, at(0, .44, 0)); const gl = new THREE.CylinderGeometry(.56, .56, .01, 36); gl.scale(1, 1, .52); p.geo(gl, A.glassTop, at(0, .466, 0));
+      for (const [x, z] of [[-.45, -.18], [.45, -.18], [-.45, .18], [.45, .18]]) p.geo(lathe([[.04, 0], [.025, .05], [.02, .2], [.035, .35], [.03, .42]], 10), A.darkwood, at(x, 0, z));
+      p.box(.9, .02, .36, A.darkwood, 0, .12, 0); return p.done(); } },
   rug: { label: 'Rug', cat: 'Living', w: 2.4, d: 1.6, solid: false, build(M, A) { const p = new Piece(); p.geo(new THREE.BoxGeometry(2.4, .012, 1.6), A.rug, at(0, .006, 0)); const g = p.done(); g.children.forEach(m => m.castShadow = false); return g; } },
   desk_pc: { label: 'Computer desk + PC', cat: 'Office', w: 1.4, d: .7, solid: true, build(M, A, opts) { const p = new Piece();
       p.box(1.4, .04, .7, A.oak, 0, .72, 0); p.box(.42, .72, .66, A.oak, .47, 0, 0); for (let i = 0; i < 3; i++) { p.box(.38, .2, .02, A.oak, .47, .06 + i * .22, .33); p.box(.1, .015, .02, A.brass, .47, .16 + i * .22, .345); }

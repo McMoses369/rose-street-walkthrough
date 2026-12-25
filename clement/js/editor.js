@@ -4,16 +4,19 @@ import { THREE, mergeGeometries } from './kit.js';
 import { CATALOG, CATS, buildItem } from './furniture.js';
 import { IN, H } from './house.js';
 
-const KEY = 'clement-layout-v1', GRID = .25, snap = v => Math.round(v / GRID) * GRID, uid = () => Math.random().toString(36).slice(2, 9);
+const KEY = 'clement-layout-v2', GRID = .25, snap = v => Math.round(v / GRID) * GRID, uid = () => Math.random().toString(36).slice(2, 9);
 const P = IN.part + .06, PF = H.floor;   // front face of the partition, house floor height
 
 // the starting layout: a lived-in front room, a kitchen, and the bench + rocker on the porch (all estimates)
 export const DEFAULTS = () => [
-  { type: 'rug', x: -3.6, z: -8.9, rot: 0 },
+  { type: 'rug', x: -4.5, z: -8.9, rot: 0 },
   { type: 'sofa', x: -5.96, z: -8.9, rot: Math.PI / 2 }, { type: 'coffee_table', x: -4.55, z: -8.9, rot: Math.PI / 2 },
   { type: 'floor_lamp', x: -6.1, z: -7.25, rot: 0 }, { type: 'side_table', x: -6.15, z: -10.55, rot: Math.PI / 2 },
-  { type: 'tv_crt', x: 1.78, z: -9.9, rot: -Math.PI / 2 }, { type: 'recliner', x: -.55, z: -9.9, rot: Math.PI / 2 }, { type: 'armchair', x: -2.4, z: -7.15, rot: Math.PI },
-  { type: 'bookshelf', x: .85, z: P + .17, rot: 0 }, { type: 'plant', x: 1.7, z: -6.75, rot: 0 },
+  { type: 'armchair', x: -4.3, z: -7.05, rot: Math.PI }, { type: 'bookshelf', x: -3.2, z: P + .17, rot: 0 },
+  // the living room, from the 2026 photos (east front room)
+  { type: 'rug_floral', x: -.25, z: -8.55, rot: 0 }, { type: 'recliner_sofa', x: -.35, z: -6.9, rot: Math.PI }, { type: 'oval_table', x: -.35, z: -8.4, rot: 0 },
+  { type: 'side_table', x: -1.85, z: -6.7, rot: Math.PI }, { type: 'curio', x: -2.03, z: -7.75, rot: Math.PI / 2 }, { type: 'leather_chair', x: 1.62, z: -8.3, rot: -Math.PI / 2 },
+  { type: 'console_tv', x: -1.45, z: P + .3, rot: 0 }, { type: 'xmas_tree', x: 1.45, z: P + .75, rot: 0 },
   { type: 'desk_pc', x: -5.35, z: P + .36, rot: 0 }, { type: 'office_chair', x: -5.45, z: P + 1.05, rot: Math.PI + .25 },
   { type: 'fridge', x: IN.x1 - .37, z: -12.3, rot: -Math.PI / 2 }, { type: 'counter', x: IN.x1 - .32, z: -13.3, rot: -Math.PI / 2 }, { type: 'sink_counter', x: IN.x1 - .32, z: -14.5, rot: -Math.PI / 2 },
   { type: 'counter', x: IN.x1 - .32, z: -15.7, rot: -Math.PI / 2 }, { type: 'stove', x: IN.x1 - .34, z: -16.7, rot: -Math.PI / 2 }, { type: 'counter', x: IN.x1 - .32, z: -17.68, rot: -Math.PI / 2 },
