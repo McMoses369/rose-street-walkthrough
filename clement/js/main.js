@@ -6,7 +6,7 @@ import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { Sky } from 'three/addons/objects/Sky.js';
 import { makeMaterials } from './materials.js';
-import { buildHouse, houseGround, inHouse, H, WING, PORCH } from './house.js';
+import { buildHouse, houseGround, inHouse, H, WING, PORCH, UP, stairY, upstairsAt } from './house.js';
 import { createPC, PCW, PCH } from './pc.js';
 import { createEditor } from './editor.js';
 import { buildSite, siteGround, SITE } from './site.js';
@@ -76,7 +76,8 @@ const colliders = k.colliders;
 function setShadows(on) { shadowsOn = on; sun.castShadow = on; renderer.shadowMap.needsUpdate = true; scene.traverse(o => { if (o.material) [].concat(o.material).forEach(m => m.needsUpdate = true); }); }
 renderer.shadowMap.needsUpdate = true;
 const baseGround = (x, z) => { const h = houseGround(x, z); if (h !== null) return h; const y = yardGround(x, z); return y !== null ? y : siteGround(x, z); };
-let editor = null; const groundAt = (x, z) => editor ? editor.groundAt(x, z) : baseGround(x, z);
+let editor = null, level = 0;   // 0 = ground floor, 1 = upstairs (the stair in the den switches between them)
+const groundAt = (x, z) => { const s = stairY(x, z); if (s !== null) return s; if (level === 1 && upstairsAt(x, z)) return UP.F2; return editor ? editor.groundAt(x, z) : baseGround(x, z); };
 
 // ------------------------------------------------------------ post: ambient occlusion on desktop (contact shadows under eaves, in the porch, at the ground)
 let composer = null, gtao = null; const foliage = []; scene.traverse(o => { if (o.userData.foliage) foliage.push(o); });
@@ -185,11 +186,11 @@ function closestOnPoly(px, pz, poly) { let inside = true, best = Infinity, bx = 
   return { inside, x: bx, z: bz, d: Math.sqrt(best) }; }
 colliders.forEach(c => { let a = 0; c.poly.forEach(([x1, z1], i) => { const [x2, z2] = c.poly[(i + 1) % c.poly.length]; a += x1 * z2 - x2 * z1; }); if (a < 0) c.poly.reverse(); });
 const RAD = .24, BOUNDS = { minX: -45, maxX: 30, minZ: -33.6, maxZ: 18 };
-function collide(p) { for (let it = 0; it < 3; it++) for (const c of colliders) { if (!c.active) continue; const r = closestOnPoly(p.x, p.z, c.poly);
+function collide(p) { for (let it = 0; it < 3; it++) for (const c of colliders) { if (!c.active) continue; if (c.level !== undefined && c.level !== level) continue; if (level === 1 && c.item) continue; const r = closestOnPoly(p.x, p.z, c.poly);
     if (r.inside) { const dx = r.x - p.x, dz = r.z - p.z, l = Math.hypot(dx, dz) || 1; p.x = r.x + dx / l * RAD; p.z = r.z + dz / l * RAD; }
     else if (r.d < RAD) { const dx = p.x - r.x, dz = p.z - r.z, l = r.d || 1; p.x = r.x + dx / l * RAD; p.z = r.z + dz / l * RAD; } }
   p.x = Math.max(BOUNDS.minX, Math.min(BOUNDS.maxX, p.x)); p.z = Math.max(BOUNDS.minZ, Math.min(BOUNDS.maxZ, p.z)); }
-rig.position.set(parseFloat(Q.get('x') || '-.5'), 0, parseFloat(Q.get('z') || '6.4'));
+rig.position.set(parseFloat(Q.get('x') || '-.5'), 0, parseFloat(Q.get('z') || '6.4')); if (Q.get('level') === '1') level = 1;
 let eyeY = EYE + groundAt(rig.position.x, rig.position.z); camera.position.y = eyeY;
 function applyLook() { rig.rotation.set(0, yaw, 0); camera.rotation.set(pitch, 0, 0); } applyLook();
 const keys = {}; let locked = false, started = false;
@@ -258,7 +259,7 @@ renderer.setAnimationLoop(() => {
     if (keys.KeyW || keys.ArrowUp) mz -= 1; if (keys.KeyS || keys.ArrowDown) mz += 1; if (keys.KeyA || keys.ArrowLeft) mx -= 1; if (keys.KeyD || keys.ArrowRight) mx += 1;
     if (isMobile && joy.id !== null) { mx += joy.x; mz += joy.y; }
     if (mx || mz) { const l = Math.max(1, Math.hypot(mx, mz)); fwd.set(-Math.sin(yaw), 0, -Math.cos(yaw)); right.set(Math.cos(yaw), 0, -Math.sin(yaw));
-      const p = { x: rig.position.x + (fwd.x * -mz + right.x * mx) / l * sp, z: rig.position.z + (fwd.z * -mz + right.z * mx) / l * sp }; collide(p); rig.position.x = p.x; rig.position.z = p.z;
+      const p = { x: rig.position.x + (fwd.x * -mz + right.x * mx) / l * sp, z: rig.position.z + (fwd.z * -mz + right.z * mx) / l * sp }; collide(p); rig.position.x = p.x; rig.position.z = p.z; { const sy = stairY(p.x, p.z); if (sy !== null) level = sy > 2.1 ? 1 : 0; else if (level === 1 && !upstairsAt(p.x, p.z)) level = 0; }
       if (t - lastPose > .5) { lastPose = t; emit('move', api.pose()); } } }
   if (mode !== 'pc') eyeY += (EYE + groundAt(rig.position.x, rig.position.z) - eyeY) * Math.min(1, dt * 9); camera.position.y = eyeY + (mode !== 'pc' && (keys.KeyW || joy.id !== null) ? Math.sin(t * 9) * .01 : 0);
   let moving = false; for (const a of anims) if (a(dt)) moving = true;

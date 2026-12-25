@@ -4,20 +4,19 @@ import { THREE, mergeGeometries } from './kit.js';
 import { CATALOG, CATS, buildItem } from './furniture.js';
 import { IN, H } from './house.js';
 
-const KEY = 'clement-layout-v3', GRID = .25, snap = v => Math.round(v / GRID) * GRID, uid = () => Math.random().toString(36).slice(2, 9);
+const KEY = 'clement-layout-v5', GRID = .25, snap = v => Math.round(v / GRID) * GRID, uid = () => Math.random().toString(36).slice(2, 9);
 const P = IN.part + .06, PF = H.floor;   // front face of the partition, house floor height
 
 // the starting layout: a lived-in front room, a kitchen, and the bench + rocker on the porch (all estimates)
 export const DEFAULTS = () => [
-  { type: 'rug', x: -4.5, z: -8.9, rot: 0 },
-  { type: 'sofa', x: -5.96, z: -8.9, rot: Math.PI / 2 }, { type: 'coffee_table', x: -4.55, z: -8.9, rot: Math.PI / 2 },
-  { type: 'floor_lamp', x: -6.1, z: -7.25, rot: 0 }, { type: 'side_table', x: -6.15, z: -10.55, rot: Math.PI / 2 },
-  { type: 'armchair', x: -4.3, z: -7.05, rot: Math.PI }, { type: 'bookshelf', x: -3.2, z: P + .17, rot: 0 },
+  // the dining room (west front room, where the front door opens), from the 2026 photos
+  { type: 'dining_cloth_table', x: -4.45, z: -8.45, rot: 0 }, ...[[-5.05, -7.7, Math.PI], [-3.85, -7.7, Math.PI], [-5.05, -9.2, 0], [-3.85, -9.2, 0], [-5.7, -8.45, Math.PI / 2], [-3.2, -8.45, -Math.PI / 2]].map(([x, z, rot]) => ({ type: 'dining_chair_dark', x, z, rot })),
+  { type: 'china_cabinet', x: -6.2, z: -9.1, rot: Math.PI / 2 }, { type: 'curio_bonnet', x: -6.18, z: -6.95, rot: Math.PI / 2 },
+  { type: 'desk_pc', x: -5.2, z: P - .48, rot: Math.PI }, { type: 'office_chair', x: -5.1, z: P - 1.2, rot: .25 },
   // the living room, from the 2026 photos (east front room)
   { type: 'rug_floral', x: -.25, z: -8.55, rot: 0 }, { type: 'recliner_sofa', x: -.35, z: -6.9, rot: Math.PI }, { type: 'oval_table', x: -.35, z: -8.4, rot: 0 },
   { type: 'side_table', x: -1.85, z: -6.7, rot: Math.PI }, { type: 'curio', x: -2.03, z: -7.75, rot: Math.PI / 2 }, { type: 'leather_chair', x: 1.62, z: -8.3, rot: -Math.PI / 2 },
   { type: 'console_tv', x: -1.45, z: P + .3, rot: 0 }, { type: 'xmas_tree', x: 1.45, z: P + .75, rot: 0 },
-  { type: 'desk_pc', x: -5.35, z: P + .36, rot: 0 }, { type: 'office_chair', x: -5.45, z: P + 1.05, rot: Math.PI + .25 },
   // the den behind the living room, and the kitchen at the very back (2026 photos)
   { type: 'rug', x: -3.4, z: -13.75, rot: 0 }, { type: 'sofa', x: -3.4, z: -15.35, rot: 0 }, { type: 'coffee_table', x: -3.4, z: -14.2, rot: 0 }, { type: 'side_table', x: -5.95, z: -15.45, rot: 0 },
   { type: 'fridge', x: -2.58, z: -16.34, rot: Math.PI }, { type: 'kitchen_cart', x: -4.5, z: -17.75, rot: 0 },
