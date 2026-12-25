@@ -7,7 +7,7 @@ export const TREES = [
   { kind: 'cedar', x: -4.7, z: -1.55, h: 16 },                        // tall red-barked tree in front of the porch
   { kind: 'oak', x: 11.4, z: -2.9, s: 1.15, sign: true },             // big trunk just inside the gate (white sign on it)
   { kind: 'oak', x: 8.2, z: -6.4, s: .85 }, { kind: 'oak', x: 9.0, z: -7.4, s: .7 },
-  { kind: 'oak', x: 15.8, z: -10.5, s: 1.0 }, { kind: 'oak', x: 13.5, z: -20, s: 1.05 }, { kind: 'oak', x: -8.5, z: -22.5, s: .8 }, { kind: 'oak', x: -14, z: -26, s: .9 },
+  { kind: 'oak', x: 15.8, z: -10.5, s: 1.0 }, { kind: 'oak', x: 13.5, z: -20, s: 1.05 }, { kind: 'oak', x: 11.1, z: -16.4, s: .62 }, { kind: 'oak', x: -8.5, z: -22.5, s: .8 }, { kind: 'oak', x: -14, z: -26, s: .9 },
   { kind: 'myrtle', x: -6.6, z: .75, h: 3.8 }, { kind: 'myrtle', x: -9.1, z: .8, h: 4.2 }, { kind: 'myrtle', x: -13.2, z: .85, h: 3.6 }, { kind: 'myrtle', x: -17.0, z: .8, h: 3.9 },
   // down the block / across the street (generic)
   ...[[-25, 17.6, .9], [10, 18.2, 1.0], [28, 17.6, .95], [45, 18, .9], [-50, 18, 1], [62, 18, .9], [36, -2.5, 1.0], [-52, -2.5, .9], [-40, -20, 1.1], [30, -24, 1.1]].map(([x, z, s]) => ({ kind: 'oak', x, z, s, far: true })),

@@ -139,7 +139,7 @@ export function buildSite(ctx, trees) {
     dhWindow(k, M, { x: g.x1, z: -24.9, y: 1.0, w: .7, h: 1.0, face: 'x', crown: false, simple: true }); }
 
   // ---- picnic table on the back lawn (photo)
-  { const x = 15.5, z = -17.5; for (let i = 0; i < 5; i++) k.bx(x - .95, .72, z - .4 + i * .165, x + .95, .77, z - .4 + i * .165 + .14, M.fence);
+  { const x = 17.7, z = -10.4; for (let i = 0; i < 5; i++) k.bx(x - .95, .72, z - .4 + i * .165, x + .95, .77, z - .4 + i * .165 + .14, M.fence);
     for (const dz of [-.66, .66]) for (let i = 0; i < 2; i++) k.bx(x - .95, .42, z + dz - .14 + i * .145, x + .95, .46, z + dz - .14 + i * .145 + .13, M.fence);
     for (const dx of [-.7, .7]) for (const s of [-1, 1]) k.add(new THREE.BoxGeometry(.08, .86, .1), M.fence, { matrix: mtx(x + dx, .4, z + s * .3, 0, s * .45) });
     k.rectC(x - .97, z - .85, x + .97, z + .85); }
@@ -153,6 +153,20 @@ export function buildSite(ctx, trees) {
   for (const x of across) genericHouse(ctx, { x, z: 21.5 + R(0, 2.5), w: R(8, 11), d: R(10, 14), storeys: rnd() < .45 ? 2 : 1, facing: '-z', siding: M.sidingTint[(rnd() * 6) | 0], trim: M.trimTint[(rnd() * 6) | 0], porch: rnd() < .8, seed: (rnd() * 1e5) | 0 });
   for (const x of [29, 47, 64]) genericHouse(ctx, { x, z: -6.5 - R(0, 2), w: R(8, 10.5), d: R(11, 14), storeys: rnd() < .5 ? 2 : 1, facing: 'z', siding: M.sidingTint[(rnd() * 6) | 0], trim: M.trimTint[(rnd() * 6) | 0], porch: true, seed: (rnd() * 1e5) | 0 });
   for (const x of [-48, -64]) genericHouse(ctx, { x, z: -6.5, w: R(8, 10), d: 12, storeys: rnd() < .5 ? 2 : 1, facing: 'z', siding: M.sidingTint[(rnd() * 6) | 0], trim: M.trimTint[(rnd() * 6) | 0], porch: true, seed: (rnd() * 1e5) | 0 });
+
+  // ---- west side yard (photo, 2026): a cross fence from the house to the west fence closes off the back, with a wood gate
+  //      that has a little see-through window in it
+  const XG0 = -8.45, XG1 = H.x0 - .05, ZG = -12.7;
+  woodFence(S.LOT_W, ZG, XG0 - .05, ZG);
+  const bgate = new THREE.Group(); bgate.position.set(XG0, 0, ZG); ctx.scene.add(bgate);
+  { const L = XG1 - XG0, mk = (w, h, d, x, y, z, m) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; bgate.add(o); };
+    mk(L, .78, .025, L / 2, .42, 0, M.fence); mk(L, .62, .025, L / 2, 1.62, 0, M.fence); mk(.45, .3, .025, .3, 1.16, 0, M.fence); mk(L - .95, .3, .025, L / 2 + .5, 1.16, 0, M.fence);
+    for (const y of [.3, 1.0, 1.6]) mk(L, .09, .045, L / 2, y, -.035, M.fence); mk(.09, 1.9, .05, .05, .98, -.035, M.fence); mk(.09, 1.9, .05, L - .05, .98, -.035, M.fence);
+    mk(.1, 2.0, .1, -.06, 1.0, 0, M.fence); }
+  k.bx(XG1 - .02, 0, ZG - .05, XG1 + .05, 2.0, ZG + .05, M.fence);
+  const bgC = k.segC(XG0, ZG, XG1, ZG, .07); let bgOpen = false, bT = 0;
+  ctx.thing('back_gate', 'Side yard gate', bgate, { verb: () => bgOpen ? 'Close' : 'Open', isOn: () => bgOpen, toggle() { bgOpen = !bgOpen; ctx.sfx.latch(); } });
+  ctx.anims.push(dt => { const t = bgOpen ? 1 : 0, n = bT + (t - bT) * Math.min(1, dt * 3.5); bT = Math.abs(n - t) < .002 ? t : n; bgate.rotation.y = -bT * 1.45; bgC.active = bT < .15; return Math.abs(bT - t) > .002; });
 
   // ---- interactables: gates
   let pgOpen = false, gateOpen = false, gT = 0, pT = 0;
