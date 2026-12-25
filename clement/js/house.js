@@ -131,7 +131,7 @@ export function buildHouse(ctx) {
   k.segC(H.x0 + .08, H.zb, H.x0 + .08, H.zf); k.segC(H.x1 - .08, H.zb, H.x1 - .08, H.zf); k.rectC(WING.x0, WING.zb, WING.x1, WING.zf);
   const doorC = k.rectC(DXo - DWo / 2, H.zf - .16, DXo + DWo / 2, H.zf + .02);
   buildInterior(ctx);
-  k.bx(H.x0 + .3, 0, H.zb + .3, WING.x1 - .3, PF, H.zf - .3, M.crawl);
+  k.bx(H.x0 + .3, 0, H.zb + .3, H.x1 - .3, PF, H.zf - .3, M.crawl); k.bx(H.x1 - .31, 0, WING.zb + .3, WING.x1 - .3, PF, WING.zf - .3, M.crawl);
   const pier = (x, z) => k.bx(x - .2, 0, z - .2, x + .2, PF, z + .2, M.brick);
   for (const z of [H.zf, -10.5, -14.8, H.zb]) pier(H.x0 + .1, z === H.zf ? z - .1 : z);
   for (const x of [H.x0 + .1, -3.5, -.6]) pier(x, H.zb + .1);
@@ -140,6 +140,7 @@ export function buildHouse(ctx) {
   skirt(k, M, H.x0 - .01, H.zf - .3, H.x0 - .01, H.zb + .3, PF, [1, 0]);
   skirt(k, M, H.x0 + .3, H.zb - .01, WING.x1 - .3, WING.zb - .01, PF, [0, 1]);
   skirt(k, M, WING.x1 + .01, WING.zf - .3, WING.x1 + .01, WING.zb + .3, PF, [-1, 0]);
+  skirt(k, M, PORCH.x1, WING.zf + .01, WING.x1 - .02, WING.zf + .01, PF, [0, -1]);   // the wing front, east of the wrap porch
   // ---- trim: water table, corner boards, frieze under the eaves
   const wt = (x0, z0, x1, z1) => k.bx(x0, PF, z0, x1, PF + .2, z1, M.trim);
   wt(H.x0 - .03, H.zb, H.x0 + .01, H.zf); wt(H.x0, H.zb - .03, WING.x1, H.zb + .01); wt(WING.x1 - .01, WING.zb, WING.x1 + .03, WING.zf);
@@ -182,8 +183,8 @@ export function buildHouse(ctx) {
   W({ x: H.x1, z: -7.95, y: 3.95, w: .8, h: 1.55, face: 'x' });
   for (const z of [-12, -16.6]) { W({ x: WING.x1, z, y: PF + .72, w: .82, h: 1.75, face: 'x' }); W({ x: WING.x1, z, y: 3.95, w: .8, h: 1.55, face: 'x' }); }
   // the wing's east wall (photo, 2026): a band of dark green shingles under the windows between white boards, white board skirting below it
-  { const sh = new THREE.MeshStandardMaterial({ map: M.shingle.map, normalMap: M.shingle.normalMap, color: 0x3d6b55, roughness: .85 }), x = WING.x1;
-    k.bx(x + .01, PF + .1, WING.zb + .05, x + .03, PF + .64, WING.zf - .05, sh); k.bx(x + .01, PF + .64, WING.zb + .05, x + .05, PF + .7, WING.zf - .05, M.trim); k.bx(x + .01, PF + .02, WING.zb + .05, x + .05, PF + .1, WING.zf - .05, M.trim);
+  { const sh = M.green, x = WING.x1;
+    k.bx(x + .01, PF + .1, WING.zb + .05, x + .03, PF + .64, WING.zf - .05, sh); for (let y = PF + .16; y < PF + .62; y += .11) k.bx(x + .03, y, WING.zb + .05, x + .036, y + .012, WING.zf - .05, M.greenDark); for (let z = WING.zb + .45; z < WING.zf - .2; z += 1.05) k.bx(x + .03, PF + .1, z - .03, x + .045, PF + .64, z + .03, M.trim); k.bx(x + .01, PF + .64, WING.zb + .05, x + .05, PF + .7, WING.zf - .05, M.trim); k.bx(x + .01, PF + .02, WING.zb + .05, x + .05, PF + .1, WING.zf - .05, M.trim);
     k.bx(x + .012, .06, WING.zb + .05, x + .022, PF + .02, WING.zf - .05, M.trim); for (let z = WING.zb + .2; z < WING.zf - .1; z += .14) k.bx(x + .022, .06, z - .006, x + .028, PF + .02, z + .006, M.siding); }
   // octagon window high on the wing's front wall (photo)
   { const ox = 5.0, oy = 4.95, oz = WING.zf + .02; k.add(new THREE.CircleGeometry(.3, 8), M.glass, { matrix: mtx(ox, oy, oz + .005, 0, 0, Math.PI / 8) }); k.add(new THREE.TorusGeometry(.32, .045, 4, 8), M.green, { matrix: mtx(ox, oy, oz + .02, 0, 0, Math.PI / 8) });
@@ -342,7 +343,7 @@ export function buildHouse(ctx) {
 
   // ---- porch swing on the east end of the front porch, facing the drive (photo, 2026): dark green slats on chains; push it
   const swing = new THREE.Group(), SWX = 3.72, SWZ = -4.95, SWT = PORCH.deck - .06, SWL = SWT - (PF + .46); swing.position.set(SWX, SWT, SWZ); ctx.scene.add(swing);
-  { const parts = [], B = (w, h, d, x, y, z, rz = 0) => { const g = new THREE.BoxGeometry(w, h, d); g.applyMatrix4(mtx(x, y, z, 0, 0, rz)); parts.push(g); };
+  { const parts = [], B = (w, h, d, x, y, z, rz = 0) => { parts.push([new THREE.BoxGeometry(w, h, d), mtx(x, y, z, 0, 0, rz)]); };
     for (let i = 0; i < 6; i++) B(.075, .025, 1.4, -.2 + i * .085, -SWL, 0);                          // seat slats
     for (let i = 0; i < 5; i++) B(.02, .075, 1.4, -.27 - .02 * i, -SWL + .1 + i * .09, 0, .18);          // back slats (leaning back)
     for (const z of [-.68, .68]) { B(.5, .04, .05, 0, -SWL + .22, z); B(.05, .24, .05, .22, -SWL + .1, z); B(.5, .06, .06, 0, -SWL - .04, z); }

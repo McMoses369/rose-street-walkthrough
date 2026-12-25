@@ -16,7 +16,7 @@ export function yardGround(x, z) {
 export function buildYard(ctx) {
   const { k, M, scene, low } = ctx, NG = (x0, z0, x1, z1) => ctx.noGrass.push([Math.min(x0, x1), Math.min(z0, z1), Math.max(x0, x1), Math.max(z0, z1)]);
   const P = (c, r = .6, m = 0) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m });
-  const Y = { navy: P(0x1e2a3a, .7), slide: P(0x1f5a3a, .35), seat: P(0x1a1a1a, .6), block: P(0x8a6a52, .95), red: P(0xb32020, .4, .3), cactus: P(0x4f7a3a, .7),
+  const Y = { navy: P(0x1e2a3a, .7), slide: P(0x1f5a3a, .35), seat: P(0x1a1a1a, .6), block: P(0x8a6a52, .95), red: P(0xb32020, .4, .3), cactus: P(0x5a7a44, .9),
     sago: null, flagCloth: null, canopy: P(0x1d4a35, .45, .3), chairWhite: P(0xf1efe8, .4, .2), stone: P(0xd9d6cf, .8) };
 
   // ---------------------------------------------------------------- the playset (white frame, navy roof, green slide, two swings)
@@ -74,7 +74,7 @@ export function buildYard(ctx) {
   { const cx = 12.2, cz = -17.0; k.add(new THREE.CylinderGeometry(1.7, 1.7, .04, 28), M.mulch, { matrix: mtx(cx, .02, cz, 0, 0, 0, 1, 1, .7) }); NG(cx - 1.8, cz - 1.3, cx + 1.8, cz + 1.3);
     const pad = new THREE.SphereGeometry(1, 10, 7);
     for (let c = 0; c < (low ? 4 : 7); c++) { const px = cx + R(-1.1, 1.1), pz = cz + R(-.6, .6); let y = .12;
-      for (let i = 0; i < 5; i++) { const ry = R(0, 6.3), tilt = R(-.5, .5); k.add(pad, Y.cactus, { matrix: mtx(px + R(-.15, .15), y, pz + R(-.15, .15), ry, 0, tilt, .13, .17, .035), uv: false }); y += R(.14, .24); } } }
+      for (let i = 0; i < 5; i++) { const ry = R(0, 6.3), tilt = R(-.5, .5); k.add(pad, Y.cactus, { matrix: mtx(px + R(-.15, .15), y, pz + R(-.15, .15), ry, 0, tilt, .1, .13, .03), uv: false }); y += R(.14, .24); } } }
 
   // ---------------------------------------------------------------- sago palms along the fences (frond cards with a drawn leaf texture)
   { const c = canvas(64, 256), g = c.getContext('2d'); g.strokeStyle = '#2c4a22'; g.lineWidth = 2;

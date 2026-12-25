@@ -137,7 +137,7 @@ const api = {
   computer: { open: app => pc.open(app), state: () => ({ power: pc.power, sitting: mode === 'pc' }), stand: () => exitPC() },
   site: { address: '1013 Clements St, Lake Charles, LA 70601', lat: 30.228822, lon: -93.206893, faces: 'south', block: { south: 'Clements St', west: 'Bank St', east: 'Louisiana Ave', north: 'S Division St' } },
 };
-window.clementStreet = api;
+window.clementStreet = api; if (Q.has('debug')) Object.assign(window, { __scene: scene, __camera: camera, __THREE: THREE });
 window.addEventListener('message', ev => { const m = ev.data; if (!m || m.target !== 'clement-street') return; let r = null;
   if (m.cmd === 'list') r = api.list(); else if (m.cmd === 'interact') r = api.interact(m.id, 'postMessage'); else if (m.cmd === 'teleport') r = api.teleport(m.x, m.z, m.yawDeg); else if (m.cmd === 'pose') r = api.pose();
   try { ev.source && ev.source.postMessage({ source: 'clement-street', type: 'reply', cmd: m.cmd, reqId: m.reqId, result: r }, '*'); } catch (e) {} });
