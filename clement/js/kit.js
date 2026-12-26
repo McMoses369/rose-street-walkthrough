@@ -109,7 +109,8 @@ export class Kit {
     for (const [mat, geos] of this.batch) {
       // split very large batches so a single buffer never gets huge
       for (let i = 0; i < geos.length; i += 6000) {
-        const m = new THREE.Mesh(mergeGeometries(geos.slice(i, i + 6000)), mat);
+        const part = geos.slice(i, i + 6000), ranges = [0]; for (const g of part) ranges.push(ranges[ranges.length - 1] + (g.index ? g.index.count : g.attributes.position.count) / 3);
+        const m = new THREE.Mesh(mergeGeometries(part), mat); m.userData.ranges = ranges;   // where each source piece starts (triangles), for the live builder
         m.castShadow = !this.noShadow.has(mat); m.receiveShadow = true; m.matrixAutoUpdate = false; m.updateMatrix(); this.scene.add(m); meshes.push(m);
       }
     }

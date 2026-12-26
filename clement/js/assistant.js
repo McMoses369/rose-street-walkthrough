@@ -9,7 +9,8 @@ const FT = .3048;
 // one schema for every engine: a reply plus a list of actions
 const ACTION = {
   type: 'object', properties: {
-    op: { type: 'string', enum: ['add', 'move', 'rotate', 'color', 'scale', 'remove', 'paint', 'reshape', 'undo', 'reset_paint'] },
+    op: { type: 'string', enum: ['add', 'move', 'rotate', 'color', 'scale', 'remove', 'paint', 'reshape', 'undo', 'reset_paint', 'remove_part', 'restore_parts'] },
+    scope: { type: 'string', enum: ['wall', 'room', 'everywhere'], description: 'paint: just the wall/floor/surface I look at (default), every wall of this room, or every surface with that finish in the house' },
     id: { type: 'string', description: 'target item id from the scene list, "look" (what I am looking at), "last" (the thing you added last) or "it" (the thing just added/changed if recent, otherwise what I look at)' },
     type: { type: 'string', description: 'add: a catalog key, or "custom" to build it from parts' },
     label: { type: 'string', description: 'add custom: short name, e.g. "fish tank"' },
@@ -40,6 +41,63 @@ export function createAssistant(env) {
   // ------------------------------------------------------------ paint overrides on the house's own surfaces
   const mats = new Map(); scene.traverse(o => { if (o.isMesh) for (const m of [].concat(o.material)) if (m && m.name && m.color && !mats.has(m.name)) mats.set(m.name, { m, orig: '#' + m.color.getHexString() }); });
   const paint = load(PKEY) || {}; for (const [n, c] of Object.entries(paint)) { const e = mats.get(n); if (e) e.m.color.set(c); }
+
+  // per-surface edits: paint one wall / one room, or take away a built-in piece. The house is merged into a few big meshes, so the chosen triangles
+  // are lifted out into their own mesh (paint) or collapsed (remove); every edit is a record that's replayed on load
+  { let n = 0; scene.traverse(o => { if (o.isMesh && !o.userData.itemId) for (const m of [].concat(o.material)) if (m && !m.name) m.name = 'finish' + (++n); }); }   // unnamed finishes get stable names
+  const SURF = 'clement-surface-v1', surf = load(SURF) || [], backups = new Map(), opLog = [];
+  const baseName = o => o.userData.base || [].concat(o.material)[0]?.name;
+  const lvlOfY = y => (y > 3.5 ? 1 : 0);
+  function triInfo(pos, mw, t, out) { const a = new THREE.Vector3().fromBufferAttribute(pos, t * 3).applyMatrix4(mw), b = new THREE.Vector3().fromBufferAttribute(pos, t * 3 + 1).applyMatrix4(mw), c = new THREE.Vector3().fromBufferAttribute(pos, t * 3 + 2).applyMatrix4(mw);
+    const n = b.clone().sub(a).cross(c.clone().sub(a)); const area = n.length(); if (area < 1e-9) return null; n.divideScalar(area); out.n = n; out.c = a.add(b).add(c).divideScalar(3); return out; }
+  function meshesFor(name) { const r = []; scene.traverse(o => { if (o.isMesh && !o.userData.itemId && o.geometry?.attributes?.position && !o.geometry.index && baseName(o) === name) r.push(o); }); return r; }
+  function backup(o) { if (!backups.has(o)) backups.set(o, o.geometry.attributes.position.array.slice()); }
+  function collapse(o, tris) { backup(o); const pa = o.geometry.attributes.position, a = pa.array; for (const t of tris) for (let v = 1; v < 3; v++) for (let k = 0; k < 3; k++) a[(t * 3 + v) * 3 + k] = a[t * 3 * 3 + k];
+    pa.needsUpdate = true; o.geometry.computeBoundingSphere(); o.geometry.computeBoundingBox(); }
+  function lift(o, tris, color) { const g = o.geometry, ng = new THREE.BufferGeometry();
+    for (const [k, at] of Object.entries(g.attributes)) { const sz = at.itemSize, arr = new at.array.constructor(tris.length * 3 * sz); tris.forEach((t, i) => arr.set(at.array.subarray(t * 3 * sz, t * 3 * sz + 3 * sz), i * 3 * sz)); ng.setAttribute(k, new THREE.BufferAttribute(arr, sz)); }
+    const m = [].concat(o.material)[0].clone(); m.color = new THREE.Color(color); const nm = new THREE.Mesh(ng, m); nm.userData.base = baseName(o); nm.userData.painted = true; nm.castShadow = o.castShadow; nm.receiveShadow = o.receiveShadow;
+    nm.matrixAutoUpdate = false; nm.matrix.copy(o.matrixWorld); scene.add(nm); collapse(o, tris); return nm; }
+  function select(o, r) { const pos = o.geometry.attributes.position, N = pos.count / 3, mw = o.matrixWorld, out = {}, tris = [], rn = new THREE.Vector3(...(r.n || [0, 1, 0]));
+    if (r.kind === 'hide') { // the connected piece around the centroid that was looked at
+      const key = v => `${Math.round(v.x * 500)},${Math.round(v.y * 500)},${Math.round(v.z * 500)}`, V = new THREE.Vector3(), byKey = new Map(); let seed = -1, best = .05;
+      for (let t = 0; t < N; t++) { if (!triInfo(pos, mw, t, out)) continue; const dd = out.c.distanceTo(new THREE.Vector3(...r.c)); if (dd < best) { best = dd; seed = t; } for (let v = 0; v < 3; v++) { const k = key(V.fromBufferAttribute(pos, t * 3 + v).applyMatrix4(mw)); (byKey.get(k) || byKey.set(k, []).get(k)).push(t); } }
+      if (seed < 0) return []; const seen = new Set([seed]), q = [seed]; while (q.length && seen.size < 4000) { const t = q.pop(); for (let v = 0; v < 3; v++) for (const u of byKey.get(key(V.fromBufferAttribute(pos, t * 3 + v).applyMatrix4(mw))) || []) if (!seen.has(u)) { seen.add(u); q.push(u); } }
+      return [...seen]; }
+    for (let t = 0; t < N; t++) { if (!triInfo(pos, mw, t, out)) continue; const inside = out.c.clone().addScaledVector(out.n, .2), lv = lvlOfY(out.c.y);
+      if (r.scope === 'room') { if (Math.abs(out.n.y) < .3 && lv === r.level && roomName(inside.x, inside.z, lv) === r.room) tris.push(t); }
+      else if (out.n.dot(rn) > .98 && Math.abs(out.n.dot(out.c) - r.d) < .03 && lv === r.level && roomName(inside.x, inside.z, lv) === r.room) tris.push(t); }
+    return tris; }
+  // pieces of the house: each merged mesh knows where its source boxes/cylinders start, so a "piece" is the box you look at plus the small boxes touching it
+  const boxCache = new Map();
+  function boxes(o) { if (boxCache.has(o)) return boxCache.get(o); const r = o.userData.ranges, arr = backups.get(o) || o.geometry.attributes.position.array, V = new THREE.Vector3(), out = [];
+    for (let g = 0; g + 1 < r.length; g++) { const b = new THREE.Box3(); for (let v = r[g] * 3; v < r[g + 1] * 3; v++) b.expandByPoint(V.fromArray(arr, v * 3).applyMatrix4(o.matrixWorld)); out.push(b); } boxCache.set(o, out); return out; }
+  const big = b => { const s = b.getSize(new THREE.Vector3()); return s.x > 2.6 || s.z > 2.6 || (s.x > 1.6 && s.z > 1.6) || s.y > 3.2; };
+  const gkey = (o, b) => [baseName(o), ...b.getCenter(new THREE.Vector3()).toArray().map(r3)];
+  function pieceAt(o, fi) { const r = o.userData.ranges; let g = 0; while (g + 1 < r.length && r[g + 1] <= fi) g++; const seed = boxes(o)[g]; if (!seed || seed.isEmpty() || big(seed)) return null;
+    const U = seed.clone(), picked = new Map([[o, new Set([g])]]), house = []; scene.traverse(m => { if (m.isMesh && m.userData.ranges && !m.userData.itemId && m.visible) house.push(m); });
+    for (let pass = 0; pass < 4; pass++) { let grew = false;
+      for (const m of house) { const bs = boxes(m); for (let i = 0; i < bs.length; i++) { const b = bs[i]; if (b.isEmpty() || picked.get(m)?.has(i) || big(b) || !b.intersectsBox(U.clone().expandByScalar(.012))) continue;
+          const T = U.clone().union(b), ts = T.getSize(new THREE.Vector3()); if (ts.x > 1.3 || ts.z > 1.3 || ts.y > 2.6) continue; U.copy(T); (picked.get(m) || picked.set(m, new Set()).get(m)).add(i); grew = true; } }
+      if (!grew) break; }
+    const cut = [], keys = []; for (const [m, set] of picked) { const tris = []; for (const i of set) { for (let t = m.userData.ranges[i]; t < m.userData.ranges[i + 1]; t++) tris.push(t); keys.push(gkey(m, boxes(m)[i])); } cut.push([m, tris]); }
+    return { cut, keys }; }
+  function applyHide2(r) { const house = []; scene.traverse(m => { if (m.isMesh && m.userData.ranges && !m.userData.itemId) house.push(m); });
+    for (const [name, x, y, z] of r.parts) for (const m of house) { if (baseName(m) !== name) continue; const bs = boxes(m), i = bs.findIndex(b => !b.isEmpty() && b.getCenter(new THREE.Vector3()).distanceTo(new THREE.Vector3(x, y, z)) < .01); if (i < 0) continue;
+      const tris = []; for (let t = m.userData.ranges[i]; t < m.userData.ranges[i + 1]; t++) tris.push(t); collapse(m, tris); break; } }
+  function applyRec(r) { if (r.kind === 'hide2') { applyHide2(r); return 1; } let hit = 0; for (const o of meshesFor(r.mat)) { const tris = select(o, r); if (!tris.length) continue; hit += tris.length; if (r.kind === 'hide') collapse(o, tris); else lift(o, tris, r.color); if (r.kind === 'hide') break; } return hit; }
+  function replayAll() { scene.traverse(o => { if (o.userData.painted) o.userData.dead = true; }); for (const o of [...scene.children]) if (o.userData.dead) { scene.remove(o); o.geometry.dispose(); backups.delete(o); }
+    for (const [o, arr] of backups) { o.geometry.attributes.position.array.set(arr); o.geometry.attributes.position.needsUpdate = true; o.geometry.computeBoundingSphere(); } for (const r of surf) applyRec(r); env.changed && env.changed(); }
+  queueMicrotask(() => { for (const r of surf) applyRec(r); env.changed && env.changed(); });
+  // overlap: footprints of solid things on the same floor, and the house walls
+  function foot(it, sz) { const s = sz || editor.ai.size(it) || { w: .5, d: .5 }, sc = it.scale || 1, r = it.rot || 0, c = Math.abs(Math.cos(r)), si = Math.abs(Math.sin(r)); return { hx: sc * (s.w / 2 * c + s.d / 2 * si), hz: sc * (s.w / 2 * si + s.d / 2 * c), solid: s.solid !== false }; }
+  function blocked(x, z, f, lvl, skip) { if (!f.solid) return false;
+    for (const o of editor.items()) { if (o.x === undefined || skip.has(o.id) || ((o.y || 0) > 2.5 ? 1 : 0) !== lvl) continue; const g = foot(o); if (!g.solid || (o.y || 0) - groundAt(o.x, o.z) > .3) continue;
+      if (Math.abs(o.x - x) < f.hx + g.hx - .03 && Math.abs(o.z - z) < f.hz + g.hz - .03) return true; }
+    for (const [dx, dz, h] of [[1, 0, f.hx], [-1, 0, f.hx], [0, 1, f.hz], [0, -1, f.hz]]) if (clampPath(x, z, x + dx * h, z + dz * h, 0).wall) return true; return false; }
+  function freeSpot(x, z, f, lvl, skip, along) { if (!blocked(x, z, f, lvl, skip)) return { x, z, moved: false }; const want = roomName(x, z, lvl);
+    const cands = []; for (let r = .2; r <= 3.01; r += .2) { if (along) for (const sd of [1, -1]) cands.push([x + along[0] * r * sd, z + along[1] * r * sd]); for (let k = 0; k < 16; k++) { const a = k / 16 * Math.PI * 2; cands.push([x + Math.cos(a) * r, z + Math.sin(a) * r]); } }
+    for (const [cx, cz] of cands) if (roomName(cx, cz, lvl) === want && !blocked(cx, cz, f, lvl, skip)) return { x: cx, z: cz, moved: true }; return { x, z, moved: false, tight: true }; }
 
   // ------------------------------------------------------------ UI
   const css = document.createElement('style'); css.textContent = `
@@ -109,7 +167,7 @@ export function createAssistant(env) {
     for (const x of ray.intersectObjects(scene.children, true)) { if (!x.object.isMesh || !x.object.visible || x.object.userData.itemId || x.object.material?.transparent && x.object.material.opacity < .3) continue; hit = x; break; }
     if (!hit) return { item, point: null };
     const n = hit.face ? hit.face.normal.clone().transformDirection(hit.object.matrixWorld) : new THREE.Vector3(0, 1, 0);
-    return { item, point: hit.point.clone(), normal: n, wall: Math.abs(n.y) < .5, mat: [].concat(hit.object.material)[hit.face?.materialIndex || 0] || [].concat(hit.object.material)[0], dist: hit.distance }; }
+    return { item, obj: hit.object, fi: hit.faceIndex, point: hit.point.clone(), normal: n, wall: Math.abs(n.y) < .5, mat: [].concat(hit.object.material)[hit.face?.materialIndex || 0] || [].concat(hit.object.material)[0], dist: hit.distance }; }
   function roomName(x, z, level) {
     if (level === 1) { if (x < -1 && z > -10.45) return 'upstairs right bedroom'; if (x < -2 && z < -11.65) return 'upstairs left room (teal office)'; if (x > -1 && z > -11.9) return 'master bedroom'; if (x > -1) return 'upstairs bathroom'; return 'upstairs hall'; }
     if (x > -6.6 && x < 2.2 && z < -6.2 && z > -19) { if (z > -11.6) return x < -2.35 ? 'dining room' : 'living room'; if (z > -15.9) return 'den (back room)'; return 'kitchen'; }
@@ -130,8 +188,10 @@ Rules:
 - Positions are relative to the person: forward = metres ahead of where they face, right = metres to their right. "here"/"in front of me" ≈ forward 1.5. "there"/"over there"/"that spot" = at_look true.
 - Use a catalog type when one fits. If nothing fits, use type "custom" and build it from 3–40 simple parts with realistic sizes and colours (metres; y is the bottom of each part above the floor; front faces +z). Make custom things look like the real object, with detail.
 - "it"/"that"/"this" means looking_at if it is an item, otherwise the last thing you added ("last").
-- To change the house itself (walls, floor, trim, siding, roof) use op "paint" with the colour: it recolours the surface they are looking at, and every surface that shares its paint_group.
-- Only items in nearby_items or last_added can be moved, recoloured, resized or removed. Built-in house parts can only be painted.
+- To recolour the house itself (walls, floor, ceiling, trim, siding, roof, cabinets) use op "paint" with the colour and a scope: "wall" = only the surface I look at (default), "room" = all walls of this room, "everywhere" = that finish across the whole house.
+- To take away a built-in part of the house I am looking at (a cabinet, a shelf, a railing, a piece of wall) use op "remove_part". "restore_parts" puts all of them back.
+- Items in nearby_items or last_added can be moved, recoloured, resized or removed.
+- New things are automatically nudged so they don't overlap furniture or go into walls.
 - Several things at once = several actions. Use count for a row of the same thing.
 - If the request is unclear, do your best guess and say what you did.
 Catalog:
@@ -167,8 +227,9 @@ ${catalogText}`;
   function basic(text) { const t = text.toLowerCase(), A = [], tgt = /\b(this|that)\b/.test(t) && !/\bthat (you|i) just\b/.test(t) ? 'look' : 'it';
     const col = COLORS.find(c => new RegExp('\\b' + c + '\\b').test(t)) || (t.match(/#[0-9a-f]{6}/) || [])[0];
     if (/\bundo\b|take that back|go back/.test(t)) return { reply: 'Undone.', actions: [{ op: 'undo' }] };
-    if (/\b(paint|color|colour)\b.*\b(wall|walls|floor|ceiling|siding|house|trim|roof)\b/.test(t) && col) return { reply: `Painting it ${col}.`, actions: [{ op: 'paint', color: col }] };
-    if (/\b(remove|delete|get rid of|take away|take out)\b/.test(t)) { return { reply: 'Gone.', actions: [{ op: 'remove', id: /\b(last|you just)\b/.test(t) ? 'last' : tgt }] }; }
+    if (/\b(paint|color|colour)\b.*\b(wall|walls|floor|ceiling|siding|house|trim|roof|room|cabinets?)\b/.test(t) && col) return { reply: `Painting it ${col}.`, actions: [{ op: 'paint', color: col, scope: /\b(everywhere|whole house|all the)\b/.test(t) ? 'everywhere' : /\b(room|walls)\b/.test(t) ? 'room' : 'wall' }] };
+    if (/\b(put|bring)\b.*\bback\b|\brestore\b/.test(t)) return { reply: 'Putting the house parts back.', actions: [{ op: 'restore_parts' }] };
+    if (/\b(remove|delete|get rid of)\b|\b(take|tear|knock|rip)\b.*\b(away|out|down)\b/.test(t)) { if (tgt === 'look' && !look().item) return { reply: 'Taking that out.', actions: [{ op: 'remove_part' }] }; return { reply: 'Gone.', actions: [{ op: 'remove', id: /\b(last|you just)\b/.test(t) ? 'last' : tgt }] }; }
     if (/\b(turn|rotate|spin|flip)\b/.test(t)) { const d = /around|flip/.test(t) ? 180 : (+((t.match(/(\d+)\s*deg/) || [])[1]) || 90) * (/\bright\b|clockwise/.test(t) && !/counter/.test(t) ? -1 : 1); return { reply: 'Turned it.', actions: [{ op: 'rotate', id: tgt, deg: d }] }; }
     if (/\b(bigger|larger|smaller|tinier|shrink|grow)\b/.test(t)) return { reply: 'Resized.', actions: [{ op: 'scale', id: tgt, factor: /bigger|larger|grow/.test(t) ? 1.25 : .8 }] };
     if (/\b(move|push|slide|shift|bring)\b/.test(t)) { const d = dist(t, .5); const a = { op: 'move', id: tgt };
@@ -211,15 +272,31 @@ ${catalogText}`;
         const base = { type }; if (type === 'custom') { base.parts = a.parts; base.label = a.label || a.type || 'Custom thing'; }
         const sz = editor.ai.size(base) || { w: 1, d: 1 }, n = Math.max(1, Math.min(12, a.count || 1)), pos = place(a, p, sz), rot = facing(a, p, pos.x, pos.z, pos.wallRot);
         const gap = a.spacing || (sz.w + .08), ax = Math.cos(rot), az = -Math.sin(rot);
-        for (let k = 0; k < n; k++) { const o = (k - (n - 1) / 2) * gap, x = r3(pos.x + ax * o), z = r3(pos.z + az * o);
-          const it = { ...base, x, z, rot: r3(rot), y: r3(groundAt(x, z) + (a.up || 0)) }; if (a.color) it.color = a.color; if (a.factor) it.scale = a.factor;
-          editor.ai.add(it); added.push(it.id); }
+        let nudged = 0, tight = 0;
+        for (let k = 0; k < n; k++) { const o = (k - (n - 1) / 2) * gap; let x = pos.x + ax * o, z = pos.z + az * o;
+          const it = { ...base, rot: r3(rot) }; if (a.color) it.color = a.color; if (a.factor) it.scale = a.factor;
+          if (!a.up) { const fr = freeSpot(x, z, foot(it, sz), p.level, new Set(), pos.wallRot !== undefined ? [ax, az] : null); if (fr.moved) nudged++; if (fr.tight) tight++; x = fr.x; z = fr.z; }
+          Object.assign(it, { x: r3(x), z: r3(z), y: r3(groundAt(x, z) + (a.up || 0)) }); editor.ai.add(it); added.push(it.id); opLog.push('item'); }
+        if (nudged) done.push(`shifted ${nudged > 1 ? nudged + ' of them' : 'it'} so nothing overlaps`); if (tight) done.push('tight squeeze: it may touch something');
         done.push(`added ${n > 1 ? n + '× ' : ''}${editor.ai.label(base)}`); }
-      else if (a.op === 'undo') { done.push(editor.ai.undo() ? 'undid the last change' : 'nothing to undo'); }
-      else if (a.op === 'reset_paint') { for (const [n] of Object.entries(paint)) { const e = mats.get(n); if (e) e.m.color.set(e.orig); delete paint[n]; } store(PKEY, paint); done.push('paint reset'); }
-      else if (a.op === 'paint') { const L = look(); if (L.item) { editor.ai.update(L.item.id, { color: a.color }); done.push(`coloured ${editor.ai.label(L.item)}`); continue; }
-        const m = L.mat; if (!m || !m.name || !mats.has(m.name)) { done.push("couldn't find a surface to paint there"); continue; } m.color.set(a.color); paint[m.name] = '#' + m.color.getHexString(); store(PKEY, paint); env.changed && env.changed(); done.push(`painted ${m.name} ${a.color}`); }
+      else if (a.op === 'undo') { const last = opLog.pop(); if (last === 'surface' && surf.length) { surf.pop(); store(SURF, surf); replayAll(); done.push('undid the last house change'); } else if (editor.ai.undo()) done.push('undid the last change'); else if (surf.length) { surf.pop(); store(SURF, surf); replayAll(); done.push('undid the last house change'); } else done.push('nothing to undo'); }
+      else if (a.op === 'restore_parts') { const n0 = surf.length; for (let i = surf.length - 1; i >= 0; i--) if (surf[i].kind === 'hide' || surf[i].kind === 'hide2') surf.splice(i, 1); store(SURF, surf); replayAll(); done.push(n0 - surf.length ? 'put the house parts back' : 'nothing was taken away'); }
+      else if (a.op === 'remove_part' && (() => { const L = look(); return !L.item && L.obj && L.obj.userData.ranges; })()) { const L = look(), res = pieceAt(L.obj, L.fi);
+        if (!res) { done.push("that's part of the house shell (a wall, floor or roof): use Build mode to change walls and rooms"); continue; }
+        for (const [o, tris] of res.cut) collapse(o, tris); const r = { kind: 'hide2', parts: res.keys }; surf.push(r); store(SURF, surf); opLog.push('surface'); env.changed && env.changed(); done.push(`took out that piece (${res.keys.length} part${res.keys.length > 1 ? 's' : ''})`); }
+      else if (a.op === 'remove_part') { const L = look(); if (L.item) { editor.ai.remove(L.item.id); done.push(`removed ${editor.ai.label(L.item)}`); opLog.push('item'); continue; }
+        if (!L.obj || !L.obj.geometry || L.obj.geometry.index) { done.push("couldn't find a part there"); continue; } const out = {}; if (!triInfo(L.obj.geometry.attributes.position, L.obj.matrixWorld, L.fi, out)) { done.push("couldn't find a part there"); continue; }
+        const r = { kind: 'hide', mat: baseName(L.obj), c: out.c.toArray().map(r3) }; const tris = select(L.obj, r); const bb = new THREE.Box3(); const V = new THREE.Vector3(); for (const t of tris.slice(0, 600)) for (let v = 0; v < 3; v++) bb.expandByPoint(V.fromBufferAttribute(L.obj.geometry.attributes.position, t * 3 + v).applyMatrix4(L.obj.matrixWorld));
+        const sz3 = bb.getSize(new THREE.Vector3()); if (sz3.x > 9 || sz3.z > 9 || (L.normal.y > .9 && sz3.x * sz3.z > 6)) { done.push("that's the floor or the whole house shell: use Build mode for walls and rooms"); continue; }
+        collapse(L.obj, tris); surf.push(r); store(SURF, surf); opLog.push('surface'); env.changed && env.changed(); done.push(`took away that ${L.obj.userData.base || r.mat} piece`); }
+      else if (a.op === 'reset_paint') { for (const [n] of Object.entries(paint)) { const e = mats.get(n); if (e) e.m.color.set(e.orig); delete paint[n]; } store(PKEY, paint); for (let i = surf.length - 1; i >= 0; i--) if (surf[i].kind === 'paint') surf.splice(i, 1); store(SURF, surf); replayAll(); done.push('paint reset'); }
+      else if (a.op === 'paint') { const L = look(); if (L.item) { editor.ai.update(L.item.id, { color: a.color }); opLog.push('item'); done.push(`coloured ${editor.ai.label(L.item)}`); continue; }
+        if (!L.obj) { done.push("couldn't find a surface to paint there"); continue; } const name = baseName(L.obj), scope = a.scope || 'wall', col = '#' + new THREE.Color(a.color).getHexString();
+        if (scope === 'everywhere') { const e = mats.get(name); if (!e) { done.push("couldn't paint that finish"); continue; } e.m.color.set(col); paint[name] = col; store(PKEY, paint); env.changed && env.changed(); done.push(`painted every ${name} surface ${a.color}`); continue; }
+        const lv = lvlOfY(L.point.y), r = { kind: 'paint', mat: name, scope, n: L.normal.toArray().map(r3), d: r3(L.normal.dot(L.point)), level: lv, room: roomName(L.point.x + L.normal.x * .2, L.point.z + L.normal.z * .2, lv), color: col };
+        const hit = applyRec(r); if (!hit) { done.push("couldn't paint that surface"); continue; } surf.push(r); store(SURF, surf); opLog.push('surface'); env.changed && env.changed(); done.push(`painted ${scope === 'room' ? 'the walls of the ' + r.room : 'that ' + (L.wall ? 'wall' : 'surface')} ${a.color}`); }
       else { const it = resolve(a.id); if (!it) { done.push(`couldn't tell what "${a.id || 'it'}" is: look at it and try again`); continue; } const nm = editor.ai.label(it);
+        opLog.push('item');
         if (a.op === 'remove') { editor.ai.remove(it.id); done.push(`removed ${nm}`); }
         else if (a.op === 'color') { editor.ai.update(it.id, { color: a.color }); done.push(`${nm} → ${a.color}`); }
         else if (a.op === 'scale') { editor.ai.update(it.id, { scale: r3(Math.max(.1, Math.min(8, (it.scale || 1) * (a.factor || 1)))) }); done.push(`resized ${nm}`); }
@@ -228,6 +305,7 @@ ${catalogText}`;
         else if (a.op === 'move') { let x = it.x, z = it.z; const sz = editor.ai.size(it);
           if (a.at_look || a.near || (Number.isFinite(a.x) && Number.isFinite(a.z))) { const q = place(a, p, sz); x = q.x; z = q.z; if (q.wallRot !== undefined && a.face !== 'me') editor.ai.update(it.id, { rot: r3(q.wallRot) }); }
           else { const tx = x + p.fx * (a.forward || 0) + p.rx * (a.right || 0), tz = z + p.fz * (a.forward || 0) + p.rz * (a.right || 0), dl = Math.hypot(tx - x, tz - z) || 1, ux = (tx - x) / dl, uz = (tz - z) / dl, r = it.rot || 0, sc = it.scale || 1, half = sc * ((sz?.w || .5) / 2 * Math.abs(ux * Math.cos(r) - uz * Math.sin(r)) + (sz?.d || .5) / 2 * Math.abs(ux * Math.sin(r) + uz * Math.cos(r))), q = clampPath(x, z, tx, tz, half); if (q.wall) stopped.push(nm); x = q.x; z = q.z; }
+          { const f = foot(it, sz), lv = ((it.y || 0) > 2.5 ? 1 : 0), sk = new Set([it.id]); if (blocked(x, z, f, lv, sk)) { const fr = freeSpot(x, z, f, lv, sk); if (fr.moved) { x = fr.x; z = fr.z; done.push('nudged so it doesn\'t overlap'); } } }
           editor.ai.update(it.id, { x: r3(x), z: r3(z), y: r3(groundAt(x, z) + (a.up ? Math.max(0, (it.y - groundAt(it.x, it.z)) + a.up) : Math.max(0, it.y - groundAt(it.x, it.z)))) }); done.push(`moved ${nm}`); } }
     } catch (e) { done.push(`${a.op} failed: ${e.message}`); } }
     if (stopped.length) done.push(`stopped ${stopped.join(', ')} at the wall`);
