@@ -467,14 +467,7 @@ function buildUpstairs(ctx) {
     const L = new THREE.PointLight(0xffe6c4, ctx.low ? 7 : 10, 9, 1.6); L.position.set(x, CU - .35, z); ctx.scene.add(L); (ctx.indoorLights ||= []).push(L); }
   // furniture (fixed, built from the catalogue)
   const put = (type, x, z, rot, w, d) => { const g = buildItem(type, M); if (!g) return; g.position.set(x, F2, z); g.rotation.y = rot; ctx.scene.add(g); if (w) { const c = Math.abs(Math.cos(rot)), s = Math.abs(Math.sin(rot)), hw = (w * c + d * s) / 2, hd = (w * s + d * c) / 2; k.rectC(x - hw, z - hd, x + hw, z + hd); } };
-  // right room (front, west): light wood bed between the two west windows, tall dresser, white wardrobe, wicker chair
-  put('bed_light', X0 + 1.1, -7.9, Math.PI / 2, 1.6, 2.15); put('dresser_tall', -1.5, ZF - .3, Math.PI, .85, .48); put('wardrobe', -4.0, RZ + .35, 0, 1.0, .58); put('wicker_chair', X0 + .45, -9.85, Math.PI / 2 - .4, .6, .6);
-  // left room (back, west): desk with the camera monitor by the window with the AC, plaid futon, shelves, the little electric stove
-  put('desk_cams', X0 + .38, -13.0, Math.PI / 2, 1.2, .62); put('office_chair', X0 + 1.05, -12.9, -Math.PI / 2 + .2); put('futon', -3.9, LZ - .48, Math.PI, 1.9, .9); put('stove_heater', HX - .35, -13.2, -Math.PI / 2, .5, .4); put('cd_rack', HX - .25, LZ - .3, Math.PI, .35, .3);
-  // master (east): a bed and a chest
-  put('bed', .55, -8.2, Math.PI / 2 * 0, 1.5, 2.1); put('chest_drawers', X1 - .27, -10.6, -Math.PI / 2, 1.0, .5); put('side_table', -.5, -7.0, 0, .5, .5);
-  // bath (back of the master side): tub under the slope, shower curtain, white vanity, toilet
-  put('tub', .55, ZB + .42, -Math.PI / 2, .75, 1.6); put('vanity', X1 - .3, -12.3, -Math.PI / 2, .7, .5); put('toilet', MX + .35, -12.2, Math.PI / 2, .45, .7);
+  // the upstairs furniture lives in the editor layout (editor.js UPSTAIRS) so it can be moved, recoloured or removed
   { const y = CU - .8; k.poly([[MX, y, ZB], [X1, y, ZB], [X1, CU, ZB + 1.0], [MX, CU, ZB + 1.0]], M.ceilingIn); k.poly([[MX, CU, ZB + 1.0], [X1, CU, ZB + 1.0], [X1, y, ZB], [MX, y, ZB]], gold); }
 }
 

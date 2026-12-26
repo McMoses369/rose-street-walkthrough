@@ -2,7 +2,7 @@
 // extend the house with new rooms or decks. Everything is saved on this device and can be exported as a file.
 import { THREE, mergeGeometries } from './kit.js';
 import { CATALOG, CATS, buildItem } from './furniture.js';
-import { IN, H } from './house.js';
+import { IN, H, UP } from './house.js';
 
 const KEY = 'clement-layout-v5', GRID = .25, snap = v => Math.round(v / GRID) * GRID, uid = () => Math.random().toString(36).slice(2, 9);
 const P = IN.part + .06, PF = H.floor;   // front face of the partition, house floor height
@@ -24,6 +24,15 @@ export const DEFAULTS = () => [
   { type: 'porch_bench', x: .2, z: -5.72, rot: 0 }, { type: 'rocker', x: 3.55, z: -8.3, rot: -Math.PI / 2 + .3 },
 ].map(i => ({ id: uid(), ...i }));
 
+// upstairs rooms, from the 2026 photos; y is the upstairs floor
+const P2 = Math.PI / 2;
+export const UPSTAIRS = () => [
+  ['bed_light', -5.34, -7.9, P2], ['dresser_tall', -1.5, -6.66, Math.PI], ['wardrobe', -4.0, -10.1, 0], ['wicker_chair', -5.99, -9.85, P2 - .4],      // right room
+  ['desk_cams', -6.06, -13.0, P2], ['office_chair', -5.39, -12.9, -P2 + .2], ['futon', -3.9, -12.13, Math.PI], ['stove_heater', -2.35, -13.2, -P2], ['cd_rack', -2.25, -11.95, Math.PI],  // left room
+  ['bed', .55, -8.2, 0], ['chest_drawers', 1.77, -10.6, -P2], ['side_table', -.5, -7.0, 0],                                                       // master
+  ['tub', .55, -13.18, -P2], ['vanity', 1.74, -12.3, -P2], ['toilet', -.65, -12.2, P2],                                                           // bath
+].map(([type, x, z, rot]) => ({ type, x, z, rot, y: UP.F2 }));
+const levelOf = it => ((it.y || 0) > 2.5 ? 1 : 0);
 export function createEditor(env) {
   const { scene, M, camera, dom, colliders, baseGround, toast, isMobile, onChange, thing, unthing, pcScreenMat, onUsePC } = env;
   let items = [];
@@ -111,7 +120,7 @@ export function createEditor(env) {
       const sc = it.scale || 1; group.scale.setScalar(sc); if (it.color) tint(group, it.color);
       group.position.set(it.x, it.y, it.z); group.rotation.y = it.rot || 0; if (c.solid) cols.push(rectPoly(it.x, it.z, c.w * sc * .92, c.d * sc * .92, it.rot || 0)); }
     group.userData.itemId = it.id; group.traverse(o => { o.userData.itemId = it.id; }); scene.add(group);
-    const cs = cols.map(poly => { const c = { poly, active: true, item: it.id }; colliders.push(c); return c; });
+    const lv = it.type === 'wall' || it.type === 'room' || it.type === 'deck' ? undefined : levelOf(it); const cs = cols.map(poly => { const c = { poly, active: true, item: it.id, level: lv }; colliders.push(c); return c; });
     let thingId = null; if (it.type === 'desk_pc') { thingId = 'computer_' + it.id; thing(thingId, 'Computer', group, { verb: () => 'Sit at', toggle: () => onUsePC(it, group), state: () => 'ready' }); }
     live.set(it.id, { group, cols: cs, thingId }); }
   function despawn(id) { const L = live.get(id); if (!L) return; scene.remove(L.group); L.group.traverse(o => { if (o.isMesh) o.geometry.dispose(); });
@@ -119,7 +128,7 @@ export function createEditor(env) {
   function changed(save = true) { if (save) { try { localStorage.setItem(KEY, JSON.stringify(items)); } catch (e) {} } onChange && onChange(); }
   function pushUndo() { undo.push(JSON.stringify(items)); if (undo.length > 40) undo.shift(); }
   function setAll(list, save = true) { for (const id of [...live.keys()]) despawn(id); items = list.map(i => ({ ...i, id: i.id || uid() })); for (const it of items) spawn(it); changed(save); }
-  function load() { let saved = null; try { saved = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) {} setAll(Array.isArray(saved) ? saved : DEFAULTS(), false); }
+  function load() { let saved = null; try { saved = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) {} let list = Array.isArray(saved) ? saved : [...DEFAULTS(), ...UPSTAIRS()]; try { if (Array.isArray(saved) && !localStorage.getItem(KEY + '-up')) list = [...saved, ...UPSTAIRS()]; localStorage.setItem(KEY + '-up', '1'); } catch (e) {} setAll(list, !!saved); }
 
   // ---------------------------------------------------------- build-mode UI
   let on = false, tool = 'select', addType = null, sel = null, drag = null, draw = null, ghost = null, cat = 'Living', fin = 'plaster', wallH = 2.7;
@@ -152,7 +161,7 @@ export function createEditor(env) {
     else if (a === 'dup' && sel) { pushUndo(); const c = { ...sel, id: uid() }; if (c.x !== undefined) { c.x += .5; c.z += .5; } if (c.xa !== undefined) { c.xa += .5; c.xb += .5; c.za += .5; c.zb += .5; } if (c.x0 !== undefined) { c.x0 += .5; c.x1 += .5; c.z0 += .5; c.z1 += .5; } items.push(c); spawn(c); select(c); changed(); }
     else if (a === 'del' && sel) { pushUndo(); despawn(sel.id); items = items.filter(i => i !== sel); select(null); changed(); }
     else if (a === 'undo') { if (!undo.length) { toast('Nothing to undo.', 1200); return; } setAll(JSON.parse(undo.pop())); select(null); }
-    else if (a === 'reset') { if (confirm('Put everything back to the starting layout? Your changes will be lost.')) { pushUndo(); setAll(DEFAULTS()); select(null); } }
+    else if (a === 'reset') { if (confirm('Put everything back to the starting layout? Your changes will be lost.')) { pushUndo(); setAll([...DEFAULTS(), ...UPSTAIRS()]); select(null); } }
     else if (a === 'export') { const blob = new Blob([JSON.stringify({ kind: 'clement-layout', version: 1, items }, null, 1)], { type: 'application/json' }); const a2 = document.createElement('a'); a2.href = URL.createObjectURL(blob); a2.download = 'clements-layout.json'; a2.click(); setTimeout(() => URL.revokeObjectURL(a2.href), 2000); }
     else if (a === 'import') { const f = document.createElement('input'); f.type = 'file'; f.accept = '.json,application/json'; f.onchange = () => { const r = new FileReader(); r.onload = () => { try { const d = JSON.parse(r.result); const list = Array.isArray(d) ? d : d.items; if (!Array.isArray(list)) throw 0; pushUndo(); setAll(list); toast('Layout loaded.'); } catch (e) { toast('That file isn\'t a layout from this page.'); } }; r.readAsText(f.files[0]); }; f.click(); }
     else if (a === 'done') env.exit(); }
@@ -170,13 +179,14 @@ export function createEditor(env) {
   const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), plane = new THREE.Plane(), hit = new THREE.Vector3();
   function groundPoint(cx, cy, y) { const r = dom.getBoundingClientRect(); ndc.set((cx - r.left) / r.width * 2 - 1, -((cy - r.top) / r.height) * 2 + 1); ray.setFromCamera(ndc, camera); plane.set(new THREE.Vector3(0, 1, 0), -y); return ray.ray.intersectPlane(plane, hit) ? hit.clone() : null; }
   function itemAt(cx, cy) { const r = dom.getBoundingClientRect(); ndc.set((cx - r.left) / r.width * 2 - 1, -((cy - r.top) / r.height) * 2 + 1); ray.setFromCamera(ndc, camera); const objs = [...live.values()].map(l => l.group);
-    for (const x of ray.intersectObjects(objs, true)) { if (x.distance > 30) break; const id = x.object.userData.itemId; if (id) return items.find(i => i.id === id); } return null; }
+    for (const x of ray.intersectObjects(objs, true)) { if (x.distance > 30) break; const id = x.object.userData.itemId; const it = id && items.find(i => i.id === id); if (it && sameLevel(it)) return it; } return null; }
+  const sameLevel = it => !env.level || it.x === undefined || levelOf(it) === env.level();
   const standY = () => env.standY();
   let downAt = null;
   function pdown(e) { if (!on || e.button === 2) return false; const cx = e.clientX, cy = e.clientY; downAt = { x: cx, y: cy };
     if (tool === 'select') { const it = itemAt(cx, cy); select(it); if (it) { const y = it.y ?? standY(), p = groundPoint(cx, cy, y); drag = { it, start: p, orig: JSON.parse(JSON.stringify(it)), y, moved: false }; return true; } return false; }
     const y = standY(), p = groundPoint(cx, cy, y); if (!p) return false;
-    if (tool === 'add') { pushUndo(); const it = { id: uid(), type: addType, x: snap(p.x), z: snap(p.z), rot: ghost ? ghost.rotation.y : 0 }; it.y = groundAt(it.x, it.z); items.push(it); spawn(it); changed(); toast(`${label(it)} placed. Pick another or switch to Move.`, 1600); return true; }
+    if (tool === 'add') { pushUndo(); const it = { id: uid(), type: addType, x: snap(p.x), z: snap(p.z), rot: ghost ? ghost.rotation.y : 0 }; it.y = standY() > 2.5 ? standY() : groundAt(it.x, it.z); items.push(it); spawn(it); changed(); toast(`${label(it)} placed. Pick another or switch to Move.`, 1600); return true; }
     if (!draw) { draw = { x: snap(p.x), z: snap(p.z), y }; hint(); return true; }
     const x2 = snap(p.x), z2 = snap(p.z); pushUndo(); let it;
     if (tool === 'wall' || tool === 'walldoor') { if (Math.hypot(x2 - draw.x, z2 - draw.z) < .3) { draw = null; hint(); return true; } it = { id: uid(), type: 'wall', xa: draw.x, za: draw.z, xb: x2, zb: z2, y: draw.y, h: wallH, fin, door: tool === 'walldoor' }; }
@@ -187,9 +197,9 @@ export function createEditor(env) {
     items.push(it); spawn(it); draw = null; clearGhost(); changed(); hint(); return true; }
   function pmove(e) { if (!on) return; const cx = e.clientX, cy = e.clientY;
     if (drag) { const p = groundPoint(cx, cy, drag.y); if (!p || !drag.start) return; const dx = snap(p.x - drag.start.x), dz = snap(p.z - drag.start.z); if (!drag.moved && Math.hypot(cx - downAt.x, cy - downAt.y) < 4) return; if (!drag.moved) { pushUndo(); drag.moved = true; }
-      const it = drag.it, o = drag.orig; if (o.x !== undefined) { it.x = o.x + dx; it.z = o.z + dz; it.y = (it.type in CATALOG || it.type === 'custom') ? groundAt(it.x, it.z) : it.y; } if (o.xa !== undefined) { it.xa = o.xa + dx; it.xb = o.xb + dx; it.za = o.za + dz; it.zb = o.zb + dz; } if (o.x0 !== undefined) { it.x0 = o.x0 + dx; it.x1 = o.x1 + dx; it.z0 = o.z0 + dz; it.z1 = o.z1 + dz; }
+      const it = drag.it, o = drag.orig; if (o.x !== undefined) { it.x = o.x + dx; it.z = o.z + dz; it.y = (it.type in CATALOG || it.type === 'custom') ? (it.y > 2.5 ? it.y : groundAt(it.x, it.z)) : it.y; } if (o.xa !== undefined) { it.xa = o.xa + dx; it.xb = o.xb + dx; it.za = o.za + dz; it.zb = o.zb + dz; } if (o.x0 !== undefined) { it.x0 = o.x0 + dx; it.x1 = o.x1 + dx; it.z0 = o.z0 + dz; it.z1 = o.z1 + dz; }
       if ((CATALOG[it.type] || it.type === 'custom') && live.get(it.id)) { const L = live.get(it.id); L.group.position.set(it.x, it.y, it.z); } else spawn(it); helper.setFromObject(live.get(it.id).group); return; }
-    if (tool === 'add' && ghost) { const p = groundPoint(cx, cy, standY()); if (p) { ghost.visible = true; ghost.position.set(snap(p.x), groundAt(snap(p.x), snap(p.z)), snap(p.z)); } }
+    if (tool === 'add' && ghost) { const p = groundPoint(cx, cy, standY()); if (p) { ghost.visible = true; ghost.position.set(snap(p.x), standY() > 2.5 ? standY() : groundAt(snap(p.x), snap(p.z)), snap(p.z)); } }
     else if (draw) { const p = groundPoint(cx, cy, draw.y); if (!p) return; const x2 = snap(p.x), z2 = snap(p.z);
       if (tool === 'wall' || tool === 'walldoor') { if (Math.hypot(x2 - draw.x, z2 - draw.z) > .3) drawGhost({ type: 'wall', xa: draw.x, za: draw.z, xb: x2, zb: z2, y: draw.y, h: wallH, fin, door: tool === 'walldoor' }); hint(`Length ${Math.hypot(x2 - draw.x, z2 - draw.z).toFixed(2)} m. Click to finish, Esc to cancel.`); }
       else if (Math.abs(x2 - draw.x) > .5 && Math.abs(z2 - draw.z) > .5) { drawGhost({ type: tool, x0: draw.x, z0: draw.z, x1: x2, z1: z2, y: Math.max(.12, draw.y), h: 2.7, door: 's' }); hint(`${Math.abs(x2 - draw.x).toFixed(2)} × ${Math.abs(z2 - draw.z).toFixed(2)} m. Click to finish, Esc to cancel.`); } } }
@@ -212,6 +222,6 @@ export function createEditor(env) {
       update(id, patch) { const it = items.find(i => i.id === id); if (!it) return null; pushUndo(); Object.assign(it, patch); if ('parts' in patch) it._size = undefined; spawn(it); changed(); return it; },
       remove(id) { const it = items.find(i => i.id === id); if (!it) return false; pushUndo(); despawn(id); items = items.filter(i => i !== it); if (sel === it) select(null); changed(); return true; },
       undo() { if (!undo.length) return false; setAll(JSON.parse(undo.pop())); select(null); return true; }, label, size: sizeOf,
-      hit(raycaster) { const objs = [...live.values()].map(l => l.group); for (const x of raycaster.intersectObjects(objs, true)) { if (x.distance > 25) break; const id = x.object.userData.itemId; if (id) return items.find(i => i.id === id); } return null; },
-      group: id => (live.get(id) || {}).group }, reset: () => { pushUndo(); setAll(DEFAULTS()); }, inRoom: (x, z) => floorAt(x, z) !== null && items.some(i => i.type === 'room' && x > Math.min(i.x0, i.x1) && x < Math.max(i.x0, i.x1) && z > Math.min(i.z0, i.z1) && z < Math.max(i.z0, i.z1)) };
+      hit(raycaster) { const objs = [...live.values()].map(l => l.group); for (const x of raycaster.intersectObjects(objs, true)) { if (x.distance > 25) break; const id = x.object.userData.itemId; const it = id && items.find(i => i.id === id); if (it && sameLevel(it)) return it; } return null; }, sameLevel,
+      group: id => (live.get(id) || {}).group }, reset: () => { pushUndo(); setAll([...DEFAULTS(), ...UPSTAIRS()]); }, inRoom: (x, z) => floorAt(x, z) !== null && items.some(i => i.type === 'room' && x > Math.min(i.x0, i.x1) && x < Math.max(i.x0, i.x1) && z > Math.min(i.z0, i.z1) && z < Math.max(i.z0, i.z1)) };
 }
