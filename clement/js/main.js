@@ -9,6 +9,7 @@ import { makeMaterials } from './materials.js';
 import { buildHouse, houseGround, inHouse, H, WING, PORCH, UP, stairY, upstairsAt } from './house.js';
 import { createPC, PCW, PCH } from './pc.js';
 import { createEditor } from './editor.js';
+import { createAssistant } from './assistant.js';
 import { buildSite, siteGround, SITE } from './site.js';
 import { buildYard, yardGround } from './yard.js';
 import { buildPlants, TREES } from './plants.js';
@@ -150,6 +151,14 @@ const pcKeys = document.getElementById('pcKeys'), bExit = document.getElementByI
 editor = createEditor({ scene, M, camera, dom: renderer.domElement, colliders, baseGround, toast, isMobile, thing, unthing, pcScreenMat: pc.screenMat,
   standY: () => groundAt(rig.position.x, rig.position.z), onChange: () => { renderer.shadowMap.needsUpdate = true; if (editor) emit('layout', { count: editor.items().length }); },
   onUsePC: (it, group) => enterPC(group), exit: () => exitBuild() });
+// the live builder: talk or type while you walk
+for (const [k, v] of Object.entries(M)) if (v && v.isMaterial && !v.name) v.name = k;
+let assistant = null;
+try { assistant = createAssistant({ scene, camera, editor, M, toast, isMobile, groundAt: (x, z) => groundAt(x, z), level: () => level, changed: () => { renderer.shadowMap.needsUpdate = true; },
+  refocus: () => { if (!isMobile && mode === 'walk' && started) renderer.domElement.requestPointerLock?.(); },
+  snap: () => { try { if (composer && (!gtao || gtao.enabled)) composer.render(0); else renderer.render(scene, camera); const src = renderer.domElement, c = document.createElement('canvas'), k = Math.min(1, 768 / src.width);
+    c.width = src.width * k; c.height = src.height * k; c.getContext('2d').drawImage(src, 0, 0, c.width, c.height); return c.toDataURL('image/jpeg', .75); } catch (e) { return null; } } });
+  api.builder = { say: t => assistant.run(t) }; } catch (e) { console.warn('[clement-street] builder off:', e); }
 const ease = t => t < .5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
 function pcFov() { const d = pcCtx.d, aspect = camera.aspect; const vH = 2 * Math.atan(.17 / d), vW = 2 * Math.atan(Math.tan(Math.atan(.21 / d)) / aspect); return THREE.MathUtils.radToDeg(Math.max(vH, vW)); }
 function enterPC(group) { if (mode !== 'walk') return; const scr = group.userData.screen; scr.updateWorldMatrix(true, false);
@@ -201,12 +210,13 @@ document.getElementById('infoClose').addEventListener('click', e => { e.stopProp
 function start() { if (!started) { started = true; setSound(true); emit('enter', api.pose()); } audio(); if (!isMobile) renderer.domElement.requestPointerLock?.(); overlay.style.display = 'none'; document.documentElement.classList.add('playing'); }
 overlay.addEventListener('click', e => { if (e.target.id === 'toRose') return; start(); });
 if (isMobile) overlay.addEventListener('touchend', e => { if (e.target.id === 'toRose') return; e.preventDefault(); start(); }, { passive: false });
-if (!isMobile) document.addEventListener('pointerlockchange', () => { locked = document.pointerLockElement === renderer.domElement; if (!locked && !infoOpen() && !Q.has('capture') && mode === 'walk') overlay.style.display = 'flex'; });
+if (!isMobile) document.addEventListener('pointerlockchange', () => { locked = document.pointerLockElement === renderer.domElement; if (!locked && !infoOpen() && !Q.has('capture') && mode === 'walk' && !(assistant && assistant.typing())) overlay.style.display = 'flex'; });
 document.addEventListener('mousemove', e => { if (mode === 'build' && (e.buttons & 2)) { yaw -= e.movementX * .003; pitch = Math.max(-1.35, Math.min(1.35, pitch - e.movementY * .003)); applyLook(); return; } if (!locked || mode !== 'walk') return; yaw -= e.movementX * .0022; pitch = Math.max(-1.35, Math.min(1.35, pitch - e.movementY * .0022)); applyLook(); });
 addEventListener('keydown', e => { if (infoOpen()) { if (e.code === 'Escape' || e.code === 'KeyI') showInfo(false); return; }
   if (mode === 'pc') { if (e.code === 'Escape') { exitPC(); return; } if (e.target === pcKeys && e.key.length === 1) return; if (pc.key(e) || ['Backspace', 'Tab', ' ', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.key)) e.preventDefault(); return; }
   if (mode === 'build') { if (e.target && e.target.tagName === 'SELECT') return; if (editor.key(e)) { e.preventDefault(); return; } if (e.code === 'KeyB' || e.code === 'Escape') { exitBuild(); return; } keys[e.code] = true; return; }
   if (e.code === 'KeyB' && started) { enterBuild(); return; }
+  if (started && assistant && assistant.key(e)) return;
   keys[e.code] = true; if (e.code === 'KeyE') tryInteract(); if (e.code === 'KeyM') setSound(!soundOn); if (e.code === 'KeyQ') setShadows(!shadowsOn); if (e.code === 'KeyI') showInfo(true);
   if (e.code === 'KeyO' && gtao) { gtao.enabled = !gtao.enabled; toast('Ambient occlusion ' + (gtao.enabled ? 'on' : 'off'), 1200); } });
 addEventListener('keyup', e => { keys[e.code] = false; });
@@ -235,7 +245,7 @@ if (isMobile) {
   homeJoy(); addEventListener('resize', () => { if (joy.id === null) homeJoy(); });
   btn(bUse, () => { audio(); tryInteract(hoverId, 'touch'); }); btn(bSound, () => setSound(!soundOn)); btn(bInfo, () => showInfo(true));
   btn(bHelp, () => { overlay.style.display = 'flex'; document.documentElement.classList.remove('playing'); });
-  const inUI = t => t.target && t.target.closest && (t.target.closest('#overlay') || t.target.closest('.tbtn') || t.target.closest('#info'));
+  const inUI = t => t.target && t.target.closest && (t.target.closest('#overlay') || t.target.closest('.tbtn') || t.target.closest('#info') || t.target.closest('#ai'));
   document.addEventListener('touchstart', e => { if (overlay.style.display !== 'none' || infoOpen() || mode === 'pc' || (mode === 'build' && editorCapture)) return;
     for (const t of e.changedTouches) { if (inUI(t)) continue; e.preventDefault();
       if (joy.id === null && t.clientX < innerWidth * .46) { Object.assign(joy, { id: t.identifier, cx: t.clientX, cy: t.clientY, x: 0, y: 0, t0: e.timeStamp, moved: 0 }); placeJoy(joy.cx, joy.cy); joyEl.style.opacity = 1; }
