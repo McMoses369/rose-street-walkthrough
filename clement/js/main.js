@@ -150,7 +150,7 @@ const pc = createPC({ sfx, onExit: () => exitPC() });
 const pcKeys = document.getElementById('pcKeys'), bExit = document.getElementById('bExit'), bBuild = document.getElementById('bBuild'), modeTip = document.getElementById('modeTip');
 editor = createEditor({ scene, M, camera, dom: renderer.domElement, colliders, baseGround, toast, isMobile, thing, unthing, pcScreenMat: pc.screenMat,
   standY: () => groundAt(rig.position.x, rig.position.z), onChange: () => { renderer.shadowMap.needsUpdate = true; if (editor) emit('layout', { count: editor.items().length }); },
-  onUsePC: (it, group) => enterPC(group), exit: () => exitBuild() });
+  onUsePC: (it, group) => enterPC(group), exit: () => exitBuild(), level: () => level });
 // the live builder: talk or type while you walk
 for (const [k, v] of Object.entries(M)) if (v && v.isMaterial && !v.name) v.name = k;
 let assistant = null;
@@ -195,7 +195,7 @@ function closestOnPoly(px, pz, poly) { let inside = true, best = Infinity, bx = 
   return { inside, x: bx, z: bz, d: Math.sqrt(best) }; }
 colliders.forEach(c => { let a = 0; c.poly.forEach(([x1, z1], i) => { const [x2, z2] = c.poly[(i + 1) % c.poly.length]; a += x1 * z2 - x2 * z1; }); if (a < 0) c.poly.reverse(); });
 const RAD = .24, BOUNDS = { minX: -45, maxX: 30, minZ: -33.6, maxZ: 18 };
-function collide(p) { for (let it = 0; it < 3; it++) for (const c of colliders) { if (!c.active) continue; if (c.level !== undefined && c.level !== level) continue; if (level === 1 && c.item) continue; const r = closestOnPoly(p.x, p.z, c.poly);
+function collide(p) { for (let it = 0; it < 3; it++) for (const c of colliders) { if (!c.active) continue; if (c.level !== undefined && c.level !== level) continue; const r = closestOnPoly(p.x, p.z, c.poly);
     if (r.inside) { const dx = r.x - p.x, dz = r.z - p.z, l = Math.hypot(dx, dz) || 1; p.x = r.x + dx / l * RAD; p.z = r.z + dz / l * RAD; }
     else if (r.d < RAD) { const dx = p.x - r.x, dz = p.z - r.z, l = r.d || 1; p.x = r.x + dx / l * RAD; p.z = r.z + dz / l * RAD; } }
   p.x = Math.max(BOUNDS.minX, Math.min(BOUNDS.maxX, p.x)); p.z = Math.max(BOUNDS.minZ, Math.min(BOUNDS.maxZ, p.z)); }

@@ -117,7 +117,7 @@ export function createAssistant(env) {
 
   function context() { const p = pose(), L = look(), r2 = (v) => Math.round(v * 100) / 100;
     const rel = (x, z) => ({ forward: r2((x - p.x) * p.fx + (z - p.z) * p.fz), right: r2((x - p.x) * p.rx + (z - p.z) * p.rz) });
-    const near = editor.items().filter(i => i.x !== undefined && Math.hypot(i.x - p.x, i.z - p.z) < 9).sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z)).slice(0, 30)
+    const near = editor.items().filter(i => i.x !== undefined && editor.ai.sameLevel(i) && Math.hypot(i.x - p.x, i.z - p.z) < 9).sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z)).slice(0, 30)
       .map(i => ({ id: i.id, name: editor.ai.label(i), ...rel(i.x, i.z), color: i.color, scale: i.scale }));
     return { me: { room: roomName(p.x, p.z, p.level), floor: p.level === 1 ? 'upstairs' : 'ground floor' },
       looking_at: L.item ? { id: L.item.id, name: editor.ai.label(L.item) } : L.point ? { surface: L.wall ? 'wall' : (L.normal.y > .5 ? 'floor/top' : 'ceiling'), distance_m: r2(L.dist), paint_group: L.mat?.name || null } : 'sky',
@@ -177,7 +177,7 @@ ${catalogText}`;
     if (/\b(make|paint|turn)\b/.test(t) && col && !/\b(add|put|place)\b/.test(t)) return { reply: `Made it ${col}.`, actions: [{ op: 'color', id: tgt, color: col }] };
     const type = findType(t);
     if (/\b(add|put|place|give me|i want|build|set|drop|bring in)\b/.test(t) || type) { if (!type) return { reply: "I don't have that one built in. Add a Claude key or Ollama in ⚙ and I can build anything.", actions: [] };
-      const n = +(t.match(/\b(\d+)\b/) || [])[1] || WORDN[(t.match(/\b(two|three|four|five|six|couple|few)\b/) || [])[1]] || 1;
+      const n = +(t.match(/\b(\d+)\b(?!\s*(?:feet|foot|ft|meters?|metres?|m\b|inch|inches|deg|degrees|%))/) || [])[1] || WORDN[(t.match(/\b(two|three|four|five|six|couple|few)\b/) || [])[1]] || 1;
       const a = { op: 'add', type, count: Math.min(n, 12), color: col };
       if (/\bthere\b|over there|that wall|that corner/.test(t)) a.at_look = true; else { a.forward = /\bnext to me\b|beside me/.test(t) ? 0 : dist(t, 1.6); if (/\bleft\b/.test(t)) a.right = -1.2; if (/\bright\b/.test(t)) a.right = 1.2; }
       if (/facing away|face away/.test(t)) a.face = 'away'; A.push(a); return { reply: `Added ${n > 1 ? n + ' ' : ''}${CATALOG[type].label.toLowerCase()}${n > 1 ? 's' : ''}.`, actions: A }; }
@@ -192,11 +192,20 @@ ${catalogText}`;
     if (a.near) { const o = resolve(a.near); if (o) { const os = editor.ai.size(o) || { w: 1, d: 1 }; const dx = o.x - p.x, dz = o.z - p.z, L = Math.hypot(dx, dz) || 1; const sx = -dz / L, sz2 = dx / L, off = (os.w + (sz?.w || 1)) / 2 + .1; return { x: o.x + sx * off, z: o.z + sz2 * off }; } }
     if (a.at_look) { const L = look(); if (L.point) { if (L.wall) { const n = new THREE.Vector2(L.normal.x, L.normal.z).normalize(), back = (sz?.d || .6) / 2 + .03; return { x: L.point.x + n.x * back, z: L.point.z + n.y * back, wallRot: Math.atan2(n.x, n.y) }; } return { x: L.point.x, z: L.point.z }; } }
     if (Number.isFinite(a.x) && Number.isFinite(a.z) && a.forward === undefined && a.right === undefined) return { x: a.x, z: a.z };
-    const f = Number.isFinite(a.forward) ? a.forward : 1.6, r = Number.isFinite(a.right) ? a.right : 0; return { x: p.x + p.fx * f + p.rx * r, z: p.z + p.fz * f + p.rz * r }; }
+    const f = Number.isFinite(a.forward) ? a.forward : 1.6, r = Number.isFinite(a.right) ? a.right : 0; const q = clampPath(p.x, p.z, p.x + p.fx * f + p.rx * r, p.z + p.fz * f + p.rz * r, (sz?.d || .6) / 2);
+    return q.wall ? { x: q.x, z: q.z, wallRot: q.wallRot } : q; }
   function facing(a, p, x, z, wallRot) { if (a.face === 'wall' || (a.face === undefined && wallRot !== undefined)) return wallRot ?? 0; if (a.face === 'away') return Math.atan2(x - p.x, z - p.z);
     if (a.face !== undefined && Number.isFinite(+a.face)) return THREE.MathUtils.degToRad(+a.face); return Math.atan2(p.x - x, p.z - z); }
   const r3 = v => Math.round(v * 1000) / 1000;
-  function apply(actions) { const p = pose(), done = [], added = [];
+  // stop at walls: cast along the floor at knee height from a to b; if a house surface is in the way, stop short of it
+  const wr = new THREE.Raycaster(), WO = new THREE.Vector3(), WD = new THREE.Vector3();
+  function clampPath(ax, az, bx, bz, half) { const y = groundAt(ax, az) + .45, dx = bx - ax, dz = bz - az, L = Math.hypot(dx, dz); if (L < .02) return { x: bx, z: bz };
+    WO.set(ax, y, az); WD.set(dx / L, 0, dz / L); wr.set(WO, WD); wr.far = L + half;
+    for (const h of wr.intersectObjects(scene.children, true)) { const o = h.object; if (!o.isMesh || !o.visible || o.userData.itemId || (o.material && o.material.transparent && o.material.opacity < .3)) continue;
+      const n = h.face ? h.face.normal.clone().transformDirection(o.matrixWorld) : null; if (n && Math.abs(n.y) > .5) continue;
+      const s = Math.max(0, h.distance - half - .03); return { x: ax + WD.x * s, z: az + WD.z * s, wall: true, wallRot: n ? Math.atan2(n.x, n.z) : undefined }; }
+    return { x: bx, z: bz }; }
+  function apply(actions) { const p = pose(), done = [], added = [], stopped = [];
     for (const a of actions || []) { try {
       if (a.op === 'add') { const type = a.type === 'custom' || !CATALOG[a.type] ? 'custom' : a.type; if (type === 'custom' && !(a.parts && a.parts.length)) { done.push(`skipped "${a.label || a.type}" (no shape)`); continue; }
         const base = { type }; if (type === 'custom') { base.parts = a.parts; base.label = a.label || a.type || 'Custom thing'; }
@@ -218,9 +227,10 @@ ${catalogText}`;
         else if (a.op === 'reshape') { if (it.type !== 'custom' || !a.parts) { done.push(`${nm} can't be reshaped (only custom things can)`); continue; } editor.ai.update(it.id, { parts: a.parts, label: a.label || it.label }); done.push(`rebuilt ${nm}`); }
         else if (a.op === 'move') { let x = it.x, z = it.z; const sz = editor.ai.size(it);
           if (a.at_look || a.near || (Number.isFinite(a.x) && Number.isFinite(a.z))) { const q = place(a, p, sz); x = q.x; z = q.z; if (q.wallRot !== undefined && a.face !== 'me') editor.ai.update(it.id, { rot: r3(q.wallRot) }); }
-          else { x += p.fx * (a.forward || 0) + p.rx * (a.right || 0); z += p.fz * (a.forward || 0) + p.rz * (a.right || 0); }
+          else { const tx = x + p.fx * (a.forward || 0) + p.rx * (a.right || 0), tz = z + p.fz * (a.forward || 0) + p.rz * (a.right || 0), dl = Math.hypot(tx - x, tz - z) || 1, ux = (tx - x) / dl, uz = (tz - z) / dl, r = it.rot || 0, sc = it.scale || 1, half = sc * ((sz?.w || .5) / 2 * Math.abs(ux * Math.cos(r) - uz * Math.sin(r)) + (sz?.d || .5) / 2 * Math.abs(ux * Math.sin(r) + uz * Math.cos(r))), q = clampPath(x, z, tx, tz, half); if (q.wall) stopped.push(nm); x = q.x; z = q.z; }
           editor.ai.update(it.id, { x: r3(x), z: r3(z), y: r3(groundAt(x, z) + (a.up ? Math.max(0, (it.y - groundAt(it.x, it.z)) + a.up) : Math.max(0, it.y - groundAt(it.x, it.z)))) }); done.push(`moved ${nm}`); } }
     } catch (e) { done.push(`${a.op} failed: ${e.message}`); } }
+    if (stopped.length) done.push(`stopped ${stopped.join(', ')} at the wall`);
     if (added.length) { lastIds = added; lastAt = performance.now(); } else if (done.length) lastAt = performance.now(); return done; }
 
   // ------------------------------------------------------------ one request
