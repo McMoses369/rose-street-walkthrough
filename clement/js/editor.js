@@ -91,9 +91,25 @@ export function createEditor(env) {
   }
 
   // ---------------------------------------------------------- spawning
+  // 'custom' things are made by the AI builder out of simple shapes: parts [{ shape: box|cyl|sphere|cone, w, h, d, x, y, z, color, rx, ry, rz, glow, opacity }] in metres,
+  // relative to the item's base centre, front facing +z
+  const CMAT = new Map();
+  function cmat(color, glow, opacity, rough) { const k = [color, glow, opacity, rough].join('|'); if (!CMAT.has(k)) { const m = new THREE.MeshStandardMaterial({ color: new THREE.Color(color || '#bbbbbb'), roughness: rough ?? .6, metalness: 0 });
+      if (glow) { m.emissive = new THREE.Color(color || '#ffffff'); m.emissiveIntensity = 1.2; } if (opacity !== undefined && opacity < 1) { m.transparent = true; m.opacity = Math.max(.08, opacity); m.depthWrite = false; } CMAT.set(k, m); } return CMAT.get(k); }
+  function buildCustom(it) { const g = new THREE.Group();
+    for (const p of (it.parts || []).slice(0, 80)) { const w = clampN(p.w, .3), h = clampN(p.h, .3), d = clampN(p.d, w); let geo;
+      if (p.shape === 'cyl' || p.shape === 'cylinder') geo = new THREE.CylinderGeometry(w / 2, w / 2, h, 20); else if (p.shape === 'sphere') geo = new THREE.SphereGeometry(w / 2, 20, 14); else if (p.shape === 'cone') geo = new THREE.ConeGeometry(w / 2, h, 20); else geo = new THREE.BoxGeometry(w, h, d);
+      const m = new THREE.Mesh(geo, cmat(p.color, p.glow, p.opacity, p.rough)); m.position.set(+p.x || 0, (+p.y || 0) + (p.shape === 'sphere' ? w / 2 : h / 2), +p.z || 0);
+      m.rotation.set(THREE.MathUtils.degToRad(+p.rx || 0), THREE.MathUtils.degToRad(+p.ry || 0), THREE.MathUtils.degToRad(+p.rz || 0)); m.castShadow = m.receiveShadow = true; g.add(m); }
+    return g; }
+  const clampN = (v, dflt) => Math.max(.005, Math.min(20, Number.isFinite(+v) && +v > 0 ? +v : dflt));
+  function sizeOf(it) { if (it.type !== 'custom') return CATALOG[it.type]; if (!it._size) { const b = new THREE.Box3().setFromObject(buildCustom({ parts: it.parts })), v = b.getSize(new THREE.Vector3()); Object.defineProperty(it, '_size', { value: { w: Math.max(.1, v.x), d: Math.max(.1, v.z), h: v.y, solid: it.solid !== false && v.y > .15 && v.x * v.z > .02 }, enumerable: false, writable: true }); } return it._size; }
+  function tint(group, color) { const c = new THREE.Color(color); group.traverse(o => { if (o.isMesh && o.material && !o.material.emissiveMap) { o.material = o.material.clone(); o.material.color = o.material.color.clone().lerp(c, .85); if (o.material.map && o.material.map.isCanvasTexture !== true) o.material.map = null; } }); }
   function spawn(it) { despawn(it.id); let group, cols = [];
     if (it.type === 'wall' || it.type === 'room' || it.type === 'deck') ({ group, cols } = buildStructure(it));
-    else { const c = CATALOG[it.type]; if (!c) return; group = buildItem(it.type, M, { screenMat: pcScreenMat }); if (it.y === undefined) it.y = groundAt(it.x, it.z); group.position.set(it.x, it.y, it.z); group.rotation.y = it.rot || 0; if (c.solid) cols.push(rectPoly(it.x, it.z, c.w * .92, c.d * .92, it.rot || 0)); }
+    else { const c = sizeOf(it); if (!c) return; group = it.type === 'custom' ? buildCustom(it) : buildItem(it.type, M, { screenMat: pcScreenMat }); if (it.y === undefined) it.y = groundAt(it.x, it.z);
+      const sc = it.scale || 1; group.scale.setScalar(sc); if (it.color) tint(group, it.color);
+      group.position.set(it.x, it.y, it.z); group.rotation.y = it.rot || 0; if (c.solid) cols.push(rectPoly(it.x, it.z, c.w * sc * .92, c.d * sc * .92, it.rot || 0)); }
     group.userData.itemId = it.id; group.traverse(o => { o.userData.itemId = it.id; }); scene.add(group);
     const cs = cols.map(poly => { const c = { poly, active: true, item: it.id }; colliders.push(c); return c; });
     let thingId = null; if (it.type === 'desk_pc') { thingId = 'computer_' + it.id; thing(thingId, 'Computer', group, { verb: () => 'Sit at', toggle: () => onUsePC(it, group), state: () => 'ready' }); }
@@ -121,7 +137,7 @@ export function createEditor(env) {
       <div class="row">${sel ? `<b>${label(sel)}</b> <button data-act="rotL">⟲</button><button data-act="rotR">⟳</button><button data-act="dup">Copy</button><button data-act="del">Delete</button><span class="sep"></span>` : ''}
         <button data-act="undo">Undo</button><button data-act="reset">Reset layout</button><button data-act="export">Save file</button><button data-act="import">Load file</button><button data-act="done" class="done">Done</button></div>`;
     hint(); }
-  const label = it => it.type === 'wall' ? 'Wall' : it.type === 'room' ? 'Room' : it.type === 'deck' ? 'Deck' : (CATALOG[it.type] || {}).label || it.type;
+  const label = it => it.type === 'wall' ? 'Wall' : it.type === 'room' ? 'Room' : it.type === 'deck' ? 'Deck' : it.type === 'custom' ? (it.label || 'Custom thing') : (CATALOG[it.type] || {}).label || it.type;
   function hint(t) { const el = panel.querySelector('#bHint'); if (!el) return; el.textContent = t || ({ select: isMobile ? 'Tap something to select it, drag it to move. Joystick walks.' : 'Click a thing to select it, drag to move. Wheel or R turns it. Delete removes it. Right-drag looks around, WASD walks.',
       wall: draw ? 'Click where the wall ends.' : 'Click where the wall starts (snaps to a 25 cm grid).', walldoor: draw ? 'Click where the wall ends.' : 'Click where the wall starts. It gets a doorway in the middle.',
       room: draw ? 'Click the opposite corner.' : 'Click one corner of the new room. Its door faces you; its floor matches where you stand.', deck: draw ? 'Click the opposite corner.' : 'Click one corner of the deck.', add: `Click to place the ${label({ type: addType })}. R turns it first.` }[tool]); }
@@ -141,7 +157,7 @@ export function createEditor(env) {
     else if (a === 'import') { const f = document.createElement('input'); f.type = 'file'; f.accept = '.json,application/json'; f.onchange = () => { const r = new FileReader(); r.onload = () => { try { const d = JSON.parse(r.result); const list = Array.isArray(d) ? d : d.items; if (!Array.isArray(list)) throw 0; pushUndo(); setAll(list); toast('Layout loaded.'); } catch (e) { toast('That file isn\'t a layout from this page.'); } }; r.readAsText(f.files[0]); }; f.click(); }
     else if (a === 'done') env.exit(); }
   function rotate(dir) { if (tool === 'add' && ghost) { ghost.rotation.y += dir * Math.PI / 12; return; } if (!sel) return; pushUndo();
-    if (sel.rot !== undefined || CATALOG[sel.type]) { sel.rot = (sel.rot || 0) + dir * Math.PI / 12; }
+    if (sel.rot !== undefined || CATALOG[sel.type] || sel.type === 'custom') { sel.rot = (sel.rot || 0) + dir * Math.PI / 12; }
     else if (sel.type === 'wall') { const cx = (sel.xa + sel.xb) / 2, cz = (sel.za + sel.zb) / 2, a = dir * Math.PI / 12, c = Math.cos(a), s = Math.sin(a); for (const [kx, kz] of [['xa', 'za'], ['xb', 'zb']]) { const dx = sel[kx] - cx, dz = sel[kz] - cz; sel[kx] = cx + dx * c + dz * s; sel[kz] = cz - dx * s + dz * c; } }
     else if (sel.type === 'room') { const o = ['s', 'e', 'n', 'w'], i = o.indexOf(sel.door || 's'); sel.door = o[(i + (dir > 0 ? 1 : 3)) % 4]; toast('Door moved to the ' + { s: 'south', e: 'east', n: 'north', w: 'west' }[sel.door] + ' side.', 1200); }
     spawn(sel); select(sel); changed(); }
@@ -171,13 +187,13 @@ export function createEditor(env) {
     items.push(it); spawn(it); draw = null; clearGhost(); changed(); hint(); return true; }
   function pmove(e) { if (!on) return; const cx = e.clientX, cy = e.clientY;
     if (drag) { const p = groundPoint(cx, cy, drag.y); if (!p || !drag.start) return; const dx = snap(p.x - drag.start.x), dz = snap(p.z - drag.start.z); if (!drag.moved && Math.hypot(cx - downAt.x, cy - downAt.y) < 4) return; if (!drag.moved) { pushUndo(); drag.moved = true; }
-      const it = drag.it, o = drag.orig; if (o.x !== undefined) { it.x = o.x + dx; it.z = o.z + dz; it.y = it.type in CATALOG ? groundAt(it.x, it.z) : it.y; } if (o.xa !== undefined) { it.xa = o.xa + dx; it.xb = o.xb + dx; it.za = o.za + dz; it.zb = o.zb + dz; } if (o.x0 !== undefined) { it.x0 = o.x0 + dx; it.x1 = o.x1 + dx; it.z0 = o.z0 + dz; it.z1 = o.z1 + dz; }
-      if (CATALOG[it.type] && live.get(it.id)) { const L = live.get(it.id); L.group.position.set(it.x, it.y, it.z); } else spawn(it); helper.setFromObject(live.get(it.id).group); return; }
+      const it = drag.it, o = drag.orig; if (o.x !== undefined) { it.x = o.x + dx; it.z = o.z + dz; it.y = (it.type in CATALOG || it.type === 'custom') ? groundAt(it.x, it.z) : it.y; } if (o.xa !== undefined) { it.xa = o.xa + dx; it.xb = o.xb + dx; it.za = o.za + dz; it.zb = o.zb + dz; } if (o.x0 !== undefined) { it.x0 = o.x0 + dx; it.x1 = o.x1 + dx; it.z0 = o.z0 + dz; it.z1 = o.z1 + dz; }
+      if ((CATALOG[it.type] || it.type === 'custom') && live.get(it.id)) { const L = live.get(it.id); L.group.position.set(it.x, it.y, it.z); } else spawn(it); helper.setFromObject(live.get(it.id).group); return; }
     if (tool === 'add' && ghost) { const p = groundPoint(cx, cy, standY()); if (p) { ghost.visible = true; ghost.position.set(snap(p.x), groundAt(snap(p.x), snap(p.z)), snap(p.z)); } }
     else if (draw) { const p = groundPoint(cx, cy, draw.y); if (!p) return; const x2 = snap(p.x), z2 = snap(p.z);
       if (tool === 'wall' || tool === 'walldoor') { if (Math.hypot(x2 - draw.x, z2 - draw.z) > .3) drawGhost({ type: 'wall', xa: draw.x, za: draw.z, xb: x2, zb: z2, y: draw.y, h: wallH, fin, door: tool === 'walldoor' }); hint(`Length ${Math.hypot(x2 - draw.x, z2 - draw.z).toFixed(2)} m. Click to finish, Esc to cancel.`); }
       else if (Math.abs(x2 - draw.x) > .5 && Math.abs(z2 - draw.z) > .5) { drawGhost({ type: tool, x0: draw.x, z0: draw.z, x1: x2, z1: z2, y: Math.max(.12, draw.y), h: 2.7, door: 's' }); hint(`${Math.abs(x2 - draw.x).toFixed(2)} × ${Math.abs(z2 - draw.z).toFixed(2)} m. Click to finish, Esc to cancel.`); } } }
-  function pup() { if (drag) { const it = drag.it; if (drag.moved) { if (CATALOG[it.type]) spawn(it); select(it); changed(); } drag = null; } }
+  function pup() { if (drag) { const it = drag.it; if (drag.moved) { if (CATALOG[it.type] || it.type === 'custom') spawn(it); select(it); changed(); } drag = null; } }
   function key(e) { if (!on) return false;
     if (e.code === 'KeyR') { rotate(e.shiftKey ? -1 : 1); return true; }
     if (e.code === 'Delete' || e.code === 'Backspace') { act('del'); return true; }
@@ -190,5 +206,12 @@ export function createEditor(env) {
   function setOn(v) { on = v; panel.style.display = v ? 'block' : 'none'; if (!v) { select(null); clearGhost(); draw = null; drag = null; tool = 'select'; } else ui(); }
   load();
   return { groundAt, floorAt, setOn, get on() { return on; }, get capturing() { return !!(drag || draw || tool === 'add'); }, pdown, pmove, pup, key, wheel, items: () => items,
-    setItems: list => { pushUndo(); setAll(list); }, reset: () => { pushUndo(); setAll(DEFAULTS()); }, inRoom: (x, z) => floorAt(x, z) !== null && items.some(i => i.type === 'room' && x > Math.min(i.x0, i.x1) && x < Math.max(i.x0, i.x1) && z > Math.min(i.z0, i.z1) && z < Math.max(i.z0, i.z1)) };
+    setItems: list => { pushUndo(); setAll(list); },
+    // used by the AI builder (assistant.js)
+    ai: { add(it) { pushUndo(); it.id = it.id || uid(); items.push(it); spawn(it); changed(); return it; },
+      update(id, patch) { const it = items.find(i => i.id === id); if (!it) return null; pushUndo(); Object.assign(it, patch); if ('parts' in patch) it._size = undefined; spawn(it); changed(); return it; },
+      remove(id) { const it = items.find(i => i.id === id); if (!it) return false; pushUndo(); despawn(id); items = items.filter(i => i !== it); if (sel === it) select(null); changed(); return true; },
+      undo() { if (!undo.length) return false; setAll(JSON.parse(undo.pop())); select(null); return true; }, label, size: sizeOf,
+      hit(raycaster) { const objs = [...live.values()].map(l => l.group); for (const x of raycaster.intersectObjects(objs, true)) { if (x.distance > 25) break; const id = x.object.userData.itemId; if (id) return items.find(i => i.id === id); } return null; },
+      group: id => (live.get(id) || {}).group }, reset: () => { pushUndo(); setAll(DEFAULTS()); }, inRoom: (x, z) => floorAt(x, z) !== null && items.some(i => i.type === 'room' && x > Math.min(i.x0, i.x1) && x < Math.max(i.x0, i.x1) && z > Math.min(i.z0, i.z1) && z < Math.max(i.z0, i.z1)) };
 }
